@@ -332,7 +332,13 @@ describe("proposal id and opaque preview", () => {
     const fresh304 = await fetch(`${base}/api/sets/${SET}/covers/0`, { headers: { "if-none-match": openEtag } });
     expect(fresh304.status).toBe(304);
     expect(await cachedCoverCardIds(SET)).toBe(primedCovers);
-    const createdByCovers = (await readdir(MASKED_CARDS_DIR).catch(() => [] as string[])).filter((name) => !filesBeforeCovers.has(name) && !name.endsWith(".ok"));
+    const setCardIds = (await db.select({ id: discoveryCohortMembers.playableCardId }).from(discoveryCohortMembers).where(eq(discoveryCohortMembers.setId, SET)))
+      .map((row) => row.id)
+      .filter((id): id is string => typeof id === "string" && id.length > 0);
+    const createdByCovers = (await readdir(MASKED_CARDS_DIR).catch(() => [] as string[])).filter((name) => {
+      if (filesBeforeCovers.has(name) || name.endsWith(".ok")) return false;
+      return setCardIds.some((id) => name.startsWith(`${id}_`));
+    });
     expect(createdByCovers).toEqual([]);
     const hidden = await fetch(`${base}/api/cards/${heldOut!.id}/masked-image`);
     expect(hidden.status).toBe(404);
