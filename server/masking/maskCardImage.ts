@@ -104,6 +104,13 @@ async function applyPercentRegions(
   return sharp(imageBuffer).composite(overlays).jpeg({ quality: 85 }).toBuffer();
 }
 
+function plateOverlapsRegions(plate: { y: number; h: number } | null, regions: MaskRegion[], imageHeight: number): boolean {
+  if (!plate || !(imageHeight > 0)) return false;
+  const y0 = (plate.y / imageHeight) * 100;
+  const y1 = ((plate.y + plate.h) / imageHeight) * 100;
+  return regions.some((region) => y1 > region.yPct + 1 && y0 < region.yPct + region.hPct - 1);
+}
+
 function sameRegion(a: MaskRegion, b: MaskRegion): boolean {
   return Math.abs(a.xPct - b.xPct) < 0.5
     && Math.abs(a.yPct - b.yPct) < 0.5
@@ -357,9 +364,15 @@ export async function maskCardImage(
     imageHeight: originalHeight,
   });
   if (coverage.ok && !trustedBand) {
+    // An authored band is already an opaque fill. detectAnchorPlate often
+    // returns the white border just under that fill. The bimodal row check
+    // scores that border as name text even when the surname is covered.
+    const detected = plan.plate ?? detectedPlate;
+    const authoredBand = plan.plateTrace.decision === "authored_fixed_band";
+    const plate = authoredBand && !plateOverlapsRegions(detected, regions, originalHeight) ? null : detected;
     const text = await verifyMaskedNamePlate({
       buffer: maskedBuffer,
-      plate: plan.plate ?? detectedPlate,
+      plate,
       layoutClass: plan.layoutClass,
       imageWidth: originalWidth,
       imageHeight: originalHeight,

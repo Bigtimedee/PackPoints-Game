@@ -7,12 +7,15 @@
  * 1987 Fleer is skipped because sourcing is undecided. 1991 Upper Deck stays excluded.
  */
 import { readFileSync } from "fs";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { DONRUSS_1988_REGIONS } from "../masking/donruss1988Geometry";
+import { DONRUSS_1988_REGIONS, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
+import { maskCardImage } from "../masking/maskCardImage";
 import { recognizeNameWords } from "../masking/ocrRuntime";
 import { detectNameMask } from "../services/setRelease/nameRegion";
 import { ocrNamePlate } from "../services/setRelease/plateOcr";
 import { nameTokenHits } from "../services/setRelease/text";
+import { AWAITING_DESIGN_CLEARANCE_REASON, heldRecordAfterPublish } from "../config/heldSets";
 
 const fixtureDir = new URL("./fixtures/release-name/1988-donruss/", import.meta.url);
 
@@ -56,8 +59,40 @@ describe("release name plate harness", () => {
       expect(detected.regions).toEqual(plate);
       expect(detected.nameBox.yPct).toBeGreaterThanOrEqual(82);
       expect(detected.nameBox.yPct + detected.nameBox.hPct).toBeLessThanOrEqual(95);
+      const baked = await maskCardImage(bytes, sample.player, "1988 Donruss Baseball", { gameSetId: DONRUSS_1988_SET_ID });
+      expect(baked.coverageOk, `${sample.number} ${sample.player} ${baked.coverageReason}`).toBe(true);
+      expect(baked.regions).toEqual(plate);
+      const meta = await sharp(baked.maskedBuffer).metadata();
+      const masked = await recognizeNameWords(baked.maskedBuffer, meta.width || 520);
+      expect(masked.words.filter((word) => nameTokenHits(sample.player, word.text)), sample.player).toEqual([]);
     }
-  }, 60_000);
+  }, 90_000);
+
+  it("drops the design hold after a two-click publish and keeps 1991 Upper Deck held", () => {
+    const id = DONRUSS_1988_SET_ID;
+    expect(heldRecordAfterPublish({
+      id,
+      reason: AWAITING_DESIGN_CLEARANCE_REASON,
+      publishedByAdmin: true,
+      publishedByExpansion: false,
+      daily5Excluded: false,
+    })).toBeNull();
+    expect(heldRecordAfterPublish({
+      id,
+      reason: AWAITING_DESIGN_CLEARANCE_REASON,
+      publishedByAdmin: false,
+      publishedByExpansion: false,
+      daily5Excluded: false,
+    })).toEqual({ id, reason: AWAITING_DESIGN_CLEARANCE_REASON });
+    const upperDeck = "cd597562-5b8f-5517-aca0-38b04f443747";
+    expect(heldRecordAfterPublish({
+      id: upperDeck,
+      reason: AWAITING_DESIGN_CLEARANCE_REASON,
+      publishedByAdmin: true,
+      publishedByExpansion: false,
+      daily5Excluded: true,
+    })).toEqual({ id: upperDeck, reason: AWAITING_DESIGN_CLEARANCE_REASON });
+  });
 
   it("skips not-live sets that have no measured scan", () => {
     expect(skippedSets.map(([set]) => set)).toEqual([
