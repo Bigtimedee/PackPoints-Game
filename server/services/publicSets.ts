@@ -21,6 +21,7 @@ import {
 } from "./playableSetEligibility";
 import { currentHeldSetIds, ensureHeldSets, isHeldSet } from "../config/heldSets";
 import { releasedExpansionIdForSlug } from "./baseballExpansion/daily5Enrollment";
+import { PUBLIC_SET_CATALOG_LIMIT } from "../lib/publicSetCatalog";
 import { setsCoversDisabled } from "../lib/setsCoversDisabled";
 import { applySetDisplayTitle, applySetYear } from "@shared/setDisplayOverride";
 import { readyMaskedCoverUrls, readyMaskedCovers } from "./setCovers";
@@ -44,12 +45,17 @@ export interface PublicSetListRow {
 }
 
 export function parseSetsListQuery(query: { limit?: unknown; offset?: unknown }): { limit: number; offset: number } {
-  const limit = Math.min(Number(query.limit) || 20, 50);
+  const limit = Math.min(Number(query.limit) || 20, PUBLIC_SET_CATALOG_LIMIT);
   const offset = Number(query.offset) || 0;
   return {
     limit: limit < 1 ? 20 : limit,
     offset: offset < 0 ? 0 : offset,
   };
+}
+
+/** The shelf page GET /api/sets?limit=50 returns. Sitemap, llms.txt, and /daily use this. */
+export async function listPublicSetCatalog(): Promise<PublicSetListRow[]> {
+  return listIntegratedPublicSets({ limit: PUBLIC_SET_CATALOG_LIMIT, offset: 0 });
 }
 
 export async function listIntegratedPublicSets(opts: { limit: number; offset: number }): Promise<PublicSetListRow[]> {

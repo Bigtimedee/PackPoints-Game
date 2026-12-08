@@ -150,6 +150,9 @@ describe("SEO pages", () => {
     const txt = buildLlmsTxt(SETS);
     expect(txt.startsWith("# PackPTS\n")).toBe(true);
     expect(txt).toContain("https://packpts.com/daily");
+    expect(txt).toContain("a five-card guess-the-player puzzle");
+    expect(txt).not.toMatch(/today's five card puzzle/i);
+    expect(txt).not.toMatch(/daily card|today's card/i);
     for (const s of SETS) expect(txt).toContain(`https://packpts.com/sets/${s.slug}`);
     expect(txt).not.toMatch(/[\u2013\u2014]/);
     expect(surnameHits(txt)).toEqual([]);
@@ -231,10 +234,30 @@ describe("SEO pages", () => {
     const html = renderSeoHtml(indexHtml, page);
     expect(html).not.toContain("{{playableSetCount}}");
     expect(html).not.toMatch(/every one of the 12 integrated sets/i);
-    expect(html).toContain(`Right now ${SETS.length} of the 12 integrated sets are open for free play.`);
+    expect(html).not.toMatch(/of the \d+ integrated sets/i);
+    expect(html).toContain(`Right now ${SETS.length} integrated sets are open for free play.`);
+    expect(html).toContain(`covers ${SETS.length} integrated sets`);
+    expect(html).toContain(`There are ${SETS.length} integrated sets`);
+    expect(html).toContain("Points toward eBay cashback");
+    expect(html).not.toMatch(/eBay Partner commission/i);
+    const sixteen = Array.from({ length: 16 }, (_, i) => ({
+      ...SETS[i % SETS.length],
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+      slug: `catalog-set-${i}`,
+      setName: `Catalog Set ${i}`,
+    }));
+    const live = await resolveSeoPage("/daily", { listSets: async () => sixteen, resolveSet: async () => null });
+    const liveHtml = renderSeoHtml(indexHtml, live);
+    expect(liveHtml).toContain("Right now 16 integrated sets are open for free play.");
+    expect(liveHtml).toContain("covers 16 integrated sets");
+    expect(liveHtml).not.toContain("12 integrated sets");
+    expect(liveHtml).not.toContain("of the 12");
+    expect(JSON.stringify(live.jsonld)).toContain("There are 16 integrated sets");
+    expect(JSON.stringify(live.jsonld)).not.toContain("12 integrated sets");
     const none = await resolveSeoPage("/daily", { ...deps, listSets: async () => [] });
     expect(none.main).toContain("Pick any open set for free play.");
     expect(none.main).not.toContain("{{playableSetCount}}");
+    expect(JSON.stringify(none.jsonld)).not.toContain("{{playableSetCount}}");
   });
 
   it("preloads the homepage hero cover with the same URL the card renders", async () => {
