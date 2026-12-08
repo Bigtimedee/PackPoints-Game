@@ -861,6 +861,12 @@
             "email": "support@packpts.com"
           },
           {
+            "@type": "Person",
+            "@id": "https://packpts.com/about#dave-maloney",
+            "name": "Dave Maloney",
+            "url": "https://packpts.com/about"
+          },
+          {
             "@type": "BreadcrumbList",
             "itemListElement": [
               {

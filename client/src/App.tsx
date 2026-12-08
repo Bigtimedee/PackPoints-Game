@@ -21,6 +21,7 @@ const Auth = lazy(() => import("@/pages/auth"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 const HowToPlayPage = lazy(() => import("@/pages/how-to-play"));
 const AboutPage = lazy(() => import("@/pages/about"));
+const GuidesPage = lazy(() => import("@/pages/guides"));
 const AuthError = lazy(() => import("@/pages/auth-error"));
 const AuthSuccess = lazy(() => import("@/pages/auth-success"));
 const LinkRequired = lazy(() => import("@/pages/link-required"));
@@ -375,6 +376,9 @@ function Router() {
       <Route path="/points" component={PointsPage} />
       <Route path="/how-to-play" component={HowToPlayPage} />
       <Route path="/about" component={AboutPage} />
+      <Route path="/guides/junk-wax-era" component={GuidesPage} />
+      <Route path="/guides/identify-a-baseball-card" component={GuidesPage} />
+      <Route path="/guides" component={GuidesPage} />
       <Route path="/make" component={MakeRoute} />
       <Route path="/sets" component={BrowseSets} />
       <Route path="/sets/:id" component={SetPage} />

@@ -10,11 +10,18 @@ export default function KitContentPage({ path, testId }: { path: string; testId:
   const page = CORE.find((p) => p.path === path);
   if (!page) return null;
   const paras = page.body.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+  let founderAnchored = false;
+  const withFounder = (text: string) => {
+    if (path !== "/about" || founderAnchored || !text.includes("Dave Maloney")) return text;
+    founderAnchored = true;
+    const [before, after] = text.split("Dave Maloney");
+    return <>{before}<span id="dave-maloney">Dave Maloney</span>{after}</>;
+  };
   return (
     <div className="mx-auto max-w-2xl px-4 sm:px-6 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] space-y-4" data-testid={testId}>
       <h1 className="text-3xl font-bold">{page.h1}</h1>
-      <p className="text-muted-foreground">{page.answer}</p>
-      {paras.map((t, i) => <p key={i} className="text-muted-foreground">{t}</p>)}
+      <p className="text-muted-foreground">{withFounder(page.answer)}</p>
+      {paras.map((t, i) => <p key={i} className="text-muted-foreground">{withFounder(t)}</p>)}
       {page.faq?.length ? <h2 className="text-xl font-semibold">Questions</h2> : null}
       {page.faq?.map(([q, a], i) => (
         <div key={i} className="space-y-1"><h3 className="font-semibold">{q}</h3><p className="text-muted-foreground">{a}</p></div>

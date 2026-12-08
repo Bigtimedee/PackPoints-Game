@@ -5,6 +5,7 @@
  */
 export const SPA_ROUTE_PATTERNS: readonly string[] = [
   "/", "/daily", "/daily5", "/how-to-play", "/about", "/points", "/sets", "/sets/:id",
+  "/guides", "/guides/junk-wax-era", "/guides/identify-a-baseball-card",
   "/admin", "/admin/access", "/admin/analytics", "/admin/audit-log", "/admin/card-reports", "/admin/card-search",
   "/admin/card-sets", "/admin/card-telemetry", "/admin/cardhedge-card", "/admin/daily5", "/admin/dashboard",
   "/admin/geo", "/admin/growth", "/admin/metrics", "/admin/package-guardrails", "/admin/playable-sets",

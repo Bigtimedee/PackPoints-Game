@@ -178,6 +178,7 @@ export default function Home() {
           <Link href="/privacy-policy" className="hover:text-foreground">Privacy Policy</Link>
           <Link href="/points" className="hover:text-foreground" data-testid="link-footer-how-points-work">How points work</Link>
           <Link href="/dmca" className="hover:text-foreground" data-testid="link-footer-dmca">Copyright and takedowns</Link>
+          <Link href="/guides" className="hover:text-foreground" data-testid="link-footer-guides">Guides</Link>
           <a href="mailto:support@packpts.com" className="hover:text-foreground">Contact</a>
           {import.meta.env.VITE_DISCORD_INVITE_URL && <a href={import.meta.env.VITE_DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-foreground"><MessageCircle className="h-3.5 w-3.5" /> Discord</a>}
         </div>

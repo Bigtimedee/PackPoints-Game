@@ -14,7 +14,7 @@ export const ROBOTS_TXT = [
   "",
 ].join("\n");
 
-export const CORE_SITEMAP_PATHS = ["/", "/daily", "/sets", "/how-to-play", "/points", "/about"];
+export const CORE_SITEMAP_PATHS = ["/", "/daily", "/sets", "/how-to-play", "/points", "/about", "/guides", "/guides/junk-wax-era", "/guides/identify-a-baseball-card"];
 
 export function buildSitemapXml(setSlugs: string[], lastmod = new Date().toISOString().slice(0, 10)): string {
   const urls = [...CORE_SITEMAP_PATHS, ...setSlugs.map((s) => `/sets/${s}`)];
@@ -40,6 +40,9 @@ export function buildLlmsTxt(sets: Pick<SeoSet, "slug" | "setName">[]): string {
     `- [Points and rebates](${ORIGIN}/points): how points become cashback`,
     `- [Sets](${ORIGIN}/sets): every playable card set`,
     `- [About](${ORIGIN}/about)`,
+    `- [Collector guides](${ORIGIN}/guides)`,
+    `- [What is the junk wax era?](${ORIGIN}/guides/junk-wax-era)`,
+    `- [How to identify a baseball card](${ORIGIN}/guides/identify-a-baseball-card)`,
     "",
     ...(setLines.length ? ["## Card sets", "", ...setLines, ""] : []),
     "## Optional",
