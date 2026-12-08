@@ -15,7 +15,7 @@ import { clearMaskFailureSidecar, writeMaskFailureSidecar } from "../masking/mas
 import { invalidateReleasedCoverCache } from "../services/setCovers";
 import { refreshHeldSets } from "../config/heldSets";
 import { loadLatestReleaseJob, resolveReleaseSet, startReleaseJob } from "../services/setRelease/job";
-import { publishReleaseHttpStatus, publishReleaseJob, type PublishPorts } from "../services/setRelease/publish";
+import { acceptReleasePublish, publishReleaseHttpStatus, releasePublishSnapshot, type PublishPorts } from "../services/setRelease/publish";
 import { productionReleaseDeps, releaseDealableIds } from "../services/setRelease/runtime";
 
 const actor = (req: Request) => (req.user as { claims?: { sub?: string } } | undefined)?.claims?.sub
@@ -144,6 +144,7 @@ export function registerAdminSetReleaseRoutes(app: Express): void {
       heldCount: job.heldCount,
       error: job.error,
       activeManifestVersion: liveManifest?.version ?? 0,
+      publish: releasePublishSnapshot(job.id),
       heldByReason,
       passPreview: pass.map((card) => ({
         cardKey: card.cardKey,
@@ -194,11 +195,11 @@ export function registerAdminSetReleaseRoutes(app: Express): void {
       res.status(400).json({ error: "expectedVersion is required and is not retried" });
       return;
     }
-    const outcome = await publishReleaseJob({
+    const accepted = acceptReleasePublish({
       jobId: req.params.jobId,
       expectedVersion: req.body.expectedVersion,
       actor: actor(req),
     }, productionPorts());
-    res.status(publishReleaseHttpStatus(outcome)).json(outcome);
+    res.status(accepted.httpStatus === 202 ? 202 : publishReleaseHttpStatus(accepted.body as { ok: boolean; code?: string })).json(accepted.body);
   }));
 }
