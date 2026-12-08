@@ -131,6 +131,7 @@ export function productionReleaseDeps(): ReleaseDeps {
         ...input,
         allowUnprofiledExpansion: true,
         deferNameVisibility: true,
+        persistRefusal: false,
       }, "warm");
       if (!filename || filename.includes("/") || filename.includes("..")) return null;
       const imagePath = path.join(MASKED_CARDS_DIR, filename);

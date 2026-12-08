@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, readFileSync, writeFileSync } from "fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
 import express from "express";
@@ -28,6 +28,26 @@ vi.mock("../masking/ocrRuntime", () => ({
   recognizeWords: async () => { throw new Error("tesseract died"); },
   recognizeNameWords: async () => ({ words: [], timedOut: false, ms: 1 }),
 }));
+vi.mock("../masking/maskCardImage", async () => {
+  const { CURRENT_MASK_VERSION } = await import("@shared/maskGeometry");
+  return {
+  CURRENT_MASK_VERSION,
+  maskCardImage: async () => ({
+    coverageOk: false,
+    coverageReason: "topps1988_source_not_reviewed",
+    layoutClass: "BOTTOM_PLAQUE",
+    source: "profile",
+    plateTrace: null,
+    regions: [],
+    sourceBuffer: Buffer.from("source"),
+    maskedBuffer: Buffer.from("masked"),
+    ocrTimedOut: false,
+    ocrMs: 1,
+    orientationAmbiguous: false,
+    servedRotation: 0,
+  }),
+  };
+});
 
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
 import { adminSetReleaseCards, adminSetReleaseJobs, adminSetReleaseManifests, gameSets, playableCards } from "@shared/schema";
@@ -35,6 +55,8 @@ import { TOPPS_1988_REGIONS, TOPPS_1988_REVIEWED_SOURCES, TOPPS_1988_SET_ID } fr
 import { MASK_LAYOUT_SET_IDS } from "../masking/maskProfiles";
 import { assessExistingReadyMask } from "../services/setRelease/readyMask";
 import { productionReleaseDeps } from "../services/setRelease/runtime";
+import { bakeMaskedCardFromUrl } from "../masking/maskingService";
+import { setMaskReadySidecarDirForTests } from "../masking/maskReadySidecar";
 import { resolveReleaseSet, runReleaseJob, startReleaseJob, type ReleaseDeps, type ReleaseChecklistCard } from "../services/setRelease/job";
 import { publishReleaseJob } from "../services/setRelease/publish";
 import { registerAdminSetReleaseRoutes } from "../routes/adminSetRelease";
@@ -338,6 +360,41 @@ describe("compare-and-set publish", () => {
     expect(still?.blockedReason).toBe("keep");
     expect(await fixture.db!.select().from(adminSetReleaseManifests)).toHaveLength(0);
   });
+
+  it("restores the legacy playable set when the first publish fails verification", async () => {
+    const jobId = await prepared();
+    const rows = await fixture.db!.select().from(adminSetReleaseCards);
+    const passId = rows.find((row) => row.status === "pass")?.cardId;
+    const heldId = rows.find((row) => row.status === "held")?.cardId;
+    expect(passId && heldId).toBeTruthy();
+    await fixture.db!.update(playableCards).set({
+      isPlayable: true, blockedReason: "live-pass", quarantineStatus: "OK", proposedUnplayable: false,
+    }).where(eq(playableCards.id, passId!));
+    await fixture.db!.update(playableCards).set({
+      isPlayable: true, blockedReason: "live-held", quarantineStatus: "OK", proposedUnplayable: false,
+    }).where(eq(playableCards.id, heldId!));
+    const wrote: string[] = [];
+    const cleared: string[] = [];
+    const failing = ports(0, (id) => id !== passId);
+    failing.writeRefusal = (id) => { wrote.push(id); };
+    failing.clearRefusal = (id) => { cleared.push(id); };
+    const result = await publishReleaseJob({ jobId, expectedVersion: 0, actor: "admin" }, failing);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.rolledBack).toBe(true);
+    expect((await fixture.db!.select().from(adminSetReleaseManifests)).filter((row) => row.revokedAt == null)).toHaveLength(0);
+    const [passRow] = await fixture.db!.select().from(playableCards).where(eq(playableCards.id, passId!));
+    const [heldRow] = await fixture.db!.select().from(playableCards).where(eq(playableCards.id, heldId!));
+    expect(passRow?.isPlayable).toBe(true);
+    expect(passRow?.blockedReason).toBe("live-pass");
+    expect(passRow?.quarantineStatus).toBe("OK");
+    expect(passRow?.proposedUnplayable).toBe(false);
+    expect(heldRow?.isPlayable).toBe(true);
+    expect(heldRow?.blockedReason).toBe("live-held");
+    expect(heldRow?.quarantineStatus).toBe("OK");
+    expect(wrote).toEqual([passId]);
+    expect(cleared).toEqual([passId]);
+  });
 });
 
 describe("ready masks and OCR", () => {
@@ -373,6 +430,28 @@ describe("ready masks and OCR", () => {
     const png = await sharp.default({ create: { width: 40, height: 56, channels: 3, background: "white" } }).png().toBuffer();
     const inspected = await productionReleaseDeps().inspectSource(png, card("ocr", "Ken Griffey"));
     expect(inspected.ocrError).toBe("ocr_error");
+  });
+
+  it("prepare bake writes no fail marker when the renderer refuses", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "prepare-bake-"));
+    setMaskReadySidecarDirForTests(dir);
+    try {
+      const filename = await bakeMaskedCardFromUrl({
+        cardId: randomUUID(),
+        imageUrl: "https://img.example/refused.jpg",
+        playerName: "Ken Griffey",
+        setHint: "1988 Topps Baseball",
+        gameSetId: setId,
+        sourceBuffer: Buffer.from("scan"),
+        persistRefusal: false,
+        deferNameVisibility: true,
+      }, "warm");
+      expect(filename).toBeNull();
+      expect(readdirSync(dir).filter((name) => name.endsWith(".fail"))).toEqual([]);
+      expect(readFileSync(new URL("../services/setRelease/runtime.ts", import.meta.url), "utf8")).toContain("persistRefusal: false");
+    } finally {
+      setMaskReadySidecarDirForTests(null);
+    }
   });
 });
 

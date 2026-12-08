@@ -10,7 +10,6 @@ import {
   adminSetReleaseJobs,
   adminSetReleaseManifests,
   adminSetReleaseMembers,
-  gameSets,
   playableCards,
 } from "@shared/schema";
 import { SET_COVER_SLOT_COUNT } from "@shared/setCoverUrl";
@@ -125,7 +124,6 @@ export async function publishReleaseJob(input: {
       rolledBack: false,
     };
   }
-  const [setRow] = await db.select({ sport: gameSets.sport }).from(gameSets).where(eq(gameSets.id, job.setId)).limit(1);
   const covers = coverIdsForRelease(passIds, job.setId);
   const sha = membershipSha(passIds);
 
@@ -143,7 +141,7 @@ export async function publishReleaseJob(input: {
       blockedReason: playableCards.blockedReason,
       quarantineStatus: playableCards.quarantineStatus,
       proposedUnplayable: playableCards.proposedUnplayable,
-    }).from(playableCards).where(inArray(playableCards.id, [...passIds, ...heldIds]));
+    }).from(playableCards).where(inArray(playableCards.id, passIds));
     for (const flag of currentFlags) {
       const priorFlags: PriorFlags = {
         isPlayable: flag.isPlayable,
@@ -176,21 +174,11 @@ export async function publishReleaseJob(input: {
     })));
     await tx.update(playableCards).set({
       isPlayable: true,
-      contentVerified: true,
-      category: setRow?.sport ?? "baseball",
       quarantineStatus: "OK",
       proposedUnplayable: false,
       blockedReason: null,
       updatedAt: new Date(),
     }).where(inArray(playableCards.id, passIds));
-    if (heldIds.length > 0) {
-      await tx.update(playableCards).set({
-        isPlayable: false,
-        proposedUnplayable: true,
-        quarantineStatus: "QUARANTINED_ADMIN_REVIEW",
-        updatedAt: new Date(),
-      }).where(inArray(playableCards.id, heldIds));
-    }
     return { mismatch: false as const, version, manifestId: created!.id, priorId: active?.id ?? null };
   });
 
@@ -202,10 +190,13 @@ export async function publishReleaseJob(input: {
   const verification = await verifyRelease(job.setId, passIds, heldIds, ports);
   await db.update(adminSetReleaseManifests).set({ verification }).where(eq(adminSetReleaseManifests.id, wrote.manifestId));
   if (verification.ok) {
-    for (const card of held) {
-      if (card.cardId) ports.writeRefusal(card.cardId, card.reason ?? "held");
-    }
     return { ok: true, version: wrote.version, count: passIds.length, rolledBack: false, verification };
+  }
+  const failedPass: string[] = [];
+  for (const cardId of passIds) {
+    if (await ports.maskServed(cardId)) continue;
+    ports.writeRefusal(cardId, "post_publish_verification");
+    failedPass.push(cardId);
   }
 
   const rolled = await db.transaction(async (tx) => {
@@ -223,13 +214,15 @@ export async function publishReleaseJob(input: {
   });
   if (rolled) {
     await restorePriorFlags(job.id);
-    for (const cardId of heldIds) ports.clearRefusal(cardId);
+    for (const cardId of failedPass) ports.clearRefusal(cardId);
   }
   await ports.afterChange(job.setId);
   return {
     ok: false,
     code: "verification_failed",
-    error: "Public card count or mask URLs did not match the manifest. The previous manifest is active again.",
+    error: wrote.priorId
+      ? "Public card count or mask URLs did not match the manifest. The previous manifest is active again."
+      : "Public card count or mask URLs did not match the manifest. The set is back to its previous playable cards, with no release manifest.",
     rolledBack: rolled,
     verification,
   };
