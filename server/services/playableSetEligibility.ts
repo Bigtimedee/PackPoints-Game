@@ -68,6 +68,7 @@ export function eligibleDealFilter(alias: CardAlias, opts?: BlocklistSqlOpts, ig
     AND ${cardNotBlockedSql(alias, opts)}
     AND ${subsetStillUnverified(alias)}
     AND ${expansionReleaseDealSql(alias)}
+    AND ${adminReleaseDealSql(alias)}
   `;
 }
 
@@ -87,6 +88,33 @@ export function expansionReleaseDealSql(alias: CardAlias): SQL {
       INNER JOIN expansion_release_manifests mf ON mf.id = rm.manifest_id AND mf.revoked_at IS NULL
       INNER JOIN discovery_cohort_members dm ON dm.member_key = rm.member_key
       WHERE dm.playable_card_id IS NOT NULL
+    )
+    OR ${id} IN (
+      SELECT arm.card_id
+      FROM admin_set_release_members arm
+      INNER JOIN admin_set_release_manifests am ON am.id = arm.manifest_id AND am.revoked_at IS NULL
+      WHERE arm.set_id = ${setId}
+    )
+  )`;
+}
+
+/**
+ * A two-click release replaces the dealable list with its active manifest.
+ * Sets that have never been published this way are unchanged.
+ */
+export function adminReleaseDealSql(alias: CardAlias): SQL {
+  const id = sql.raw(`${alias}.id`);
+  const setId = sql.raw(`${alias}.game_set_id`);
+  return sql`(
+    NOT EXISTS (
+      SELECT 1 FROM admin_set_release_manifests m
+      WHERE m.set_id = ${setId} AND m.revoked_at IS NULL
+    )
+    OR ${id} IN (
+      SELECT arm.card_id
+      FROM admin_set_release_members arm
+      INNER JOIN admin_set_release_manifests am ON am.id = arm.manifest_id AND am.revoked_at IS NULL
+      WHERE arm.set_id = ${setId}
     )
   )`;
 }

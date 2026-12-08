@@ -2,6 +2,7 @@ import { AdminImportPreflight } from "@/components/admin-import-preflight";
 import { startScanOnce, readScanStatus, type ScanIntent, type ScanJob, type ScanTransport } from "@/lib/adminCardScan";
 import { AdminSetLifecycle } from "@/components/admin-set-lifecycle";
 import { AdminHeldMaskReview } from "@/components/admin-held-mask-review";
+import { AdminSetRelease } from "@/components/admin-set-release";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -523,6 +524,7 @@ export default function AdminPlayableSets() {
         {(scanError || scanJob?.error) && <p className="text-destructive">{scanError || scanJob?.error}</p>}
         <Button variant="outline" onClick={() => void resumeScanStatus()} disabled={scanStarting}>Refresh status (read only)</Button>
       </div>}
+      <AdminSetRelease />
       <AdminHeldMaskReview />
       {lifecycleSetId && <AdminSetLifecycle key={lifecycleSetId} setId={lifecycleSetId} onClose={() => setLifecycleSetId(null)} />}
       <div className="flex items-center justify-between">

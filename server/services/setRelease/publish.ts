@@ -1,0 +1,201 @@
+/**
+ * Compare-and-set publish of PASS cards.
+ * A stale expected version returns without writing and is not retried.
+ * A post-publish mismatch rolls the active manifest back to the prior version.
+ */
+import { createHash } from "crypto";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import {
+  adminSetReleaseCards,
+  adminSetReleaseJobs,
+  adminSetReleaseManifests,
+  adminSetReleaseMembers,
+  gameSets,
+  playableCards,
+} from "@shared/schema";
+import { SET_COVER_SLOT_COUNT } from "@shared/setCoverUrl";
+import { db } from "../../db";
+import { listedPinnedCoverIds } from "../../config/pinnedCovers";
+import { isDaily5ExpansionExcluded } from "../baseballExpansion/registry";
+
+export function coverIdsForRelease(passIds: string[], setId: string): string[] {
+  const pass = new Set(passIds);
+  const pins = listedPinnedCoverIds(setId).filter((id) => pass.has(id));
+  if (pins.length > 0) return pins.slice(0, SET_COVER_SLOT_COUNT);
+  return passIds.slice(0, SET_COVER_SLOT_COUNT);
+}
+
+export function membershipSha(ids: string[]): string {
+  return createHash("sha256").update([...ids].sort().join("\n")).digest("hex");
+}
+
+export interface ReleaseVerification {
+  ok: boolean;
+  cardCount: number;
+  manifestCount: number;
+  passSample: Array<{ cardId: string; httpStatus: number }>;
+  heldSample: Array<{ cardId: string; httpStatus: number }>;
+}
+
+export interface PublishPorts {
+  countEligible(setId: string): Promise<number>;
+  maskServed(cardId: string): Promise<boolean>;
+  afterChange(setId: string): Promise<void>;
+}
+
+interface PlayableFlag {
+  id: string;
+  isPlayable: boolean;
+  blockedReason: string | null;
+  contentVerified: boolean | null;
+  quarantineStatus: string;
+  proposedUnplayable: boolean;
+}
+
+export type PublishOutcome =
+  | { ok: true; version: number; count: number; rolledBack: false; verification: ReleaseVerification }
+  | { ok: false; code: string; error: string; rolledBack: boolean; verification?: ReleaseVerification };
+
+async function verifyRelease(setId: string, passIds: string[], heldIds: string[], ports: PublishPorts): Promise<ReleaseVerification> {
+  const cardCount = await ports.countEligible(setId);
+  const passSampleIds = passIds.slice(0, 3);
+  const heldSampleIds = heldIds.slice(0, 20);
+  const passSample = await Promise.all(passSampleIds.map(async (cardId) => ({
+    cardId,
+    httpStatus: await ports.maskServed(cardId) ? 200 : 404,
+  })));
+  const heldSample = await Promise.all(heldSampleIds.map(async (cardId) => ({
+    cardId,
+    httpStatus: await ports.maskServed(cardId) ? 200 : 404,
+  })));
+  const ok = cardCount === passIds.length
+    && passSample.every((row) => row.httpStatus === 200)
+    && heldSample.every((row) => row.httpStatus === 404);
+  return { ok, cardCount, manifestCount: passIds.length, passSample, heldSample };
+}
+
+async function restoreFlags(flags: PlayableFlag[]): Promise<void> {
+  for (const flag of flags) {
+    await db.update(playableCards).set({
+      isPlayable: flag.isPlayable,
+      blockedReason: flag.blockedReason,
+      contentVerified: flag.contentVerified,
+      quarantineStatus: flag.quarantineStatus,
+      proposedUnplayable: flag.proposedUnplayable,
+      updatedAt: new Date(),
+    }).where(eq(playableCards.id, flag.id));
+  }
+}
+
+export async function publishReleaseJob(input: {
+  jobId: string;
+  expectedVersion: number;
+  actor: string;
+}, ports: PublishPorts): Promise<PublishOutcome> {
+  if (!Number.isInteger(input.expectedVersion) || input.expectedVersion < 0) {
+    return { ok: false, code: "manifest_version_mismatch", error: "Expected manifest version is required", rolledBack: false };
+  }
+  const [job] = await db.select().from(adminSetReleaseJobs).where(eq(adminSetReleaseJobs.id, input.jobId)).limit(1);
+  if (!job) return { ok: false, code: "not_found", error: "Preparation job not found", rolledBack: false };
+  if (job.status !== "complete") return { ok: false, code: "not_ready", error: "Import is still running", rolledBack: false };
+  if (isDaily5ExpansionExcluded(job.setId)) {
+    return { ok: false, code: "ud_stopped", error: "1991 Upper Deck stays blocked", rolledBack: false };
+  }
+  const cards = await db.select().from(adminSetReleaseCards).where(eq(adminSetReleaseCards.jobId, job.id));
+  const pass = cards.filter((card) => card.status === "pass" && card.cardId);
+  const held = cards.filter((card) => card.status === "held" && card.cardId);
+  if (pass.length === 0) return { ok: false, code: "no_passing_cards", error: "No passing cards to publish", rolledBack: false };
+  const passIds = pass.map((card) => card.cardId!);
+  const heldIds = held.map((card) => card.cardId!);
+  const [setRow] = await db.select({ sport: gameSets.sport }).from(gameSets).where(eq(gameSets.id, job.setId)).limit(1);
+  const covers = coverIdsForRelease(passIds, job.setId);
+  const sha = membershipSha(passIds);
+  const flags = await db.select({
+    id: playableCards.id,
+    isPlayable: playableCards.isPlayable,
+    blockedReason: playableCards.blockedReason,
+    contentVerified: playableCards.contentVerified,
+    quarantineStatus: playableCards.quarantineStatus,
+    proposedUnplayable: playableCards.proposedUnplayable,
+  }).from(playableCards).where(inArray(playableCards.id, [...passIds, ...heldIds]));
+
+  const wrote = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM game_sets WHERE id = ${job.setId} FOR UPDATE`);
+    const [active] = await tx.select().from(adminSetReleaseManifests).where(and(
+      eq(adminSetReleaseManifests.setId, job.setId),
+      isNull(adminSetReleaseManifests.revokedAt),
+    )).for("update").limit(1);
+    const current = active?.version ?? 0;
+    if (current !== input.expectedVersion) return { mismatch: true as const };
+    if (active) {
+      await tx.update(adminSetReleaseManifests).set({ revokedAt: new Date() }).where(eq(adminSetReleaseManifests.id, active.id));
+    }
+    const version = current + 1;
+    const [created] = await tx.insert(adminSetReleaseManifests).values({
+      setId: job.setId,
+      version,
+      jobId: job.id,
+      memberCount: passIds.length,
+      membershipSha: sha,
+      coverCardIds: covers,
+      createdBy: input.actor,
+    }).returning({ id: adminSetReleaseManifests.id });
+    await tx.insert(adminSetReleaseMembers).values(passIds.map((cardId) => ({
+      manifestId: created!.id,
+      cardId,
+      setId: job.setId,
+    })));
+    await tx.update(playableCards).set({
+      isPlayable: true,
+      contentVerified: true,
+      category: setRow?.sport ?? "baseball",
+      quarantineStatus: "OK",
+      proposedUnplayable: false,
+      blockedReason: null,
+      updatedAt: new Date(),
+    }).where(inArray(playableCards.id, passIds));
+    if (heldIds.length > 0) {
+      await tx.update(playableCards).set({
+        isPlayable: false,
+        proposedUnplayable: true,
+        quarantineStatus: "QUARANTINED_ADMIN_REVIEW",
+        updatedAt: new Date(),
+      }).where(inArray(playableCards.id, heldIds));
+    }
+    return { mismatch: false as const, version, manifestId: created!.id, priorId: active?.id ?? null };
+  });
+
+  if (wrote.mismatch) {
+    return { ok: false, code: "manifest_version_mismatch", error: "The active manifest changed. Refresh and publish once against the new version.", rolledBack: false };
+  }
+
+  await ports.afterChange(job.setId);
+  const verification = await verifyRelease(job.setId, passIds, heldIds, ports);
+  await db.update(adminSetReleaseManifests).set({ verification }).where(eq(adminSetReleaseManifests.id, wrote.manifestId));
+  if (verification.ok) {
+    return { ok: true, version: wrote.version, count: passIds.length, rolledBack: false, verification };
+  }
+
+  const rolled = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM game_sets WHERE id = ${job.setId} FOR UPDATE`);
+    const [active] = await tx.select().from(adminSetReleaseManifests).where(and(
+      eq(adminSetReleaseManifests.setId, job.setId),
+      isNull(adminSetReleaseManifests.revokedAt),
+    )).for("update").limit(1);
+    if (!active || active.id !== wrote.manifestId || active.version !== wrote.version) return false;
+    await tx.update(adminSetReleaseManifests).set({ revokedAt: new Date() }).where(eq(adminSetReleaseManifests.id, active.id));
+    if (wrote.priorId) {
+      await tx.update(adminSetReleaseManifests).set({ revokedAt: null }).where(eq(adminSetReleaseManifests.id, wrote.priorId));
+    }
+    return true;
+  });
+  if (rolled) await restoreFlags(flags);
+  await ports.afterChange(job.setId);
+  return {
+    ok: false,
+    code: "verification_failed",
+    error: "Public card count or mask URLs did not match the manifest. The previous manifest is active again.",
+    rolledBack: rolled,
+    verification,
+  };
+}

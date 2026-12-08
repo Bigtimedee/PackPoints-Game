@@ -5075,6 +5075,87 @@ export const adminSetPreparationJobs = pgTable("admin_set_preparation_jobs", {
 });
 
 /**
+ * Two-click admin release. One row per Import & prepare request.
+ * A refused start (disk, 1991 Upper Deck, empty checklist) is stored and does not bake.
+ */
+export const adminSetReleaseJobs = pgTable("admin_set_release_jobs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  requestId: uuid("request_id").notNull(),
+  setId: varchar("set_id").notNull().references(() => gameSets.id, { onDelete: "cascade" }),
+  sourceKind: text("source_kind").notNull(),
+  status: text("status").notNull(),
+  totalCount: integer("total_count").notNull().default(0),
+  processedCount: integer("processed_count").notNull().default(0),
+  passCount: integer("pass_count").notNull().default(0),
+  heldCount: integer("held_count").notNull().default(0),
+  diskUseRatio: real("disk_use_ratio"),
+  activeManifestVersion: integer("active_manifest_version").notNull().default(0),
+  error: text("error"),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamptz("created_at").notNull().defaultNow(),
+  updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+  finishedAt: timestamptz("finished_at"),
+}, (table) => [
+  uniqueIndex("uq_admin_set_release_request").on(table.requestId),
+  index("idx_admin_set_release_jobs_set").on(table.setId, table.createdAt),
+  check("admin_set_release_jobs_status", sql`${table.status} IN ('queued','running','complete','refused')`),
+  check("admin_set_release_jobs_source", sql`${table.sourceKind} IN ('catalog','registry')`),
+]);
+
+/** Per checklist card. pending/fetching rows are resumed; a failure on one card does not stop the job. */
+export const adminSetReleaseCards = pgTable("admin_set_release_cards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  jobId: uuid("job_id").notNull().references(() => adminSetReleaseJobs.id, { onDelete: "cascade" }),
+  setId: varchar("set_id").notNull(),
+  cardKey: text("card_key").notNull(),
+  cardId: varchar("card_id"),
+  player: text("player").notNull(),
+  number: text("number"),
+  status: text("status").notNull(),
+  reason: text("reason"),
+  sourceSha: text("source_sha"),
+  nameBox: jsonb("name_box"),
+  maskFilename: text("mask_filename"),
+  insertedByJob: boolean("inserted_by_job").notNull().default(false),
+  attempt: integer("attempt").notNull().default(0),
+  updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("uq_admin_set_release_card_key").on(table.jobId, table.cardKey),
+  index("idx_admin_set_release_cards_card").on(table.cardId),
+  check("admin_set_release_cards_status", sql`${table.status} IN ('pending','fetching','pass','held')`),
+]);
+
+/**
+ * Versioned allowlist of PASS cards. One active row per set.
+ * Publish is compare-and-set on the active version. A mismatch is not retried.
+ */
+export const adminSetReleaseManifests = pgTable("admin_set_release_manifests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  setId: varchar("set_id").notNull().references(() => gameSets.id, { onDelete: "cascade" }),
+  version: integer("version").notNull(),
+  jobId: uuid("job_id").references(() => adminSetReleaseJobs.id),
+  memberCount: integer("member_count").notNull(),
+  membershipSha: varchar("membership_sha", { length: 64 }).notNull(),
+  coverCardIds: jsonb("cover_card_ids").$type<string[]>().notNull(),
+  verification: jsonb("verification"),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamptz("created_at").notNull().defaultNow(),
+  revokedAt: timestamptz("revoked_at"),
+}, (table) => [
+  uniqueIndex("uq_admin_set_release_manifest_version").on(table.setId, table.version),
+  uniqueIndex("uq_admin_set_release_manifest_active").on(table.setId).where(sql`${table.revokedAt} IS NULL`),
+]);
+
+export const adminSetReleaseMembers = pgTable("admin_set_release_members", {
+  manifestId: uuid("manifest_id").notNull().references(() => adminSetReleaseManifests.id, { onDelete: "cascade" }),
+  cardId: varchar("card_id").notNull(),
+  setId: varchar("set_id").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.manifestId, table.cardId] }),
+  index("idx_admin_set_release_members_set").on(table.setId),
+]);
+
+/**
  * Startup seed for users.is_test_account (server/services/testAccounts.ts).
  * Matched on username_normalized / lower(username). Adding a name here flags it on next boot.
  */

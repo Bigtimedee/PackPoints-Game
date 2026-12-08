@@ -1,0 +1,148 @@
+import { useEffect, useReducer, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { initialReleaseView, publishLabel, reduceRelease } from "@/lib/setReleaseFlow";
+
+type CatalogOption = { id: string; label: string; year: number; brand: string; partlyLive: boolean };
+type RegistryOption = { slug: string; id: string; label: string; role: string; blocked: boolean };
+type JobView = {
+  id: string;
+  status: "queued" | "running" | "complete" | "refused";
+  total: number;
+  processed: number;
+  passCount: number;
+  heldCount: number;
+  error: string | null;
+  activeManifestVersion: number;
+  heldByReason: Record<string, number>;
+  passPreview: Array<{ cardKey: string; player: string; number: string | null; previewUrl: string }>;
+  heldCards: Array<{ cardKey: string; player: string; number: string | null; reason: string | null }>;
+};
+
+const storageKey = "admin-set-release-request";
+
+export function AdminSetRelease() {
+  const options = useQuery<{ catalog: CatalogOption[]; registry: RegistryOption[] }>({
+    queryKey: ["/api/admin/set-release/options"],
+    queryFn: async () => (await apiRequest("GET", "/api/admin/set-release/options")).json(),
+  });
+  const [choice, setChoice] = useState("");
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [view, dispatch] = useReducer(reduceRelease, initialReleaseView);
+  const [requestId, setRequestId] = useState<string | null>(() => {
+    try { return localStorage.getItem(storageKey); } catch { return null; }
+  });
+  const job = useQuery<JobView>({
+    queryKey: ["/api/admin/set-release/jobs", jobId],
+    enabled: Boolean(jobId),
+    queryFn: async () => (await apiRequest("GET", `/api/admin/set-release/jobs/${jobId}`)).json(),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === "queued" || status === "running" ? 3000 : false;
+    },
+  });
+
+  useEffect(() => {
+    const data = job.data;
+    if (!data) return;
+    dispatch({
+      type: "progress",
+      status: data.status,
+      passCount: data.passCount,
+      expectedVersion: data.activeManifestVersion,
+      note: data.error,
+    });
+  }, [job.data]);
+
+  async function importSet() {
+    if (!choice || (view.phase !== "choose" && view.phase !== "refused" && view.phase !== "mismatch" && view.phase !== "published")) return;
+    const id = requestId ?? crypto.randomUUID();
+    setRequestId(id);
+    try { localStorage.setItem(storageKey, id); } catch { /* the server request id still dedupes this click */ }
+    dispatch({ type: "import" });
+    const body = choice.startsWith("registry:")
+      ? { requestId: id, registrySlug: choice.slice("registry:".length) }
+      : { requestId: id, setId: choice.slice("catalog:".length) };
+    try {
+      const result = await (await apiRequest("POST", "/api/admin/set-release/import", body)).json();
+      setJobId(result.jobId);
+    } catch (error) {
+      dispatch({ type: "refused", note: error instanceof Error ? error.message : "Import refused" });
+    }
+  }
+
+  async function publish() {
+    if (!jobId || view.phase !== "preview" || view.expectedVersion == null) return;
+    const expectedVersion = view.expectedVersion;
+    dispatch({ type: "publish" });
+    try {
+      const result = await (await apiRequest("POST", `/api/admin/set-release/jobs/${jobId}/publish`, { expectedVersion })).json();
+      if (result.ok) {
+        try { localStorage.removeItem(storageKey); } catch { /* the published job id remains on screen */ }
+        setRequestId(null);
+        const verification = result.verification;
+        const summary = verification?.ok
+          ? `Verified. Public card count ${verification.cardCount} matches the manifest. Sampled masks returned 200 and held cards returned 404.`
+          : "Published, then the check did not match.";
+        dispatch({ type: "published", verification: summary });
+        return;
+      }
+      if (result.code === "manifest_version_mismatch") {
+        dispatch({ type: "mismatch" });
+        return;
+      }
+      if (result.rolledBack) {
+        dispatch({ type: "refused", note: result.error ?? "Publish rolled back" });
+        return;
+      }
+      dispatch({ type: "refused", note: result.error ?? "Publish refused" });
+    } catch (error) {
+      dispatch({ type: "refused", note: error instanceof Error ? error.message : "Publish refused" });
+    }
+  }
+
+  const catalog = options.data?.catalog ?? [];
+  const registry = options.data?.registry ?? [];
+  const busy = view.phase === "preparing" || view.phase === "publishing";
+  return <Card className="mt-6" data-testid="admin-set-release">
+    <CardHeader><CardTitle>Release a set</CardTitle></CardHeader>
+    <CardContent className="space-y-4">
+      <p className="text-sm">Two clicks. Import prepares every checklist card and holds anything that fails the automatic checks. Publish replaces the active manifest with the passing cards. Daily 5 enrollment stays a separate control and does not turn on here.</p>
+      <label className="block text-sm">Set
+        <select className="mt-1 block w-full border rounded p-2 bg-background" value={choice} onChange={(event) => setChoice(event.target.value)} data-testid="select-release-set">
+          <option value="">Choose a catalog or registry set</option>
+          <optgroup label="Catalog">
+            {catalog.map((set) => <option key={set.id} value={`catalog:${set.id}`}>{set.year} {set.label}{set.partlyLive ? "" : " (inactive)"}</option>)}
+          </optgroup>
+          <optgroup label="Registry">
+            {registry.map((set) => <option key={set.slug} value={`registry:${set.slug}`} disabled={set.blocked}>{set.label}{set.blocked ? " (blocked)" : set.role === "live" ? " (partly live)" : ""}</option>)}
+          </optgroup>
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" disabled={!choice || (view.phase !== "choose" && view.phase !== "refused" && view.phase !== "mismatch" && view.phase !== "published")} onClick={() => void importSet()} data-testid="button-import-prepare-set">Import & prepare set</Button>
+        <Button type="button" variant="outline" disabled={view.phase !== "preview" || view.passCount < 1 || busy} onClick={() => void publish()} data-testid="button-publish-passing-cards">{publishLabel(view.passCount)}</Button>
+      </div>
+      {options.isError ? <p role="alert">The set list could not be loaded. Refresh and try again.</p> : null}
+      {view.note ? <p role="alert">{view.note}</p> : null}
+      {job.data && (view.phase === "preparing" || view.phase === "preview" || view.phase === "published" || view.phase === "mismatch") ? <section role="status" data-testid="set-release-progress">
+        <p>{job.data.processed}/{job.data.total} prepared · {job.data.passCount} pass · {job.data.heldCount} held · {job.data.status}</p>
+        {view.phase !== "preparing" ? <div data-testid="set-release-preview" className="space-y-3">
+          <p>{Object.entries(job.data.heldByReason).map(([reason, count]) => `${count} ${reason}`).join(" · ") || "No held cards"}</p>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {job.data.passPreview.map((card) => <figure key={card.cardKey} className="border rounded p-2">
+              <img src={card.previewUrl} alt={`Masked ${card.player}`} className="w-full" />
+              <figcaption className="text-sm">{card.number || "—"} · {card.player} · PASS</figcaption>
+            </figure>)}
+          </div>
+          <ul className="text-sm space-y-1">
+            {job.data.heldCards.map((card) => <li key={card.cardKey}>{card.number || "—"} · {card.player} · HELD · {card.reason}</li>)}
+          </ul>
+        </div> : null}
+      </section> : null}
+      {view.verification ? <p role="status">{view.verification}</p> : null}
+    </CardContent>
+  </Card>;
+}

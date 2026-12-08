@@ -1,4 +1,5 @@
 import { registerAdminSetLifecycleRoutes } from "./adminSetLifecycle";
+import { registerAdminSetReleaseRoutes } from "./adminSetRelease";
 import { registerAdminCardInspectionRoutes } from "./adminCardInspection";
 import { registerHeldMaskPreparationRoutes } from "./heldMaskPreparation";
 import type { Express, Request, Response, NextFunction } from "express";
@@ -69,6 +70,7 @@ export function registerAdminRoutes(app: Express): void {
   registerAdminCardInspectionRoutes(app, isAuthenticated, requireAdmin);
   registerHeldMaskPreparationRoutes(app);
   registerAdminSetLifecycleRoutes(app);
+  registerAdminSetReleaseRoutes(app);
   app.get("/api/admin/dashboard", isAuthenticated, requireAdmin, async (_req, res) => {
     try {
       const [allUsers, activeSubsResult] = await Promise.all([

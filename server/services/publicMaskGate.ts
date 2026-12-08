@@ -9,7 +9,9 @@ import { eq, sql } from "drizzle-orm";
 import { gameSets, playableCards } from "@shared/schema";
 import { db } from "../db";
 import { holdReasonForIdentity } from "../config/heldSets";
+import { isDaily5ExpansionExcluded } from "../services/baseballExpansion/registry";
 import { expansionSetIsCleared } from "../services/baseballExpansion/perCardRelease";
+import { adminReleaseClearsHold, adminReleaseHidesCard } from "../services/setRelease/gate";
 import { refusedAtCurrentMask } from "../masking/maskDealRefusal";
 import { applyNoStoreHeaders, stripConditionalValidators } from "../lib/noStoreResponse";
 
@@ -69,7 +71,8 @@ async function setGate(setId: string): Promise<SetGate> {
       isActive: row.isActive,
       isUserCreated: row.isUserCreated,
     }) != null;
-    if (held && await expansionSetIsCleared(row.id)) held = false;
+    if (isDaily5ExpansionExcluded(row.id)) held = true;
+    else if (held && (await expansionSetIsCleared(row.id) || await adminReleaseClearsHold(row.id))) held = false;
   }
   const entry: SetGate = !row
     ? { exists: false, held: false, at: now }
@@ -102,6 +105,7 @@ export async function publicMaskDenyReason(
       .where(eq(playableCards.id, cardId))
       .limit(1);
     if (!card) return "missing";
+    if (await adminReleaseHidesCard(card.id, card.gameSetId)) return "refused";
     if (refusedAtCurrentMask({ id: card.id, blockedReason: card.blockedReason })) return "refused";
     if (!card.gameSetId) return "missing";
     if (card.lifecycleManaged) {
