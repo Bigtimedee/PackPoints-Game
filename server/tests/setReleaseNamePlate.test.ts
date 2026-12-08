@@ -10,6 +10,7 @@ import { readFileSync } from "fs";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { DONRUSS_1988_REGIONS, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
+import { maskBandFailure } from "../masking/maskBandLimit";
 import { maskCardImage } from "../masking/maskCardImage";
 import { recognizeNameWords } from "../masking/ocrRuntime";
 import { detectNameMask } from "../services/setRelease/nameRegion";
@@ -38,6 +39,10 @@ describe("release name plate harness", () => {
     const manifest = JSON.parse(readFileSync(new URL("manifest.json", fixtureDir), "utf8")) as Array<{ file: string; player: string; number: string }>;
     expect(manifest.length).toBeGreaterThan(0);
     const plate = DONRUSS_1988_REGIONS.map((region) => ({ ...region }));
+    // Job d1b47108 painted y82 h13. That ends at 95, so the band guard
+    // refused it as mask_band_misplaced after coverage had already passed.
+    expect(maskBandFailure([{ yPct: 82, wPct: 100, hPct: 13 }])).toBe("mask_band_misplaced");
+    expect(maskBandFailure(plate)).toBeNull();
     for (const sample of manifest) {
       const bytes = readFileSync(new URL(sample.file, fixtureDir));
       const full = await recognizeNameWords(bytes, 520);
@@ -61,12 +66,28 @@ describe("release name plate harness", () => {
       expect(detected.nameBox.yPct + detected.nameBox.hPct).toBeLessThanOrEqual(95);
       const baked = await maskCardImage(bytes, sample.player, "1988 Donruss Baseball", { gameSetId: DONRUSS_1988_SET_ID });
       expect(baked.coverageOk, `${sample.number} ${sample.player} ${baked.coverageReason}`).toBe(true);
+      expect(maskBandFailure(baked.regions), sample.player).toBeNull();
       expect(baked.regions).toEqual(plate);
       const meta = await sharp(baked.maskedBuffer).metadata();
       const masked = await recognizeNameWords(baked.maskedBuffer, meta.width || 520);
       expect(masked.words.filter((word) => nameTokenHits(sample.player, word.text)), sample.player).toEqual([]);
     }
   }, 90_000);
+
+  it("bakes the production Keith Moreland scan through the band guard", async () => {
+    const bytes = readFileSync(new URL("moreland-source.jpg", fixtureDir));
+    const plate = DONRUSS_1988_REGIONS.map((region) => ({ ...region }));
+    const baked = await maskCardImage(bytes, "Keith Moreland", "1988 Donruss Baseball", {
+      gameSetId: DONRUSS_1988_SET_ID,
+      imageRotation: 0,
+    });
+    expect(baked.coverageOk, baked.coverageReason ?? "").toBe(true);
+    expect(maskBandFailure(baked.regions)).toBeNull();
+    expect(baked.regions).toEqual(plate);
+    const meta = await sharp(baked.maskedBuffer).metadata();
+    const masked = await recognizeNameWords(baked.maskedBuffer, meta.width || 705);
+    expect(masked.words.filter((word) => nameTokenHits("Keith Moreland", word.text))).toEqual([]);
+  }, 60_000);
 
   it("drops the design hold after a two-click publish and keeps 1991 Upper Deck held", () => {
     const id = DONRUSS_1988_SET_ID;

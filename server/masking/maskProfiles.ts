@@ -208,7 +208,7 @@ const donrussBaseball1987 = profile(DONRUSS_1987_PROFILE_ID, "bottom", BOTTOM_PL
 
 /** See donruss1988Geometry.ts for the six-scan measurement. Exact band, not refit. */
 const donrussBaseball1988 = profile(DONRUSS_1988_PROFILE_ID, "bottom", [...DONRUSS_1988_REGIONS], {
-  bottomBandPct: 0.13,
+  bottomBandPct: 0.18,
   topBandPct: 0,
   sidewaysFallbackDeg: 0,
   fixedNameBand: true,
