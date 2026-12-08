@@ -31,4 +31,12 @@ if ("serviceWorker" in navigator) {
 }
 
 // build: 2026-04-15
-createRoot(document.getElementById("root")!).render(<App />);
+// The server HTML paints first. #seo-content is outside #root, so this render
+// does not delete it. app-ready covers it with the shell on the next frame.
+function mountApp() {
+  document.body.classList.add("app-ready");
+  createRoot(document.getElementById("root")!).render(<App />);
+}
+requestAnimationFrame(() => {
+  requestAnimationFrame(mountApp);
+});

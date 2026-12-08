@@ -24,7 +24,7 @@ import { releasedExpansionIdForSlug } from "./baseballExpansion/daily5Enrollment
 import { PUBLIC_SET_CATALOG_LIMIT } from "../lib/publicSetCatalog";
 import { setsCoversDisabled } from "../lib/setsCoversDisabled";
 import { applySetDisplayTitle, applySetYear } from "@shared/setDisplayOverride";
-import { readyMaskedCoverUrls, readyMaskedCovers } from "./setCovers";
+import { readyMaskedCovers } from "./setCovers";
 
 export interface PublicSetListRow {
   id: string;
@@ -224,6 +224,7 @@ export async function handlePublicSetDetail(req: Request, res: Response): Promis
     const coversOff = setsCoversDisabled();
     let shareImageUrl: string | undefined;
     let previewCards: Array<{ imageUrl: string; year: number | null }> = [];
+    let coverVersions: string[] | undefined;
     if (!coversOff) {
       const [asset] = await db.select({ metadata: contentAssets.metadata })
         .from(contentAssets)
@@ -231,10 +232,12 @@ export async function handlePublicSetDetail(req: Request, res: Response): Promis
         .limit(1);
       shareImageUrl = publicSetShareUrl((asset?.metadata as { imageUrl?: string } | null)?.imageUrl);
 
-      const coverUrls = (await readyMaskedCoverUrls([resolved.id])).get(resolved.id) ?? [];
+      const cover = (await readyMaskedCovers([resolved.id])).get(resolved.id);
+      const coverUrls = cover?.urls ?? [];
       const year = typeof resolved.year === "number" ? resolved.year : null;
       previewCards = coverUrls.map((imageUrl) => ({ imageUrl, year }));
       if (coverUrls.length === 0) shareImageUrl = undefined;
+      if (coverUrls.length > 0 && cover?.versions.length === coverUrls.length) coverVersions = cover.versions;
     }
 
     const viewerId = requestUserId(req as any);
@@ -261,6 +264,7 @@ export async function handlePublicSetDetail(req: Request, res: Response): Promis
       shareImageUrl,
       previewCards,
       playedToday,
+      ...(coverVersions ? { coverVersions } : {}),
       ...(coversOff ? { coversDisabled: true } : {}),
     });
   } catch (error) {
