@@ -321,6 +321,12 @@ async function readyCoverCardIds(setIds: string[]): Promise<Map<string, string[]
   const reports = await resolvePinnedCoverReports(setIds);
   const out = new Map<string, string[]>();
   for (const setId of setIds) {
+    const { adminReleaseCoverIds } = await import("./setRelease/gate");
+    const releasedCovers = await adminReleaseCoverIds(setId);
+    if (releasedCovers && releasedCovers.length > 0) {
+      out.set(setId, releasedCovers.slice(0, SET_COVER_SLOT_COUNT));
+      continue;
+    }
     const pinned = reports.get(setId)?.validIds ?? [];
     out.set(setId, pinned.length > 0 ? pinned : await releasedExpansionCoverIds(setId, SET_COVER_SLOT_COUNT));
   }

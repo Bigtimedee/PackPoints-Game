@@ -164,6 +164,11 @@ export interface MaskBakeSource {
   /** Admin lifecycle already fetched and bound these bytes. Never supplied by an HTTP body. */
   sourceBuffer?: Buffer;
   deferNameVisibility?: boolean;
+  /**
+   * Admin two-click release only. Missing expansion ids otherwise refuse the bake
+   * so a default band cannot ship. The release job still uses this renderer.
+   */
+  allowUnprofiledExpansion?: boolean;
 }
 
 async function ensureDirectory(): Promise<void> {
@@ -664,7 +669,7 @@ export async function bakeMaskedCardFromUrl(
   boundBakeSourceSha = input.sourceBuffer
     ? createHash("sha256").update(input.sourceBuffer).digest("hex")
     : null;
-  if (input.gameSetId && isMissingExpansionId(input.gameSetId)) {
+  if (input.gameSetId && isMissingExpansionId(input.gameSetId) && input.allowUnprofiledExpansion !== true) {
     coverageRefusals.set(cardId, "unprofiled_expansion_set");
     return null;
   }

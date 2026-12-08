@@ -858,8 +858,9 @@ export function isBlockedCard(
   gameSetId: string | null | undefined,
   player: string | null | undefined,
   fields?: BlocklistCardFields | null,
+  opts?: { ignoreHold?: boolean },
 ): boolean {
-  if (isHeldSet(gameSetId)) return true;
+  if (!opts?.ignoreHold && isHeldSet(gameSetId)) return true;
   const setId = norm(gameSetId);
   const name = norm(player);
   if (blockedByCardId(fields) || reimportedBlockedRow(setId, name, fields)) return true;

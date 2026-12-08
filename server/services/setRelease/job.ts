@@ -1,0 +1,482 @@
+import { createHash, randomUUID } from "crypto";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { MaskRegion } from "@shared/schema";
+import { adminSetReleaseCards, adminSetReleaseJobs, adminSetReleaseManifests, gameSets, playableCards } from "@shared/schema";
+import { buildSetMaskHint } from "@shared/maskGeometry";
+import { db } from "../../db";
+import { isBlockedCard } from "../../lib/cardBlocklist";
+import { getMaskProfile } from "../../masking/maskProfiles";
+import { expansionTargetById, expansionTargetBySlug, isDaily5ExpansionExcluded } from "../baseballExpansion/registry";
+import { diskIsFull } from "./disk";
+import { judgeMaskedLeak } from "./leakCheck";
+import { detectNameMask, isFixedBottomSlab, regionsCoverNameBox, type NameOcrBox } from "./nameRegion";
+import { classifySource } from "./quality";
+
+export const RELEASE_CONCURRENCY = 3;
+export const RELEASE_CARD_CAP = 2500;
+
+export interface ReleaseChecklistCard {
+  key: string;
+  supplierId: string;
+  player: string;
+  number: string | null;
+  imageUrl: string;
+  signature: string | null;
+  supplierSet: string | null;
+  supplierYear: number | null;
+  supplierBrand: string | null;
+  existingCardId: string | null;
+}
+
+export interface ReleaseSetTarget {
+  id: string;
+  year: number;
+  brand: string;
+  sport: string;
+  setName: string;
+  sourceKind: "catalog" | "registry";
+}
+
+export interface ReleaseDeps {
+  diskUseRatio(): number;
+  loadChecklist(set: ReleaseSetTarget): Promise<ReleaseChecklistCard[]>;
+  fetchSource(card: ReleaseChecklistCard): Promise<Buffer | null>;
+  inspectSource(bytes: Buffer, card: ReleaseChecklistCard): Promise<{
+    width: number;
+    height: number;
+    ocrText: string;
+    boxes: NameOcrBox[];
+  }>;
+  bake(input: {
+    cardId: string;
+    imageUrl: string;
+    playerName: string;
+    setHint: string;
+    gameSetId: string;
+    sourceBuffer: Buffer;
+  }): Promise<{ filename: string; regions: MaskRegion[]; words: NameOcrBox[] } | null>;
+  priorRefusal(cardId: string): string | null;
+  noteHeld(cardId: string, reason: string): void;
+}
+
+const running = new Set<string>();
+
+function sha(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+async function mapPool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  if (items.length === 0) return;
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+      await fn(items[index]!);
+    }
+  });
+  await Promise.all(workers);
+}
+
+export async function resolveReleaseSet(input: {
+  setId?: unknown;
+  registrySlug?: unknown;
+}): Promise<{ ok: true; set: ReleaseSetTarget } | { ok: false; status: number; error: string }> {
+  const setId = typeof input.setId === "string" ? input.setId.trim() : "";
+  const slug = typeof input.registrySlug === "string" ? input.registrySlug.trim() : "";
+  if ((setId && slug) || (!setId && !slug)) {
+    return { ok: false, status: 400, error: "Choose a catalog set or a registry set" };
+  }
+  if (setId) {
+    if (isDaily5ExpansionExcluded(setId)) return { ok: false, status: 409, error: "1991 Upper Deck stays blocked" };
+    const [row] = await db.select().from(gameSets).where(eq(gameSets.id, setId)).limit(1);
+    if (!row) return { ok: false, status: 404, error: "Set not found" };
+    if (row.isUserCreated) return { ok: false, status: 422, error: "Only integrated sets can be released this way" };
+    return { ok: true, set: { id: row.id, year: row.year, brand: row.brand, sport: row.sport, setName: row.setName, sourceKind: "catalog" } };
+  }
+  const target = expansionTargetBySlug(slug);
+  if (!target) return { ok: false, status: 404, error: "Registry set not found" };
+  if (isDaily5ExpansionExcluded(target.id)) return { ok: false, status: 409, error: "1991 Upper Deck stays blocked" };
+  const canonical = `baseball|${target.identity.year}|${target.identity.brand}|${target.identity.setName}`;
+  const [byId] = await db.select().from(gameSets).where(eq(gameSets.id, target.id)).limit(1);
+  const [byCanon] = byId ? [byId] : await db.select().from(gameSets).where(eq(gameSets.canonicalIdentity, canonical)).limit(1);
+  const row = byId ?? byCanon;
+  if (row) {
+    if (isDaily5ExpansionExcluded(row.id)) return { ok: false, status: 409, error: "1991 Upper Deck stays blocked" };
+    return { ok: true, set: { id: row.id, year: row.year, brand: row.brand, sport: row.sport, setName: row.setName, sourceKind: "registry" } };
+  }
+  await db.insert(gameSets).values({
+    id: target.id,
+    sport: target.identity.sport,
+    brand: target.identity.brand,
+    year: target.identity.year,
+    setName: target.identity.setName,
+    cardhedgeSetQuery: target.identity.cardhedgeSetQuery,
+    cardhedgeCategory: target.identity.cardhedgeCategory,
+    isActive: true,
+    isUserCreated: false,
+    canonicalIdentity: canonical,
+  });
+  return {
+    ok: true,
+    set: {
+      id: target.id,
+      year: target.identity.year,
+      brand: target.identity.brand,
+      sport: target.identity.sport,
+      setName: target.identity.setName,
+      sourceKind: "registry",
+    },
+  };
+}
+
+async function refreshCounts(jobId: string): Promise<void> {
+  await db.execute(sql`
+    UPDATE admin_set_release_jobs j SET
+      processed_count = (SELECT count(*)::int FROM admin_set_release_cards c WHERE c.job_id = j.id AND c.status IN ('pass','held')),
+      pass_count = (SELECT count(*)::int FROM admin_set_release_cards c WHERE c.job_id = j.id AND c.status = 'pass'),
+      held_count = (SELECT count(*)::int FROM admin_set_release_cards c WHERE c.job_id = j.id AND c.status = 'held'),
+      updated_at = now()
+    WHERE j.id = ${jobId}::uuid
+  `);
+}
+
+async function markFetching(jobId: string, cardKey: string): Promise<void> {
+  await db.update(adminSetReleaseCards).set({
+    status: "fetching",
+    attempt: sql`${adminSetReleaseCards.attempt} + 1`,
+    updatedAt: new Date(),
+  }).where(and(eq(adminSetReleaseCards.jobId, jobId), eq(adminSetReleaseCards.cardKey, cardKey)));
+}
+
+async function markCard(jobId: string, cardKey: string, status: "pass" | "held", patch: {
+  reason?: string | null;
+  cardId?: string | null;
+  sourceSha?: string | null;
+  nameBox?: unknown;
+  maskFilename?: string | null;
+  insertedByJob?: boolean;
+}): Promise<void> {
+  await db.update(adminSetReleaseCards).set({
+    status,
+    reason: patch.reason ?? null,
+    ...(patch.cardId ? { cardId: patch.cardId } : {}),
+    ...(patch.sourceSha ? { sourceSha: patch.sourceSha } : {}),
+    ...(patch.nameBox ? { nameBox: patch.nameBox } : {}),
+    ...(patch.maskFilename ? { maskFilename: patch.maskFilename } : {}),
+    ...(patch.insertedByJob !== undefined ? { insertedByJob: patch.insertedByJob } : {}),
+    updatedAt: new Date(),
+  }).where(and(eq(adminSetReleaseCards.jobId, jobId), eq(adminSetReleaseCards.cardKey, cardKey)));
+}
+
+async function holdPlayable(cardId: string, reason: string, deps: ReleaseDeps): Promise<void> {
+  await db.update(playableCards).set({
+    isPlayable: false,
+    blockedReason: reason.slice(0, 240),
+    proposedUnplayable: true,
+    quarantineStatus: "QUARANTINED_ADMIN_REVIEW",
+    updatedAt: new Date(),
+  }).where(eq(playableCards.id, cardId));
+  deps.noteHeld(cardId, reason);
+}
+
+async function ensurePlayable(set: ReleaseSetTarget, item: ReleaseChecklistCard): Promise<{ id: string; inserted: boolean }> {
+  if (item.existingCardId) {
+    const [row] = await db.select({ id: playableCards.id }).from(playableCards).where(and(
+      eq(playableCards.id, item.existingCardId),
+      eq(playableCards.gameSetId, set.id),
+    )).limit(1);
+    if (row) return { id: row.id, inserted: false };
+  }
+  const [bySupplier] = await db.select({ id: playableCards.id }).from(playableCards).where(and(
+    eq(playableCards.gameSetId, set.id),
+    eq(playableCards.cardhedgeCardId, item.supplierId),
+  )).limit(1);
+  if (bySupplier) return { id: bySupplier.id, inserted: false };
+  const id = randomUUID();
+  await db.insert(playableCards).values({
+    id,
+    gameSetId: set.id,
+    cardhedgeCardId: item.supplierId,
+    player: item.player,
+    number: item.number,
+    set: set.setName,
+    imageUrl: item.imageUrl,
+    category: set.sport,
+    isPlayable: false,
+    contentVerified: false,
+    quarantineStatus: "OK",
+    proposedUnplayable: false,
+    imageReviewStatus: "unreviewed",
+  });
+  return { id, inserted: true };
+}
+
+async function processCard(jobId: string, set: ReleaseSetTarget, item: ReleaseChecklistCard, deps: ReleaseDeps): Promise<void> {
+  await markFetching(jobId, item.key);
+  const profile = getMaskProfile(buildSetMaskHint(set), set.id);
+  let cardId = item.existingCardId;
+  let inserted = false;
+  try {
+    const bound = cardId ? await ensurePlayable(set, item) : null;
+    if (bound) { cardId = bound.id; inserted = bound.inserted; }
+    if (cardId) {
+      const prior = deps.priorRefusal(cardId);
+      if (prior) {
+        await holdPlayable(cardId, prior, deps);
+        await markCard(jobId, item.key, "held", { reason: "existing_mask_refusal", cardId, insertedByJob: inserted });
+        return;
+      }
+      if (isBlockedCard(set.id, item.player, { id: cardId, number: item.number, variant: "base" }, { ignoreHold: true })) {
+        await holdPlayable(cardId, "blocked_mask_id", deps);
+        await markCard(jobId, item.key, "held", { reason: "blocked_mask_id", cardId, insertedByJob: inserted });
+        return;
+      }
+    }
+    if (!item.imageUrl.startsWith("https://")) {
+      if (!cardId) {
+        const created = await ensurePlayable(set, item);
+        cardId = created.id;
+        inserted = created.inserted;
+      }
+      await holdPlayable(cardId, "source_unavailable", deps);
+      await markCard(jobId, item.key, "held", { reason: "source_unavailable", cardId, insertedByJob: inserted });
+      return;
+    }
+    const bytes = await deps.fetchSource(item);
+    if (!bytes || bytes.length === 0) {
+      if (!cardId) {
+        const created = await ensurePlayable(set, item);
+        cardId = created.id;
+        inserted = created.inserted;
+      }
+      await holdPlayable(cardId, "source_unavailable", deps);
+      await markCard(jobId, item.key, "held", { reason: "source_unavailable", cardId, insertedByJob: inserted });
+      return;
+    }
+    const sourceSha = sha(bytes);
+    const facts = await deps.inspectSource(bytes, item);
+    const quality = classifySource({
+      width: facts.width,
+      height: facts.height,
+      byteLength: bytes.length,
+      imageUrl: item.imageUrl,
+      ocrText: facts.ocrText,
+      expectedBrand: set.brand,
+      expectedYear: set.year,
+      supplierSet: item.supplierSet,
+      supplierYear: item.supplierYear,
+      supplierBrand: item.supplierBrand,
+    });
+    if (!cardId) {
+      const created = await ensurePlayable(set, item);
+      cardId = created.id;
+      inserted = created.inserted;
+    }
+    if (!quality.ok) {
+      await holdPlayable(cardId, quality.reason, deps);
+      await markCard(jobId, item.key, "held", { reason: quality.reason, cardId, sourceSha, insertedByJob: inserted });
+      return;
+    }
+    const detected = detectNameMask({
+      boxes: facts.boxes,
+      imageWidth: facts.width,
+      imageHeight: facts.height,
+      playerName: item.player,
+      profileAnchor: profile.nameAnchor,
+      year: set.year,
+      brand: set.brand,
+    });
+    if (!detected.ok) {
+      await holdPlayable(cardId, detected.reason, deps);
+      await markCard(jobId, item.key, "held", { reason: detected.reason, cardId, sourceSha, insertedByJob: inserted });
+      return;
+    }
+    if (isBlockedCard(set.id, item.player, { id: cardId, number: item.number, variant: "base" }, { ignoreHold: true })) {
+      await holdPlayable(cardId, "blocked_mask_id", deps);
+      await markCard(jobId, item.key, "held", { reason: "blocked_mask_id", cardId, sourceSha, insertedByJob: inserted });
+      return;
+    }
+    const baked = await deps.bake({
+      cardId,
+      imageUrl: item.imageUrl,
+      playerName: item.player,
+      setHint: buildSetMaskHint(set),
+      gameSetId: set.id,
+      sourceBuffer: bytes,
+    });
+    if (!baked || baked.regions.length === 0) {
+      await holdPlayable(cardId, "mask_refused", deps);
+      await markCard(jobId, item.key, "held", { reason: "mask_refused", cardId, sourceSha, nameBox: detected.nameBox, insertedByJob: inserted });
+      return;
+    }
+    const missedTop = detected.nameBox.yPct + detected.nameBox.hPct / 2 < 40
+      && baked.regions.every(isFixedBottomSlab);
+    if (missedTop || !regionsCoverNameBox(baked.regions, detected.nameBox)) {
+      await holdPlayable(cardId, "name_box_uncovered", deps);
+      await markCard(jobId, item.key, "held", {
+        reason: missedTop ? "fixed_bottom_mask" : "name_box_uncovered",
+        cardId, sourceSha, nameBox: detected.nameBox, maskFilename: baked.filename, insertedByJob: inserted,
+      });
+      return;
+    }
+    const leak = judgeMaskedLeak({
+      words: baked.words,
+      playerName: item.player,
+      signature: item.signature,
+      regions: baked.regions,
+      nameBox: detected.nameBox,
+    });
+    if (!leak.pass) {
+      await holdPlayable(cardId, leak.reason === "name_visible" ? "name_visible_outside_mask" : leak.reason, deps);
+      await markCard(jobId, item.key, "held", {
+        reason: leak.reason, cardId, sourceSha, nameBox: detected.nameBox, maskFilename: baked.filename, insertedByJob: inserted,
+      });
+      return;
+    }
+    await markCard(jobId, item.key, "pass", {
+      reason: null, cardId, sourceSha, nameBox: detected.nameBox, maskFilename: baked.filename, insertedByJob: inserted,
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message.slice(0, 180) : "preparation_failed";
+    if (cardId) await holdPlayable(cardId, "preparation_failed", deps).catch(() => undefined);
+    await markCard(jobId, item.key, "held", { reason: `preparation_failed:${reason}`, cardId, insertedByJob: inserted });
+  }
+}
+
+async function tryLock(jobId: string): Promise<boolean> {
+  try {
+    const result = await db.execute(sql`SELECT pg_try_advisory_lock(hashtext(${`set-release:${jobId}`})) AS acquired`);
+    const rows = (result as { rows?: Array<{ acquired?: boolean }> }).rows ?? (Array.isArray(result) ? result as Array<{ acquired?: boolean }> : []);
+    return rows[0]?.acquired !== false;
+  } catch {
+    return true;
+  }
+}
+
+async function unlock(jobId: string): Promise<void> {
+  await db.execute(sql`SELECT pg_advisory_unlock(hashtext(${`set-release:${jobId}`}))`).catch(() => undefined);
+}
+
+export async function runReleaseJob(jobId: string, deps: ReleaseDeps): Promise<void> {
+  if (running.has(jobId)) return;
+  running.add(jobId);
+  let locked = false;
+  try {
+    locked = await tryLock(jobId);
+    if (!locked) return;
+    const [job] = await db.select().from(adminSetReleaseJobs).where(eq(adminSetReleaseJobs.id, jobId)).limit(1);
+    if (!job || job.status === "refused" || job.status === "complete") return;
+    const [setRow] = await db.select().from(gameSets).where(eq(gameSets.id, job.setId)).limit(1);
+    if (!setRow || isDaily5ExpansionExcluded(setRow.id)) {
+      await db.update(adminSetReleaseJobs).set({ status: "refused", error: "1991 Upper Deck stays blocked", finishedAt: new Date(), updatedAt: new Date() }).where(eq(adminSetReleaseJobs.id, jobId));
+      return;
+    }
+    const set: ReleaseSetTarget = {
+      id: setRow.id, year: setRow.year, brand: setRow.brand, sport: setRow.sport, setName: setRow.setName, sourceKind: job.sourceKind === "registry" ? "registry" : "catalog",
+    };
+    await db.update(adminSetReleaseJobs).set({ status: "running", updatedAt: new Date() }).where(eq(adminSetReleaseJobs.id, jobId));
+    const open = await db.select().from(adminSetReleaseCards).where(and(
+      eq(adminSetReleaseCards.jobId, jobId),
+      inArray(adminSetReleaseCards.status, ["pending", "fetching"]),
+    ));
+    const checklist = await deps.loadChecklist(set);
+    const byKey = new Map(checklist.map((card) => [card.key, card]));
+    await mapPool(open, RELEASE_CONCURRENCY, async (row) => {
+      const item = byKey.get(row.cardKey) ?? {
+        key: row.cardKey,
+        supplierId: row.cardKey,
+        player: row.player,
+        number: row.number,
+        imageUrl: "",
+        signature: null,
+        supplierSet: null,
+        supplierYear: null,
+        supplierBrand: null,
+        existingCardId: row.cardId,
+      };
+      try {
+        await processCard(jobId, set, item, deps);
+      } catch {
+        await markCard(jobId, row.cardKey, "held", { reason: "preparation_failed", cardId: row.cardId }).catch(() => undefined);
+      }
+      await refreshCounts(jobId);
+    });
+    const [left] = await db.select({ n: sql<number>`count(*)::int` }).from(adminSetReleaseCards).where(and(
+      eq(adminSetReleaseCards.jobId, jobId),
+      inArray(adminSetReleaseCards.status, ["pending", "fetching"]),
+    ));
+    const done = (left?.n ?? 0) === 0;
+    await db.update(adminSetReleaseJobs).set({
+      status: done ? "complete" : "running",
+      finishedAt: done ? new Date() : null,
+      updatedAt: new Date(),
+    }).where(eq(adminSetReleaseJobs.id, jobId));
+    await refreshCounts(jobId);
+  } finally {
+    if (locked) await unlock(jobId);
+    running.delete(jobId);
+  }
+}
+
+export async function startReleaseJob(input: {
+  requestId: string;
+  set: ReleaseSetTarget;
+  actor: string;
+  schedule?: "background" | "inline" | "none";
+}, deps: ReleaseDeps): Promise<{ ok: true; jobId: string; resumed: boolean; status: string } | { ok: false; status: number; error: string; code: string }> {
+  if (isDaily5ExpansionExcluded(input.set.id) || expansionTargetById(input.set.id)?.id === "cd597562-5b8f-5517-aca0-38b04f443747") {
+    return { ok: false, status: 409, error: "1991 Upper Deck stays blocked", code: "ud_stopped" };
+  }
+  const ratio = deps.diskUseRatio();
+  if (diskIsFull(ratio)) {
+    return { ok: false, status: 409, error: "The mask volume is 80% or more full. Free space, then start again.", code: "disk_full" };
+  }
+  const [existing] = await db.select().from(adminSetReleaseJobs).where(eq(adminSetReleaseJobs.requestId, input.requestId)).limit(1);
+  if (existing) {
+    if (existing.setId !== input.set.id) return { ok: false, status: 409, error: "Request belongs to another set", code: "request_set_mismatch" };
+    if (existing.status !== "complete" && existing.status !== "refused") {
+      if (input.schedule === "inline") await runReleaseJob(existing.id, deps);
+      else if (input.schedule !== "none") void runReleaseJob(existing.id, deps);
+    }
+    return { ok: true, jobId: existing.id, resumed: true, status: existing.status };
+  }
+  const [active] = await db.select({ version: adminSetReleaseManifests.version }).from(adminSetReleaseManifests).where(and(
+    eq(adminSetReleaseManifests.setId, input.set.id),
+    isNull(adminSetReleaseManifests.revokedAt),
+  )).limit(1);
+  const checklist = await deps.loadChecklist(input.set);
+  if (checklist.length === 0) return { ok: false, status: 422, error: "No checklist cards to prepare", code: "empty_checklist" };
+  if (checklist.length > RELEASE_CARD_CAP) return { ok: false, status: 422, error: "This set exceeds the 2,500-card preparation limit", code: "too_many_cards" };
+  const keys = new Set<string>();
+  for (const card of checklist) {
+    if (!card.key || keys.has(card.key)) return { ok: false, status: 422, error: "Checklist keys must be unique", code: "duplicate_key" };
+    keys.add(card.key);
+  }
+  const jobId = randomUUID();
+  await db.insert(adminSetReleaseJobs).values({
+    id: jobId,
+    requestId: input.requestId,
+    setId: input.set.id,
+    sourceKind: input.set.sourceKind,
+    status: "queued",
+    totalCount: checklist.length,
+    diskUseRatio: ratio,
+    activeManifestVersion: active?.version ?? 0,
+    createdBy: input.actor,
+  });
+  await db.insert(adminSetReleaseCards).values(checklist.map((card) => ({
+    id: randomUUID(),
+    jobId,
+    setId: input.set.id,
+    cardKey: card.key,
+    cardId: card.existingCardId,
+    player: card.player,
+    number: card.number,
+    status: "pending" as const,
+    insertedByJob: false,
+  })));
+  if (input.schedule === "inline") await runReleaseJob(jobId, deps);
+  else if (input.schedule !== "none") void runReleaseJob(jobId, deps);
+  return { ok: true, jobId, resumed: false, status: "queued" };
+}

@@ -1,5 +1,6 @@
 import { lifecycleSet } from "../services/setLifecycleRegistry";
 import { identityKey } from "../services/setLifecycleCore";
+import { isDaily5ExpansionExcluded } from "../services/baseballExpansion/registry";
 /**
  * Active integrated sets stay out of deals and public set pages until Design
  * has cleared that exact id. A registered mask profile is not enough.
@@ -134,11 +135,14 @@ export async function refreshHeldSets(): Promise<HeldSetRecord[]> {
     .where(and(eq(gameSets.isActive, true), eq(gameSets.isUserCreated, false)));
 
   const { activeExpansionReleaseSetIds } = await import("../services/baseballExpansion/perCardRelease");
+  const { activeAdminReleaseSetIds } = await import("../services/setRelease/gate");
   const released = new Set((await activeExpansionReleaseSetIds()).map((id) => id.toLowerCase()));
+  const adminReleased = new Set((await activeAdminReleaseSetIds()).map((id) => id.toLowerCase()));
   const next = rows
     .map((row) => {
-      if (released.has(row.id.toLowerCase())) return null;
       const reason = holdReasonForIdentity(row);
+      if (isDaily5ExpansionExcluded(row.id)) return { id: row.id, reason: reason ?? "expansion_excluded" };
+      if (released.has(row.id.toLowerCase()) || adminReleased.has(row.id.toLowerCase())) return null;
       return reason ? { id: row.id, reason } : null;
     })
     .filter((row): row is HeldSetRecord => row != null)
