@@ -63,3 +63,35 @@ export function reduceRelease(state: ReleaseView, event: ReleaseEvent): ReleaseV
 export function publishLabel(passCount: number): string {
   return `Publish ${passCount} passing cards`;
 }
+
+export interface StoredReleaseRequest { requestId: string; choice: string }
+
+/** A bare UUID from the previous page is discarded so the next click cannot replay a finished job. */
+export function readStoredReleaseRequest(raw: string | null): StoredReleaseRequest | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { requestId?: unknown; choice?: unknown };
+    if (typeof parsed.requestId === "string" && typeof parsed.choice === "string" && parsed.requestId && parsed.choice) {
+      return { requestId: parsed.requestId, choice: parsed.choice };
+    }
+  } catch { /* not the current shape */ }
+  return null;
+}
+
+/**
+ * Reuse the stored id only for the same set while that job is still queued or running,
+ * or before its status is known (a reload during the run). A finished job or a different set needs a new id.
+ */
+export function requestIdForImport(
+  stored: StoredReleaseRequest | null,
+  choice: string,
+  jobStatus: "queued" | "running" | "complete" | "refused" | null,
+): string | null {
+  if (!stored || !choice || stored.choice !== choice) return null;
+  if (jobStatus === "complete" || jobStatus === "refused") return null;
+  return stored.requestId;
+}
+
+export function shouldClearReleaseRequest(jobStatus: "queued" | "running" | "complete" | "refused" | null): boolean {
+  return jobStatus === "complete" || jobStatus === "refused";
+}

@@ -441,7 +441,7 @@ export async function startReleaseJob(input: {
   set: ReleaseSetTarget;
   actor: string;
   schedule?: "background" | "inline" | "none";
-}, deps: ReleaseDeps): Promise<{ ok: true; jobId: string; resumed: boolean; status: string } | { ok: false; status: number; error: string; code: string }> {
+}, deps: ReleaseDeps): Promise<{ ok: true; jobId: string; requestId: string; resumed: boolean; status: string } | { ok: false; status: number; error: string; code: string }> {
   if (isDaily5ExpansionExcluded(input.set.id) || expansionTargetById(input.set.id)?.id === "cd597562-5b8f-5517-aca0-38b04f443747") {
     return { ok: false, status: 409, error: "1991 Upper Deck stays blocked", code: "ud_stopped" };
   }
@@ -449,14 +449,17 @@ export async function startReleaseJob(input: {
   if (diskIsFull(ratio)) {
     return { ok: false, status: 409, error: "The mask volume is 80% or more full. Free space, then start again.", code: "disk_full" };
   }
-  const [existing] = await db.select().from(adminSetReleaseJobs).where(eq(adminSetReleaseJobs.requestId, input.requestId)).limit(1);
+  let requestId = input.requestId;
+  const [existing] = await db.select().from(adminSetReleaseJobs).where(eq(adminSetReleaseJobs.requestId, requestId)).limit(1);
   if (existing) {
     if (existing.setId !== input.set.id) return { ok: false, status: 409, error: "Request belongs to another set", code: "request_set_mismatch" };
-    if (existing.status !== "complete" && existing.status !== "refused") {
+    if (existing.status === "queued" || existing.status === "running") {
       if (input.schedule === "inline") await runReleaseJob(existing.id, deps);
       else if (input.schedule !== "none") void runReleaseJob(existing.id, deps);
+      return { ok: true, jobId: existing.id, requestId: existing.requestId, resumed: true, status: existing.status };
     }
-    return { ok: true, jobId: existing.id, resumed: true, status: existing.status };
+    // A finished job must not be replayed. The request id is unique, so the fresh run gets a new one.
+    requestId = randomUUID();
   }
   const [active] = await db.select({ version: adminSetReleaseManifests.version }).from(adminSetReleaseManifests).where(and(
     eq(adminSetReleaseManifests.setId, input.set.id),
@@ -473,7 +476,7 @@ export async function startReleaseJob(input: {
   const jobId = randomUUID();
   await db.insert(adminSetReleaseJobs).values({
     id: jobId,
-    requestId: input.requestId,
+    requestId,
     setId: input.set.id,
     sourceKind: input.set.sourceKind,
     status: "queued",
@@ -495,5 +498,5 @@ export async function startReleaseJob(input: {
   })));
   if (input.schedule === "inline") await runReleaseJob(jobId, deps);
   else if (input.schedule !== "none") void runReleaseJob(jobId, deps);
-  return { ok: true, jobId, resumed: false, status: "queued" };
+  return { ok: true, jobId, requestId, resumed: false, status: "queued" };
 }

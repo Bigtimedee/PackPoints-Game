@@ -5,7 +5,7 @@ import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab } from "../serv
 import { DONRUSS_1987_PROFILE_ID } from "../masking/maskProfiles";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
 import { judgeMaskedLeak } from "../services/setRelease/leakCheck";
-import { initialReleaseView, publishLabel, reduceRelease } from "../../client/src/lib/setReleaseFlow";
+import { initialReleaseView, publishLabel, readStoredReleaseRequest, reduceRelease, requestIdForImport, shouldClearReleaseRequest } from "../../client/src/lib/setReleaseFlow";
 
 const good = {
   width: 800,
@@ -148,6 +148,24 @@ describe("two-click release flow", () => {
     state = reduceRelease(state, { type: "publish" });
     expect(state.publishAttempts).toBe(1);
     expect(state.phase).toBe("mismatch");
+  });
+  it("drops a finished request id and a different set, and keeps one that is still running", () => {
+    const stored = { requestId: "11111111-1111-4111-8111-111111111111", choice: "catalog:set-a" };
+    expect(readStoredReleaseRequest(stored.requestId)).toBeNull();
+    expect(readStoredReleaseRequest(JSON.stringify(stored))).toEqual(stored);
+    expect(requestIdForImport(stored, "catalog:set-a", "running")).toBe(stored.requestId);
+    expect(requestIdForImport(stored, "catalog:set-a", "queued")).toBe(stored.requestId);
+    expect(requestIdForImport(stored, "catalog:set-a", null)).toBe(stored.requestId);
+    expect(requestIdForImport(stored, "catalog:set-a", "complete")).toBeNull();
+    expect(requestIdForImport(stored, "catalog:set-a", "refused")).toBeNull();
+    expect(requestIdForImport(stored, "catalog:set-b", "running")).toBeNull();
+    expect(shouldClearReleaseRequest("complete")).toBe(true);
+    expect(shouldClearReleaseRequest("refused")).toBe(true);
+    expect(shouldClearReleaseRequest("running")).toBe(false);
+    const panel = readFileSync(new URL("../../client/src/components/admin-set-release.tsx", import.meta.url), "utf8");
+    expect(panel).toContain("shouldClearReleaseRequest");
+    expect(panel).toContain("requestIdForImport");
+    expect(panel).toContain("localStorage.removeItem(storageKey)");
   });
   it("wires both clicks on the playable sets page", () => {
     const page = readFileSync(new URL("../../client/src/pages/admin/playable-sets.tsx", import.meta.url), "utf8");

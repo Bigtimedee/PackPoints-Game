@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { initialReleaseView, publishLabel, reduceRelease } from "@/lib/setReleaseFlow";
+import { initialReleaseView, publishLabel, readStoredReleaseRequest, reduceRelease, requestIdForImport, shouldClearReleaseRequest } from "@/lib/setReleaseFlow";
 
 type CatalogOption = { id: string; label: string; year: number; brand: string; partlyLive: boolean };
 type RegistryOption = { slug: string; id: string; label: string; role: string; blocked: boolean };
@@ -31,9 +31,6 @@ export function AdminSetRelease() {
   const [choice, setChoice] = useState("");
   const [jobId, setJobId] = useState<string | null>(null);
   const [view, dispatch] = useReducer(reduceRelease, initialReleaseView);
-  const [requestId, setRequestId] = useState<string | null>(() => {
-    try { return localStorage.getItem(storageKey); } catch { return null; }
-  });
   const job = useQuery<JobView>({
     queryKey: ["/api/admin/set-release/jobs", jobId],
     enabled: Boolean(jobId),
@@ -54,19 +51,25 @@ export function AdminSetRelease() {
       expectedVersion: data.activeManifestVersion,
       note: data.error,
     });
+    if (shouldClearReleaseRequest(data.status)) {
+      try { localStorage.removeItem(storageKey); } catch { /* the finished job stays on screen */ }
+    }
   }, [job.data]);
 
   async function importSet() {
     if (!choice || (view.phase !== "choose" && view.phase !== "refused" && view.phase !== "mismatch" && view.phase !== "published")) return;
-    const id = requestId ?? crypto.randomUUID();
-    setRequestId(id);
-    try { localStorage.setItem(storageKey, id); } catch { /* the server request id still dedupes this click */ }
+    const stored = (() => { try { return readStoredReleaseRequest(localStorage.getItem(storageKey)); } catch { return null; } })();
+    const id = requestIdForImport(stored, choice, job.data?.status ?? null) ?? crypto.randomUUID();
+    try { localStorage.setItem(storageKey, JSON.stringify({ requestId: id, choice })); } catch { /* a reload during the run can still be resumed by the server */ }
     dispatch({ type: "import" });
     const body = choice.startsWith("registry:")
       ? { requestId: id, registrySlug: choice.slice("registry:".length) }
       : { requestId: id, setId: choice.slice("catalog:".length) };
     try {
       const result = await (await apiRequest("POST", "/api/admin/set-release/import", body)).json();
+      if (typeof result.requestId === "string" && result.requestId !== id) {
+        try { localStorage.setItem(storageKey, JSON.stringify({ requestId: result.requestId, choice })); } catch { /* the new job id is already on screen */ }
+      }
       setJobId(result.jobId);
     } catch (error) {
       dispatch({ type: "refused", note: error instanceof Error ? error.message : "Import refused" });
@@ -79,9 +82,8 @@ export function AdminSetRelease() {
     dispatch({ type: "publish" });
     try {
       const result = await (await apiRequest("POST", `/api/admin/set-release/jobs/${jobId}/publish`, { expectedVersion })).json();
+      try { localStorage.removeItem(storageKey); } catch { /* the published job id remains on screen */ }
       if (result.ok) {
-        try { localStorage.removeItem(storageKey); } catch { /* the published job id remains on screen */ }
-        setRequestId(null);
         const verification = result.verification;
         const summary = verification?.ok
           ? `Verified. Public card count ${verification.cardCount} matches the manifest. Sampled masks returned 200 and held cards returned 404.`
