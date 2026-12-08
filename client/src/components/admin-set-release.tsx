@@ -1,9 +1,9 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { initialReleaseView, publishLabel, readStoredReleaseRequest, reduceRelease, requestIdForImport, shouldClearReleaseRequest } from "@/lib/setReleaseFlow";
+import { initialReleaseView, publishLabel, readStoredReleaseRequest, reduceRelease, releaseSetIdFromChoice, requestIdForImport, restoreLatestReleaseJob, shouldClearReleaseRequest } from "@/lib/setReleaseFlow";
 
 type CatalogOption = { id: string; label: string; year: number; brand: string; partlyLive: boolean };
 type RegistryOption = { slug: string; id: string; label: string; role: string; blocked: boolean };
@@ -20,6 +20,16 @@ type JobView = {
   passPreview: Array<{ cardKey: string; player: string; number: string | null; previewUrl: string }>;
   heldCards: Array<{ cardKey: string; player: string; number: string | null; reason: string | null }>;
 };
+type LatestJobBody = {
+  id: string;
+  setId: string;
+  status: JobView["status"];
+  passCount: number;
+  activeManifestVersion: number;
+  published: boolean;
+  newest: boolean;
+  error: string | null;
+};
 
 const storageKey = "admin-set-release-request";
 
@@ -31,6 +41,16 @@ export function AdminSetRelease() {
   const [choice, setChoice] = useState("");
   const [jobId, setJobId] = useState<string | null>(null);
   const [view, dispatch] = useReducer(reduceRelease, initialReleaseView);
+  const holdLatest = useRef(false);
+  const choiceRef = useRef(choice);
+  choiceRef.current = choice;
+  const registry = options.data?.registry ?? [];
+  const setId = releaseSetIdFromChoice(choice, registry);
+  const latest = useQuery<{ job: LatestJobBody | null }>({
+    queryKey: ["/api/admin/set-release/sets", setId, "latest-job"],
+    enabled: Boolean(setId),
+    queryFn: async () => (await apiRequest("GET", `/api/admin/set-release/sets/${setId}/latest-job`)).json(),
+  });
   const job = useQuery<JobView>({
     queryKey: ["/api/admin/set-release/jobs", jobId],
     enabled: Boolean(jobId),
@@ -40,6 +60,34 @@ export function AdminSetRelease() {
       return status === "queued" || status === "running" ? 3000 : false;
     },
   });
+
+  useEffect(() => {
+    holdLatest.current = false;
+    setJobId(null);
+    dispatch({ type: "reset" });
+  }, [choice]);
+
+  useEffect(() => {
+    if (holdLatest.current || !setId || !latest.isSuccess || latest.isFetching) return;
+    if (view.phase === "publishing" || view.phase === "published" || view.phase === "mismatch") return;
+    const decision = restoreLatestReleaseJob(latest.data?.job ?? null);
+    if (decision.action === "ignore") {
+      if (view.phase !== "choose") {
+        setJobId(null);
+        dispatch({ type: "reset" });
+      }
+      return;
+    }
+    if (jobId === decision.jobId && view.phase !== "choose") return;
+    setJobId(decision.jobId);
+    dispatch({
+      type: "restore",
+      status: decision.status,
+      passCount: decision.passCount,
+      expectedVersion: decision.expectedVersion,
+      note: decision.note,
+    });
+  }, [setId, latest.data, latest.isSuccess, latest.isFetching, view.phase, jobId]);
 
   useEffect(() => {
     const data = job.data;
@@ -58,6 +106,8 @@ export function AdminSetRelease() {
 
   async function importSet() {
     if (!choice || (view.phase !== "choose" && view.phase !== "refused" && view.phase !== "mismatch" && view.phase !== "published")) return;
+    holdLatest.current = true;
+    const selectedChoice = choice;
     const stored = (() => { try { return readStoredReleaseRequest(localStorage.getItem(storageKey)); } catch { return null; } })();
     const id = requestIdForImport(stored, choice, job.data?.status ?? null) ?? crypto.randomUUID();
     try { localStorage.setItem(storageKey, JSON.stringify({ requestId: id, choice })); } catch { /* a reload during the run can still be resumed by the server */ }
@@ -70,6 +120,7 @@ export function AdminSetRelease() {
       if (typeof result.requestId === "string" && result.requestId !== id) {
         try { localStorage.setItem(storageKey, JSON.stringify({ requestId: result.requestId, choice })); } catch { /* the new job id is already on screen */ }
       }
+      if (choiceRef.current !== selectedChoice) return;
       setJobId(result.jobId);
     } catch (error) {
       dispatch({ type: "refused", note: error instanceof Error ? error.message : "Import refused" });
@@ -106,7 +157,6 @@ export function AdminSetRelease() {
   }
 
   const catalog = options.data?.catalog ?? [];
-  const registry = options.data?.registry ?? [];
   const busy = view.phase === "preparing" || view.phase === "publishing";
   return <Card className="mt-6" data-testid="admin-set-release">
     <CardHeader><CardTitle>Release a set</CardTitle></CardHeader>

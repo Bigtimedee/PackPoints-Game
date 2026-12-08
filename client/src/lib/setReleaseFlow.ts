@@ -20,6 +20,8 @@ export const initialReleaseView: ReleaseView = {
 
 export type ReleaseEvent =
   | { type: "import" }
+  | { type: "reset" }
+  | { type: "restore"; status: "queued" | "running" | "complete" | "refused"; passCount: number; expectedVersion: number; note?: string | null }
   | { type: "progress"; status: "queued" | "running" | "complete" | "refused"; passCount: number; expectedVersion: number; note?: string | null }
   | { type: "publish" }
   | { type: "published"; verification: string }
@@ -32,9 +34,20 @@ export type ReleaseEvent =
  * does not schedule another publish.
  */
 export function reduceRelease(state: ReleaseView, event: ReleaseEvent): ReleaseView {
+  if (event.type === "reset") return initialReleaseView;
   if (event.type === "import") {
     if (state.phase !== "choose" && state.phase !== "refused" && state.phase !== "published" && state.phase !== "mismatch") return state;
     return { ...initialReleaseView, phase: "preparing" };
+  }
+  if (event.type === "restore") {
+    if (state.phase !== "choose") return state;
+    if (event.status === "complete") {
+      return { ...initialReleaseView, phase: "preview", passCount: event.passCount, expectedVersion: event.expectedVersion };
+    }
+    if (event.status === "refused") {
+      return { ...initialReleaseView, phase: "refused", passCount: event.passCount, expectedVersion: event.expectedVersion, note: event.note ?? "Import refused" };
+    }
+    return { ...initialReleaseView, phase: "preparing", passCount: event.passCount, expectedVersion: event.expectedVersion };
   }
   if (event.type === "progress") {
     if (state.phase !== "preparing" && state.phase !== "preview") return state;
@@ -94,4 +107,49 @@ export function requestIdForImport(
 
 export function shouldClearReleaseRequest(jobStatus: "queued" | "running" | "complete" | "refused" | null): boolean {
   return jobStatus === "complete" || jobStatus === "refused";
+}
+
+export interface LatestReleaseJobSnapshot {
+  id: string;
+  status: "queued" | "running" | "complete" | "refused";
+  passCount: number;
+  activeManifestVersion: number;
+  published: boolean;
+  /** False when a newer job for the same set exists. Only the newest job can be restored. */
+  newest: boolean;
+  error?: string | null;
+}
+
+export type LatestJobRestore =
+  | { action: "ignore" }
+  | { action: "show"; jobId: string; status: "queued" | "running" | "complete" | "refused"; passCount: number; expectedVersion: number; note: string | null };
+
+/**
+ * Selecting a set restores its newest job. A complete job is publishable only when it
+ * has not been published and no newer job is in the way. A queued or running job shows
+ * progress. A refused job shows its error. Import does not use this id.
+ */
+export function restoreLatestReleaseJob(job: LatestReleaseJobSnapshot | null): LatestJobRestore {
+  if (!job?.id || !job.newest) return { action: "ignore" };
+  if (job.status === "complete" && job.published) return { action: "ignore" };
+  return {
+    action: "show",
+    jobId: job.id,
+    status: job.status,
+    passCount: job.passCount,
+    expectedVersion: job.activeManifestVersion,
+    note: job.status === "refused" ? (job.error ?? "Import refused") : null,
+  };
+}
+
+/** Catalog choices carry the set id. Registry choices resolve through the options list. */
+export function releaseSetIdFromChoice(choice: string, registry: ReadonlyArray<{ slug: string; id: string }>): string | null {
+  if (choice.startsWith("catalog:")) {
+    const id = choice.slice("catalog:".length);
+    return id || null;
+  }
+  if (choice.startsWith("registry:")) {
+    return registry.find((set) => set.slug === choice.slice("registry:".length))?.id ?? null;
+  }
+  return null;
 }

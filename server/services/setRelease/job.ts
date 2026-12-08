@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "crypto";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { MaskRegion } from "@shared/schema";
 import { adminSetReleaseCards, adminSetReleaseJobs, adminSetReleaseManifests, gameSets, playableCards } from "@shared/schema";
 import { buildSetMaskHint } from "@shared/maskGeometry";
@@ -434,6 +434,47 @@ export async function runReleaseJob(jobId: string, deps: ReleaseDeps): Promise<v
     if (locked) await unlock(jobId);
     running.delete(jobId);
   }
+}
+
+export interface LatestReleaseJobRecord {
+  id: string;
+  setId: string;
+  status: "queued" | "running" | "complete" | "refused";
+  passCount: number;
+  heldCount: number;
+  processed: number;
+  total: number;
+  error: string | null;
+  activeManifestVersion: number;
+  /** True when the active manifest was written by this job. */
+  published: boolean;
+  newest: true;
+}
+
+/** Newest job for a set. A newer row, including a queued or refused run, is the one returned. */
+export async function loadLatestReleaseJob(setId: string): Promise<LatestReleaseJobRecord | null> {
+  const [job] = await db.select().from(adminSetReleaseJobs).where(eq(adminSetReleaseJobs.setId, setId)).orderBy(desc(adminSetReleaseJobs.createdAt), desc(adminSetReleaseJobs.id)).limit(1);
+  if (!job) return null;
+  const [live] = await db.select({
+    version: adminSetReleaseManifests.version,
+    jobId: adminSetReleaseManifests.jobId,
+  }).from(adminSetReleaseManifests).where(and(
+    eq(adminSetReleaseManifests.setId, setId),
+    isNull(adminSetReleaseManifests.revokedAt),
+  )).limit(1);
+  return {
+    id: job.id,
+    setId: job.setId,
+    status: job.status as LatestReleaseJobRecord["status"],
+    passCount: job.passCount,
+    heldCount: job.heldCount,
+    processed: job.processedCount,
+    total: job.totalCount,
+    error: job.error,
+    activeManifestVersion: live?.version ?? 0,
+    published: live?.jobId === job.id,
+    newest: true,
+  };
 }
 
 export async function startReleaseJob(input: {

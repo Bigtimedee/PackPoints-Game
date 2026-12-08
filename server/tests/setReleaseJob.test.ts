@@ -459,8 +459,59 @@ describe("admin release routes", () => {
   it("requires an admin session", async () => {
     const loggedOut = await fetch(`${origin}/api/admin/set-release/options`);
     expect(loggedOut.status).toBe(401);
+    const latestLoggedOut = await fetch(`${origin}/api/admin/set-release/sets/${setId}/latest-job`);
+    expect(latestLoggedOut.status).toBe(401);
     fixture.admin = false;
     const member = await fetch(`${origin}/api/admin/set-release/options`, { headers: { "x-fixture-user": "yes" } });
     expect(member.status).toBe(403);
+    const latestMember = await fetch(`${origin}/api/admin/set-release/sets/${setId}/latest-job`, { headers: { "x-fixture-user": "yes" } });
+    expect(latestMember.status).toBe(403);
+  });
+
+  it("returns the newest job and leaves an older unpublished prepare behind it", async () => {
+    const headers = { "x-fixture-user": "yes" };
+    const target = { id: setId, year: 1989, brand: "Fleer", sport: "baseball", setName: "1989 Fleer Baseball", sourceKind: "catalog" as const };
+    const empty = await fetch(`${origin}/api/admin/set-release/sets/${setId}/latest-job`, { headers });
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toEqual({ job: null });
+    const bad = await fetch(`${origin}/api/admin/set-release/sets/not-a-set/latest-job`, { headers });
+    expect(bad.status).toBe(400);
+
+    const older = await startReleaseJob({ requestId: randomUUID(), set: target, actor: "admin", schedule: "none" }, deps([card("a", "Ken Griffey")]));
+    expect(older.ok).toBe(true);
+    if (!older.ok) return;
+    await fixture.db!.update(adminSetReleaseJobs).set({
+      status: "complete", passCount: 324, createdAt: new Date("2026-12-01T00:00:00Z"),
+    }).where(eq(adminSetReleaseJobs.id, older.jobId));
+    const ready = await (await fetch(`${origin}/api/admin/set-release/sets/${setId}/latest-job`, { headers })).json();
+    expect(ready.job).toMatchObject({ id: older.jobId, status: "complete", passCount: 324, published: false, newest: true, activeManifestVersion: 0 });
+
+    const newer = await startReleaseJob({ requestId: randomUUID(), set: target, actor: "admin", schedule: "none" }, deps([card("b", "Ken Griffey")]));
+    expect(newer.ok).toBe(true);
+    if (!newer.ok) return;
+    await fixture.db!.update(adminSetReleaseJobs).set({
+      status: "running", createdAt: new Date("2026-12-02T00:00:00Z"),
+    }).where(eq(adminSetReleaseJobs.id, newer.jobId));
+    const inProgress = await (await fetch(`${origin}/api/admin/set-release/sets/${setId}/latest-job`, { headers })).json();
+    expect(inProgress.job).toMatchObject({ id: newer.jobId, status: "running", published: false });
+
+    await fixture.db!.update(adminSetReleaseJobs).set({ status: "refused", error: "wipe" }).where(eq(adminSetReleaseJobs.id, newer.jobId));
+    const refused = await (await fetch(`${origin}/api/admin/set-release/sets/${setId}/latest-job`, { headers })).json();
+    expect(refused.job).toMatchObject({ id: newer.jobId, status: "refused", error: "wipe" });
+
+    await fixture.db!.delete(adminSetReleaseCards).where(eq(adminSetReleaseCards.jobId, newer.jobId));
+    await fixture.db!.delete(adminSetReleaseJobs).where(eq(adminSetReleaseJobs.id, newer.jobId));
+    await fixture.db!.insert(adminSetReleaseManifests).values({
+      id: randomUUID(),
+      setId,
+      version: 1,
+      jobId: older.jobId,
+      memberCount: 324,
+      membershipSha: "a".repeat(64),
+      coverCardIds: [],
+      createdBy: "admin",
+    });
+    const published = await (await fetch(`${origin}/api/admin/set-release/sets/${setId}/latest-job`, { headers })).json();
+    expect(published.job).toMatchObject({ id: older.jobId, status: "complete", published: true, activeManifestVersion: 1 });
   });
 });

@@ -5,7 +5,7 @@ import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab } from "../serv
 import { DONRUSS_1987_PROFILE_ID } from "../masking/maskProfiles";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
 import { judgeMaskedLeak } from "../services/setRelease/leakCheck";
-import { initialReleaseView, publishLabel, readStoredReleaseRequest, reduceRelease, requestIdForImport, shouldClearReleaseRequest } from "../../client/src/lib/setReleaseFlow";
+import { initialReleaseView, publishLabel, readStoredReleaseRequest, reduceRelease, releaseSetIdFromChoice, requestIdForImport, restoreLatestReleaseJob, shouldClearReleaseRequest } from "../../client/src/lib/setReleaseFlow";
 
 const good = {
   width: 800,
@@ -166,6 +166,30 @@ describe("two-click release flow", () => {
     expect(panel).toContain("shouldClearReleaseRequest");
     expect(panel).toContain("requestIdForImport");
     expect(panel).toContain("localStorage.removeItem(storageKey)");
+    expect(panel).toContain("latest-job");
+    expect(panel).toContain("restoreLatestReleaseJob");
+    expect(panel).toContain("result.jobId");
+  });
+  it("restores a set's newest unpublished job so Publish keeps its pass count", () => {
+    const job = { id: "job-1", status: "complete" as const, passCount: 324, activeManifestVersion: 0, published: false, newest: true, error: null };
+    const restored = restoreLatestReleaseJob(job);
+    expect(restored).toEqual({ action: "show", jobId: "job-1", status: "complete", passCount: 324, expectedVersion: 0, note: null });
+    const preview = reduceRelease(initialReleaseView, { type: "restore", status: "complete", passCount: 324, expectedVersion: 0, note: null });
+    expect(preview.phase).toBe("preview");
+    expect(publishLabel(preview.passCount)).toBe("Publish 324 passing cards");
+    expect(restoreLatestReleaseJob({ ...job, published: true }).action).toBe("ignore");
+    expect(restoreLatestReleaseJob({ ...job, newest: false }).action).toBe("ignore");
+    expect(restoreLatestReleaseJob(null).action).toBe("ignore");
+    const running = restoreLatestReleaseJob({ ...job, status: "running", passCount: 10 });
+    expect(running).toMatchObject({ action: "show", status: "running", passCount: 10 });
+    expect(reduceRelease(initialReleaseView, { type: "restore", status: "queued", passCount: 4, expectedVersion: 2, note: null }).phase).toBe("preparing");
+    expect(restoreLatestReleaseJob({ ...job, status: "refused", error: "wipe" })).toMatchObject({ action: "show", status: "refused", note: "wipe" });
+    const publishing = reduceRelease(preview, { type: "publish" });
+    expect(reduceRelease(publishing, { type: "restore", status: "complete", passCount: 1, expectedVersion: 0, note: null }).phase).toBe("publishing");
+    expect(releaseSetIdFromChoice("catalog:affd57b8-2b1d-4ea3-9f51-1530d8088e5c", [])).toBe("affd57b8-2b1d-4ea3-9f51-1530d8088e5c");
+    expect(releaseSetIdFromChoice("registry:1988-topps", [{ slug: "1988-topps", id: "set-id" }])).toBe("set-id");
+    expect(releaseSetIdFromChoice("registry:missing", [])).toBeNull();
+    expect(requestIdForImport({ requestId: "11111111-1111-4111-8111-111111111111", choice: "catalog:set-a" }, "catalog:set-a", "complete")).toBeNull();
   });
   it("wires both clicks on the playable sets page", () => {
     const page = readFileSync(new URL("../../client/src/pages/admin/playable-sets.tsx", import.meta.url), "utf8");

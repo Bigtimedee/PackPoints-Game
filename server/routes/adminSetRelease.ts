@@ -14,7 +14,7 @@ import { publicMaskDenyReason, invalidatePublicMaskSetCache } from "../services/
 import { clearMaskFailureSidecar, writeMaskFailureSidecar } from "../masking/maskReadySidecar";
 import { invalidateReleasedCoverCache } from "../services/setCovers";
 import { refreshHeldSets } from "../config/heldSets";
-import { resolveReleaseSet, startReleaseJob } from "../services/setRelease/job";
+import { loadLatestReleaseJob, resolveReleaseSet, startReleaseJob } from "../services/setRelease/job";
 import { publishReleaseJob, type PublishPorts } from "../services/setRelease/publish";
 import { productionReleaseDeps, releaseDealableIds } from "../services/setRelease/runtime";
 
@@ -76,6 +76,14 @@ export function registerAdminSetReleaseRoutes(app: Express): void {
         blocked: isDaily5ExpansionExcluded(target.id),
       })),
     });
+  }));
+
+  app.get(`${base}/sets/:setId/latest-job`, asyncRoute(async (req, res) => {
+    if (!validRequestId(req.params.setId)) {
+      res.status(400).json({ error: "Invalid set" });
+      return;
+    }
+    res.json({ job: await loadLatestReleaseJob(req.params.setId) });
   }));
 
   app.post(`${base}/import`, asyncRoute(async (req, res) => {
