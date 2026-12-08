@@ -51,6 +51,7 @@ interface PriorFlags {
   blockedReason: string | null;
   quarantineStatus: string;
   proposedUnplayable: boolean;
+  contentVerified?: boolean | null;
 }
 
 export type PublishOutcome =
@@ -88,6 +89,7 @@ async function restorePriorFlags(jobId: string): Promise<void> {
       blockedReason: flags.blockedReason,
       quarantineStatus: flags.quarantineStatus,
       proposedUnplayable: flags.proposedUnplayable,
+      ...("contentVerified" in flags ? { contentVerified: flags.contentVerified } : {}),
       updatedAt: new Date(),
     }).where(eq(playableCards.id, row.cardId));
   }
@@ -141,6 +143,7 @@ export async function publishReleaseJob(input: {
       blockedReason: playableCards.blockedReason,
       quarantineStatus: playableCards.quarantineStatus,
       proposedUnplayable: playableCards.proposedUnplayable,
+      contentVerified: playableCards.contentVerified,
     }).from(playableCards).where(inArray(playableCards.id, passIds));
     for (const flag of currentFlags) {
       const priorFlags: PriorFlags = {
@@ -148,6 +151,7 @@ export async function publishReleaseJob(input: {
         blockedReason: flag.blockedReason,
         quarantineStatus: flag.quarantineStatus,
         proposedUnplayable: flag.proposedUnplayable,
+        contentVerified: flag.contentVerified,
       };
       await tx.update(adminSetReleaseCards).set({ priorFlags }).where(and(
         eq(adminSetReleaseCards.jobId, job.id),
@@ -174,6 +178,10 @@ export async function publishReleaseJob(input: {
     })));
     await tx.update(playableCards).set({
       isPlayable: true,
+      // The public count treats false as a failed scan. Passing cards are the
+      // ones this publish is putting on /api/sets.
+      contentVerified: true,
+      contentVerifiedAt: new Date(),
       quarantineStatus: "OK",
       proposedUnplayable: false,
       blockedReason: null,
