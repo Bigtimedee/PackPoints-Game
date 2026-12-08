@@ -5,10 +5,10 @@ import { and, eq, sql } from "drizzle-orm";
 import { cardReviewApprovals, gameSets, playableCards, type MaskRegion } from "@shared/schema";
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
 import { db } from "../../db";
-import { cardSearch } from "../cardhedge/client";
+import { cardSearch, normalizeImageUrl } from "../cardhedge/client";
 import { MASKED_CARDS_DIR } from "../../masking/maskPlanStore";
 import { bakeMaskedCardFromUrl, downloadMaskSource } from "../../masking/maskingService";
-import { recognizeNameWords, recognizeWords } from "../../masking/ocrRuntime";
+import { recognizeNameWords } from "../../masking/ocrRuntime";
 import { readMaskFailureReason } from "../../masking/maskReadySidecar";
 import { eligibleDealFilter } from "../playableSetEligibility";
 import { volumeUseRatio } from "./disk";
@@ -63,12 +63,13 @@ export async function loadReleaseChecklist(set: ReleaseSetTarget): Promise<Relea
           category: row.category || undefined,
           page,
           page_size: PAGE_SIZE,
+          raw_images_only: true,
         });
         const cards = result.cards ?? [];
         for (const card of cards) {
           if (!card.card_id || !card.player) continue;
           const prior = byKey.get(card.card_id);
-          const image = card.image?.startsWith("//") ? `https:${card.image}` : card.image ?? prior?.imageUrl ?? "";
+          const image = normalizeImageUrl(card.image) ?? prior?.imageUrl ?? "";
           byKey.set(card.card_id, {
             key: card.card_id,
             supplierId: card.card_id,
@@ -118,7 +119,7 @@ export function productionReleaseDeps(): ReleaseDeps {
       const width = meta.width ?? 0;
       const height = meta.height ?? 0;
       try {
-        const ocr = await recognizeWords(bytes, width || 800);
+        const ocr = await recognizeNameWords(bytes, width || 800);
         if (ocr.timedOut) return { width, height, ocrText: "", boxes: [], ocrError: "ocr_unavailable" as const };
         const words = boxesOf(ocr.words);
         return { width, height, ocrText: words.map((word) => word.text).join(" "), boxes: words, ocrError: null };

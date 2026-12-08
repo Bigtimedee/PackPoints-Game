@@ -119,7 +119,23 @@ export function detectNameMask(input: {
   year: number;
   brand: string;
   dedicatedRegions?: MaskRegion[] | null;
+  /**
+   * Measured name plate. OCR must place the surname inside it.
+   * The mask is this plate, not a fitted slab and not the tight glyph box.
+   */
+  confirmingRegions?: MaskRegion[] | null;
 }): { ok: true; regions: MaskRegion[]; nameBox: NameBoxPct } | { ok: false; reason: "name_not_detected" } {
+  if (input.confirmingRegions && input.confirmingRegions.length > 0) {
+    const width = input.imageWidth;
+    const height = input.imageHeight;
+    if (!(width > 0) || !(height > 0)) return { ok: false, reason: "name_not_detected" };
+    const hits = input.boxes
+      .filter((box) => box.w > 0 && box.h > 0 && tokenHit(input.playerName, box.text))
+      .map((box) => toPct(box, width, height))
+      .filter((box) => anyRegionCoversPoint(input.confirmingRegions!, box.xPct + box.wPct / 2, box.yPct + box.hPct / 2));
+    if (hits.length === 0) return { ok: false, reason: "name_not_detected" };
+    return { ok: true, regions: input.confirmingRegions.map((region) => ({ ...region })), nameBox: union(hits) };
+  }
   if (input.dedicatedRegions && input.dedicatedRegions.length > 0) {
     const nameBox = union(input.dedicatedRegions.map((region) => ({
       xPct: region.xPct, yPct: region.yPct, wPct: region.wPct, hPct: region.hPct,

@@ -8,6 +8,7 @@ import { tmpdir } from "os";
 import path from "path";
 import sharp from "sharp";
 import { afterAll, describe, expect, it } from "vitest";
+import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS, TOPPS_1988_SET_ID } from "../masking/topps1988Geometry";
 import { getMaskProfile, profileIsRegistered } from "../masking/maskProfiles";
 import { replaceLifecycleRegistry } from "../services/setLifecycleRegistry";
@@ -93,9 +94,15 @@ describe("21 baseball targets", () => {
       expect(fillConfigFromTarget(target).baseCount).toBe(row!.count);
       expect(fillConfigFromTarget(target).baseCountProvenance).toBe(row!.provenance);
       const profile = getMaskProfile(target.identity.setName, target.id);
-      expect(profile.matched).toBe(false);
-      expect(profile.id).toBe("default");
-      expect(profileIsRegistered(profile, target.id)).toBe(false);
+      if (target.id === DONRUSS_1988_SET_ID) {
+        expect(profile.id).toBe(DONRUSS_1988_PROFILE_ID);
+        expect(profile.matched).toBe(true);
+        expect(profileIsRegistered(profile, target.id)).toBe(true);
+      } else {
+        expect(profile.matched).toBe(false);
+        expect(profile.id).toBe("default");
+        expect(profileIsRegistered(profile, target.id)).toBe(false);
+      }
       const key = `baseball|${target.identity.year}|${target.identity.brand.toLowerCase()}|${target.identity.setName}`;
       expect(target.id).toBe(uuidv5(key));
       expect(canonicalSetKey(target.identity)).toBe(`baseball|${target.identity.year}|${target.identity.brand.toLowerCase()}|base`);

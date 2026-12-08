@@ -1,0 +1,30 @@
+[
+  {
+    "file": "brett.jpg",
+    "player": "George Brett",
+    "number": "102",
+    "width": 520,
+    "height": 734
+  },
+  {
+    "file": "mcgwire.jpg",
+    "player": "Mark McGwire",
+    "number": "1",
+    "width": 520,
+    "height": 727
+  },
+  {
+    "file": "moreland.jpg",
+    "player": "Keith Moreland",
+    "number": "201",
+    "width": 520,
+    "height": 885
+  },
+  {
+    "file": "gant.jpg",
+    "player": "Ron Gant",
+    "number": "654",
+    "width": 520,
+    "height": 729
+  }
+]

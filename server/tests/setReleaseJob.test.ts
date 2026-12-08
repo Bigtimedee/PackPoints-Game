@@ -26,7 +26,7 @@ vi.mock("../auth", () => ({
 vi.mock("../storage", () => ({ storage: { getUser: async () => ({ isAdmin: fixture.admin }) } }));
 vi.mock("../masking/ocrRuntime", () => ({
   recognizeWords: async () => { throw new Error("tesseract died"); },
-  recognizeNameWords: async () => ({ words: [], timedOut: false, ms: 1 }),
+  recognizeNameWords: async () => { throw new Error("tesseract died"); },
 }));
 vi.mock("../masking/maskCardImage", async () => {
   const { CURRENT_MASK_VERSION } = await import("@shared/maskGeometry");
