@@ -98,7 +98,9 @@ export function registerAdminSetReleaseRoutes(app: Express): void {
       res.status(started.status).json({ error: started.error, code: started.code });
       return;
     }
-    res.status(started.resumed ? 200 : 202).json({ accepted: true, jobId: started.jobId, resumed: started.resumed, status: started.status });
+    res.status(started.resumed ? 200 : 202).json({
+      accepted: true, jobId: started.jobId, requestId: started.requestId, resumed: started.resumed, status: started.status,
+    });
   }));
 
   app.get(`${base}/jobs/:jobId`, asyncRoute(async (req, res) => {

@@ -131,6 +131,11 @@ describe("import and prepare", () => {
     }));
     expect(started.ok).toBe(true);
     if (!started.ok) return;
+    const stillQueued = await startReleaseJob({ requestId: started.requestId, set: target, actor: "admin", schedule: "none" }, deps(cards));
+    expect(stillQueued.ok && stillQueued.resumed).toBe(true);
+    if (!stillQueued.ok) return;
+    expect(stillQueued.jobId).toBe(started.jobId);
+    expect(await fixture.db!.select().from(adminSetReleaseJobs)).toHaveLength(1);
     await fixture.db!.update(adminSetReleaseCards).set({ status: "pass", cardId: randomUUID() }).where(eq(adminSetReleaseCards.cardKey, "pass-key"));
     await fixture.db!.update(adminSetReleaseCards).set({ status: "fetching" }).where(eq(adminSetReleaseCards.cardKey, "half-key"));
     await runReleaseJob(started.jobId, deps(cards, (next) => {
@@ -146,9 +151,18 @@ describe("import and prepare", () => {
     expect(rows.find((row) => row.cardKey === "half-key")?.status).toBe("pass");
     expect(rows.find((row) => row.cardKey === "boom-key")?.status).toBe("held");
     expect((await fixture.db!.select().from(adminSetReleaseJobs))[0]?.status).toBe("complete");
-    const again = await startReleaseJob({ requestId: (await fixture.db!.select().from(adminSetReleaseJobs))[0]!.requestId, set: target, actor: "admin", schedule: "none" }, deps(cards));
-    expect(again.ok && again.resumed).toBe(true);
-    expect(await fixture.db!.select().from(adminSetReleaseJobs)).toHaveLength(1);
+    const again = await startReleaseJob({ requestId: started.requestId, set: target, actor: "admin", schedule: "none" }, deps(cards));
+    expect(again.ok && again.resumed).toBe(false);
+    if (!again.ok) return;
+    expect(again.jobId).not.toBe(started.jobId);
+    expect(again.requestId).not.toBe(started.requestId);
+    expect(await fixture.db!.select().from(adminSetReleaseJobs)).toHaveLength(2);
+    await fixture.db!.update(adminSetReleaseJobs).set({ status: "refused", error: "stopped" }).where(eq(adminSetReleaseJobs.id, again.jobId));
+    const afterRefuse = await startReleaseJob({ requestId: again.requestId, set: target, actor: "admin", schedule: "none" }, deps(cards));
+    expect(afterRefuse.ok && afterRefuse.resumed).toBe(false);
+    if (!afterRefuse.ok) return;
+    expect(afterRefuse.jobId).not.toBe(again.jobId);
+    expect(await fixture.db!.select().from(adminSetReleaseJobs)).toHaveLength(3);
     expect(boom).toBe(1);
   });
 
