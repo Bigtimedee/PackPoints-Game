@@ -119,6 +119,9 @@ describe("release name plate harness", () => {
     const dir = new URL("./fixtures/release-name/1991-topps/", import.meta.url);
     const manifest = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")) as Array<{ file: string; player: string; number: string; width: number; height: number }>;
     const plate = TOPPS_1991_REGIONS.map((region) => ({ ...region }));
+    const painted: Record<string, typeof plate> = {
+      "griffey-allstar.jpg": [plate[0]!],
+    };
     expect(maskBandFailure(plate)).toBeNull();
     for (const sample of manifest) {
       const bytes = readFileSync(new URL(sample.file, dir));
@@ -126,9 +129,17 @@ describe("release name plate harness", () => {
         gameSetId: TOPPS_1991_SET_ID,
         imageRotation: 0,
       });
+      const expected = painted[sample.file];
+      if (!expected) {
+        expect(baked.coverageOk, sample.file).toBe(false);
+        expect(baked.coverageReason, sample.file).toBe("name_plate_unresolved");
+        expect(baked.regions, sample.file).toEqual([]);
+        continue;
+      }
       expect(baked.coverageOk, `${sample.number} ${sample.player} ${baked.coverageReason}`).toBe(true);
       expect(maskBandFailure(baked.regions), sample.player).toBeNull();
-      expect(baked.regions).toEqual(plate);
+      expect(baked.regions, sample.file).toEqual(expected);
+      expect(baked.regions.some((region) => region.xPct === 86), sample.file).toBe(false);
       const meta = await sharp(baked.maskedBuffer).metadata();
       const masked = await recognizeNameWords(baked.maskedBuffer, meta.width || sample.width);
       expect(masked.words.filter((word) => nameTokenHits(sample.player, word.text)), sample.player).toEqual([]);
@@ -139,6 +150,11 @@ describe("release name plate harness", () => {
     const dir = new URL("./fixtures/release-name/1988-fleer/", import.meta.url);
     const manifest = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")) as Array<{ file: string; player: string; number: string; width: number; height: number }>;
     const plate = FLEER_1988_REGIONS.map((region) => ({ ...region }));
+    const painted: Record<string, typeof plate> = {
+      "jackson.jpg": [plate[0]!],
+      "nokes.jpg": [plate[1]!],
+      "clemens.jpg": [plate[1]!],
+    };
     expect(maskBandFailure(plate)).toBeNull();
     for (const sample of manifest) {
       const bytes = readFileSync(new URL(sample.file, dir));
@@ -146,9 +162,16 @@ describe("release name plate harness", () => {
         gameSetId: FLEER_1988_SET_ID,
         imageRotation: 0,
       });
+      const expected = painted[sample.file];
+      if (!expected) {
+        expect(baked.coverageOk, sample.file).toBe(false);
+        expect(baked.coverageReason, sample.file).toBe("name_plate_unresolved");
+        expect(baked.regions, sample.file).toEqual([]);
+        continue;
+      }
       expect(baked.coverageOk, `${sample.number} ${sample.player} ${baked.coverageReason}`).toBe(true);
       expect(maskBandFailure(baked.regions), sample.player).toBeNull();
-      expect(baked.regions).toEqual(plate);
+      expect(baked.regions, sample.file).toEqual(expected);
       const meta = await sharp(baked.maskedBuffer).metadata();
       const masked = await recognizeNameWords(baked.maskedBuffer, meta.width || sample.width);
       expect(masked.words.filter((word) => nameTokenHits(sample.player, word.text)), sample.player).toEqual([]);

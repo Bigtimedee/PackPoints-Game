@@ -13,7 +13,7 @@ import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_REGIONS } from "../../masking/don
 import { TOPPS_1991_PROFILE_ID, TOPPS_1991_REGIONS } from "../../masking/topps1991Geometry";
 import { FLEER_1988_PROFILE_ID, FLEER_1988_REGIONS } from "../../masking/fleer1988Geometry";
 import { isDefaultBottomPlaque } from "../../masking/maskProfiles";
-import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab, regionsCoverNameBox, sameMaskRegions, type NameOcrBox } from "./nameRegion";
+import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab, platesCoveringNameBox, regionsCoverNameBox, sameMaskRegions, type NameOcrBox } from "./nameRegion";
 import { ocrNamePlate } from "./plateOcr";
 import { nameTokenHits } from "./text";
 import { classifySource } from "./quality";
@@ -352,7 +352,10 @@ async function processCard(jobId: string, set: ReleaseSetTarget, item: ReleaseCh
     const geometryOk = dedicated
       ? sameMaskRegions(baked.regions, dedicated)
       : confirming
-        ? sameMaskRegions(baked.regions, confirming) && regionsCoverNameBox(confirming, detected.nameBox)
+        ? (() => {
+          const hit = platesCoveringNameBox(confirming, detected.nameBox);
+          return hit.length > 0 && sameMaskRegions(baked.regions, hit);
+        })()
       : !(detected.nameBox.yPct + detected.nameBox.hPct / 2 < 40 && baked.regions.every(isFixedBottomSlab))
         && regionsCoverNameBox(baked.regions, detected.nameBox);
     if (!geometryOk) {

@@ -80,6 +80,11 @@ export function isFixedBottomSlab(region: MaskRegion): boolean {
   return region.xPct <= 1 && region.wPct >= 99 && region.yPct >= 50 && region.hPct >= 40;
 }
 
+/** Plates whose rectangle contains the whole name box. Order follows the profile. */
+export function platesCoveringNameBox(plates: MaskRegion[], box: NameBoxPct): MaskRegion[] {
+  return plates.filter((plate) => regionsCoverNameBox([plate], box));
+}
+
 export function regionsCoverNameBox(regions: MaskRegion[], box: NameBoxPct): boolean {
   if (regions.length === 0) return false;
   const points: Array<[number, number]> = [

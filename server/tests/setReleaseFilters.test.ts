@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "fs";
 import { classifySource, MIN_SHORT_SIDE } from "../services/setRelease/quality";
-import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab } from "../services/setRelease/nameRegion";
+import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab, platesCoveringNameBox } from "../services/setRelease/nameRegion";
+import { resolveNameMaskPlan } from "../masking/nameLocalization";
 import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_REGIONS, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
 import { TOPPS_1991_PROFILE_ID, TOPPS_1991_REGIONS, TOPPS_1991_SET_ID } from "../masking/topps1991Geometry";
 import { FLEER_1988_PROFILE_ID, FLEER_1988_REGIONS, FLEER_1988_SET_ID } from "../masking/fleer1988Geometry";
@@ -236,6 +237,56 @@ describe("name region", () => {
       confirmingRegions: plate,
     });
     expect(photo).toEqual({ ok: false, reason: "name_not_detected" });
+  });
+  it("paints only the plate that holds the surname on a multi-plate profile", () => {
+    const fleerTop = resolveNameMaskPlan({
+      playerName: "Bo Jackson",
+      setHint: "1988 Fleer Baseball",
+      gameSetId: FLEER_1988_SET_ID,
+      words: [{ text: "JACKSON", x: 80, y: 80, w: 200, h: 40 }],
+      imageWidth: 747,
+      imageHeight: 1022,
+    });
+    expect(fleerTop.namePlateUnresolved).toBe(false);
+    expect(fleerTop.regions).toEqual([FLEER_1988_REGIONS[0]]);
+    expect(maskBandFailure(fleerTop.regions)).toBeNull();
+    const corner = resolveNameMaskPlan({
+      playerName: "Bo Jackson",
+      setHint: "1988 Fleer Baseball",
+      gameSetId: FLEER_1988_SET_ID,
+      words: [
+        { text: "Bo", x: 33, y: 71, w: 39, h: 27 },
+        { text: "Jackson", x: 84, y: 54, w: 109, h: 36 },
+      ],
+      imageWidth: 520,
+      imageHeight: 711,
+    });
+    expect(corner.namePlateUnresolved).toBe(false);
+    expect(corner.regions).toEqual([FLEER_1988_REGIONS[0]]);
+    const toppsBottom = resolveNameMaskPlan({
+      playerName: "Ken Griffey",
+      setHint: "1991 Topps Baseball",
+      gameSetId: TOPPS_1991_SET_ID,
+      words: [{ text: "GRIFFEY", x: 150, y: 930, w: 240, h: 36 }],
+      imageWidth: 791,
+      imageHeight: 1055,
+    });
+    expect(toppsBottom.namePlateUnresolved).toBe(false);
+    expect(toppsBottom.regions).toEqual([TOPPS_1991_REGIONS[0]]);
+    expect(toppsBottom.regions.some((region) => region.xPct === 86)).toBe(false);
+    expect(maskBandFailure(toppsBottom.regions)).toBeNull();
+    const missed = resolveNameMaskPlan({
+      playerName: "Bo Jackson",
+      setHint: "1988 Fleer Baseball",
+      gameSetId: FLEER_1988_SET_ID,
+      words: [{ text: "JACKSON", x: 200, y: 400, w: 180, h: 40 }],
+      imageWidth: 747,
+      imageHeight: 1022,
+    });
+    expect(missed.namePlateUnresolved).toBe(true);
+    expect(missed.regions).toEqual([]);
+    const fleerBox = { xPct: 10, yPct: 8, wPct: 30, hPct: 4 };
+    expect(platesCoveringNameBox([...FLEER_1988_REGIONS], fleerBox)).toEqual([FLEER_1988_REGIONS[0]]);
   });
 });
 
