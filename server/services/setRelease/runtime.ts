@@ -1,18 +1,20 @@
 import { readFileSync } from "fs";
 import path from "path";
 import sharp from "sharp";
-import { eq } from "drizzle-orm";
-import { gameSets, playableCards, type MaskRegion } from "@shared/schema";
+import { and, eq, sql } from "drizzle-orm";
+import { cardReviewApprovals, gameSets, playableCards, type MaskRegion } from "@shared/schema";
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
 import { db } from "../../db";
 import { cardSearch } from "../cardhedge/client";
 import { MASKED_CARDS_DIR } from "../../masking/maskPlanStore";
 import { bakeMaskedCardFromUrl, downloadMaskSource } from "../../masking/maskingService";
 import { recognizeNameWords, recognizeWords } from "../../masking/ocrRuntime";
-import { readMaskFailureReason, writeMaskFailureSidecar } from "../../masking/maskReadySidecar";
+import { readMaskFailureReason } from "../../masking/maskReadySidecar";
+import { eligibleDealFilter } from "../playableSetEligibility";
 import { volumeUseRatio } from "./disk";
 import type { ReleaseChecklistCard, ReleaseDeps, ReleaseSetTarget } from "./job";
 import type { NameOcrBox } from "./nameRegion";
+import { assessExistingReadyMask } from "./readyMask";
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 26;
@@ -34,6 +36,7 @@ export async function loadReleaseChecklist(set: ReleaseSetTarget): Promise<Relea
     number: playableCards.number,
     imageUrl: playableCards.imageUrl,
     setName: playableCards.set,
+    imageRotation: playableCards.imageRotation,
   }).from(playableCards).where(eq(playableCards.gameSetId, set.id));
   const byKey = new Map<string, ReleaseChecklistCard>();
   for (const card of stored) {
@@ -49,6 +52,7 @@ export async function loadReleaseChecklist(set: ReleaseSetTarget): Promise<Relea
       supplierYear: yearOf(card.setName),
       supplierBrand: null,
       existingCardId: card.id,
+      imageRotation: card.imageRotation ?? 0,
     });
   }
   if (row?.query) {
@@ -95,6 +99,15 @@ function boxesOf(words: Array<{ text?: string; x?: number; y?: number; w?: numbe
   });
 }
 
+export async function releaseDealableIds(setId: string): Promise<string[]> {
+  const rows = await db.select({ id: playableCards.id }).from(playableCards).where(and(
+    eq(playableCards.gameSetId, setId),
+    eligibleDealFilter("playable_cards"),
+    sql`LOWER(${playableCards.category}) = LOWER((SELECT sport FROM game_sets WHERE id = ${setId}))`,
+  ));
+  return rows.map((row) => row.id);
+}
+
 export function productionReleaseDeps(): ReleaseDeps {
   return {
     diskUseRatio: () => volumeUseRatio(MASKED_CARDS_DIR),
@@ -103,14 +116,15 @@ export function productionReleaseDeps(): ReleaseDeps {
     async inspectSource(bytes) {
       const meta = await sharp(bytes).metadata();
       const width = meta.width ?? 0;
-      let words: NameOcrBox[] = [];
+      const height = meta.height ?? 0;
       try {
         const ocr = await recognizeWords(bytes, width || 800);
-        words = boxesOf(ocr.words);
+        if (ocr.timedOut) return { width, height, ocrText: "", boxes: [], ocrError: "ocr_unavailable" as const };
+        const words = boxesOf(ocr.words);
+        return { width, height, ocrText: words.map((word) => word.text).join(" "), boxes: words, ocrError: null };
       } catch {
-        words = [];
+        return { width, height, ocrText: "", boxes: [], ocrError: "ocr_error" as const };
       }
-      return { width, height: meta.height ?? 0, ocrText: words.map((word) => word.text).join(" "), boxes: words };
     },
     async bake(input) {
       const filename = await bakeMaskedCardFromUrl({
@@ -134,6 +148,24 @@ export function productionReleaseDeps(): ReleaseDeps {
       return { filename, regions: plan.regions ?? [], words };
     },
     priorRefusal: (cardId) => readMaskFailureReason(cardId),
-    noteHeld: (cardId, reason) => writeMaskFailureSidecar(cardId, reason),
+    async existingReadyMask(set, card) {
+      if (!card.existingCardId) return null;
+      const [approval] = await db.select({ cardId: cardReviewApprovals.cardId }).from(cardReviewApprovals).where(and(
+        eq(cardReviewApprovals.cardId, card.existingCardId),
+        eq(cardReviewApprovals.gameSetId, set.id),
+        eq(cardReviewApprovals.source, "qa"),
+      )).limit(1);
+      const verdict = assessExistingReadyMask({
+        setId: set.id,
+        cardId: card.existingCardId,
+        player: card.player,
+        imageUrl: card.imageUrl,
+        imageRotation: card.imageRotation ?? 0,
+        qaApproved: Boolean(approval),
+        dir: MASKED_CARDS_DIR,
+      });
+      return verdict.ok ? { filename: verdict.filename } : null;
+    },
+    eligibleCardIds: releaseDealableIds,
   };
 }

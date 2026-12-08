@@ -127,8 +127,9 @@ export function AdminSetRelease() {
       </div>
       {options.isError ? <p role="alert">The set list could not be loaded. Refresh and try again.</p> : null}
       {view.note ? <p role="alert">{view.note}</p> : null}
-      {job.data && (view.phase === "preparing" || view.phase === "preview" || view.phase === "published" || view.phase === "mismatch") ? <section role="status" data-testid="set-release-progress">
+      {job.data && view.phase !== "choose" ? <section role="status" data-testid="set-release-progress">
         <p>{job.data.processed}/{job.data.total} prepared · {job.data.passCount} pass · {job.data.heldCount} held · {job.data.status}</p>
+        {view.phase === "refused" && job.data.error ? <p role="alert">{job.data.error}</p> : null}
         {view.phase !== "preparing" ? <div data-testid="set-release-preview" className="space-y-3">
           <p>{Object.entries(job.data.heldByReason).map(([reason, count]) => `${count} ${reason}`).join(" · ") || "No held cards"}</p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

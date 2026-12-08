@@ -38,12 +38,14 @@ CREATE TABLE IF NOT EXISTS admin_set_release_cards (
   name_box jsonb,
   mask_filename text,
   inserted_by_job boolean NOT NULL DEFAULT false,
+  prior_flags jsonb,
   attempt integer NOT NULL DEFAULT 0,
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT admin_set_release_cards_status CHECK (status IN ('pending','fetching','pass','held'))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_admin_set_release_card_key ON admin_set_release_cards (job_id, card_key);
 CREATE INDEX IF NOT EXISTS idx_admin_set_release_cards_card ON admin_set_release_cards (card_id);
+ALTER TABLE admin_set_release_cards ADD COLUMN IF NOT EXISTS prior_flags jsonb;
 
 CREATE TABLE IF NOT EXISTS admin_set_release_manifests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

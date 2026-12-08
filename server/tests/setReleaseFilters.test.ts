@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "fs";
-import { classifySource } from "../services/setRelease/quality";
-import { detectNameMask, isFixedBottomSlab } from "../services/setRelease/nameRegion";
+import { classifySource, MIN_SHORT_SIDE } from "../services/setRelease/quality";
+import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab } from "../services/setRelease/nameRegion";
+import { DONRUSS_1987_PROFILE_ID } from "../masking/maskProfiles";
+import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
 import { judgeMaskedLeak } from "../services/setRelease/leakCheck";
 import { initialReleaseView, publishLabel, reduceRelease } from "../../client/src/lib/setReleaseFlow";
 
@@ -29,7 +31,10 @@ describe("set release source filters", () => {
     expect(classifySource({ ...good, supplierYear: 1990 }).reason).toBe("wrong_year");
     expect(classifySource({ ...good, ocrText: "1990 Topps", supplierBrand: "Topps", supplierSet: "1990 Topps" }).reason).toBe("wrong_year");
     expect(classifySource({ ...good, ocrText: "Topps", supplierBrand: "Topps", supplierSet: "Topps", supplierYear: 1989 }).reason).toBe("wrong_brand");
-    expect(classifySource({ ...good, width: 400, height: 560 }).reason).toBe("too_small");
+    expect(classifySource({ ...good, width: 200, height: 280 }).reason).toBe("too_small");
+    expect(MIN_SHORT_SIDE).toBe(360);
+    expect(classifySource({ ...good, width: 400, height: 560 })).toEqual({ ok: true });
+    expect(classifySource({ ...good, width: 200, height: 280, skipSizeCheck: true })).toEqual({ ok: true });
     expect(classifySource({ ...good, imageUrl: "https://img.example/placeholder.jpg" }).reason).toBe("placeholder");
     expect(classifySource({ ...good, byteLength: 400 }).reason).toBe("placeholder");
   });
@@ -68,6 +73,24 @@ describe("name region", () => {
     expect(detected.regions[0]?.yPct).toBeGreaterThan(70);
     expect(detected.regions[0]?.hPct).toBeLessThan(30);
     expect(isFixedBottomSlab(detected.regions[0]!)).toBe(false);
+  });
+  it("uses the 1988 diagonal strips and the Donruss exact bottom band", () => {
+    const topps = detectNameMask({
+      boxes: [],
+      imageWidth: 500,
+      imageHeight: 700,
+      playerName: "Jim Presley",
+      profileAnchor: "bottom",
+      year: 1988,
+      brand: "Topps",
+      dedicatedRegions: dedicatedNameRegions({ id: TOPPS_1988_PROFILE_ID }),
+    });
+    expect(topps.ok).toBe(true);
+    if (!topps.ok) return;
+    expect(topps.regions).toEqual(TOPPS_1988_REGIONS.map((region) => ({ ...region })));
+    expect(topps.regions.some(isFixedBottomSlab)).toBe(false);
+    const donruss = dedicatedNameRegions({ id: DONRUSS_1987_PROFILE_ID });
+    expect(donruss).toEqual([{ xPct: 0, yPct: 84, wPct: 100, hPct: 16, type: "blur", radiusPct: 0 }]);
   });
   it("holds a card when no name is read", () => {
     expect(detectNameMask({
@@ -135,6 +158,7 @@ describe("two-click release flow", () => {
     expect(panel).toContain("publishLabel");
     expect(panel).toContain("expectedVersion");
     expect(panel).toContain("Daily 5 enrollment stays a separate control");
+    expect(panel).toContain("job.data.error");
     expect(panel).not.toContain("daily5");
     expect(publish).not.toContain("daily5");
     expect(publish).not.toContain("daily_challenge");
