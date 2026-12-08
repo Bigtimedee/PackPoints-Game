@@ -119,6 +119,23 @@ export function isHeldSet(id: string | null | undefined): boolean {
   return heldSetReason(id) != null;
 }
 
+/**
+ * A two-click publish or an expansion release drops the design-clearance hold.
+ * 1991 Upper Deck stays held. An unpublished set keeps its reason, so it stays
+ * off /api/sets until that publish.
+ */
+export function heldRecordAfterPublish(input: {
+  id: string;
+  reason: string | null;
+  publishedByAdmin: boolean;
+  publishedByExpansion: boolean;
+  daily5Excluded: boolean;
+}): { id: string; reason: string } | null {
+  if (input.daily5Excluded) return { id: input.id, reason: input.reason ?? "expansion_excluded" };
+  if (input.publishedByAdmin || input.publishedByExpansion) return null;
+  return input.reason ? { id: input.id, reason: input.reason } : null;
+}
+
 export async function refreshHeldSets(): Promise<HeldSetRecord[]> {
   const ticket = ++refreshGeneration;
   const { refreshLifecycleRegistry } = await import("../services/setLifecycle");
@@ -141,9 +158,13 @@ export async function refreshHeldSets(): Promise<HeldSetRecord[]> {
   const next = rows
     .map((row) => {
       const reason = holdReasonForIdentity(row);
-      if (isDaily5ExpansionExcluded(row.id)) return { id: row.id, reason: reason ?? "expansion_excluded" };
-      if (released.has(row.id.toLowerCase()) || adminReleased.has(row.id.toLowerCase())) return null;
-      return reason ? { id: row.id, reason } : null;
+      return heldRecordAfterPublish({
+        id: row.id,
+        reason,
+        publishedByAdmin: adminReleased.has(row.id.toLowerCase()),
+        publishedByExpansion: released.has(row.id.toLowerCase()),
+        daily5Excluded: isDaily5ExpansionExcluded(row.id),
+      });
     })
     .filter((row): row is HeldSetRecord => row != null)
     .sort((a, b) => a.id.localeCompare(b.id));
