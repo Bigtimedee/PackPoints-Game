@@ -5,19 +5,25 @@
  * failed with ENOSPC. Disk here is a cache for regenerable files; this module
  * bounds it.
  *
- * Evictable (regenerable), in order:
+ * At HIGH_WATER_PCT the first pressure valve is backup retention: oldest
+ * pre-push dumps beyond the newest PRESSURE_BOOT_KEEP, and daily dumps only
+ * past the newest DAILY_KEEP. Masks are touched only after that.
+ *
+ * Evictable after backups, in order:
  *   1. Masked JPEG bakes from an older mask version (`<id>_vX[_rN].jpg`, X != current).
  *   2. Share PNGs under generated/share/<YYYY-MM-DD>/ older than SHARE_KEEP_DAYS
  *      (score cards re-render on demand at the same URL).
- *   3. Current-version masked JPEG bakes, oldest mtime first, never a protected
- *      card (pinned covers, recent/upcoming Daily 5 cards). The `.ok` marker is
- *      kept so dealing is unchanged; a miss re-bakes on demand in sendMaskedCard.
- * Never touched: .db-backups, mask plans, sidecars/markers, state files,
- * lifecycle sources, generated/share/play-sets, anything else.
+ *   3. Orphan current-version bakes: the card is not in a public set, a released
+ *      manifest, a file-gated readiness set, a pinned cover, or the Daily 5 window.
+ * Never evicted: current-version masks those readiness queries depend on
+ * (public sets, released manifests, file-gated sets, covers, Daily 5). If nothing
+ * safe is left, log a warning and stop. Also kept: mask plans, sidecars,
+ * state files, lifecycle sources, generated/share/play-sets, the daily floor.
  */
 import { promises as fsp } from "fs";
 import path from "path";
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
+import { selectPressureBackupsToPrune } from "../services/dbBackupService";
 
 export const VOLUME_ROOT = "/app/data/masked-cards";
 export const HIGH_WATER_PCT = 80;
@@ -53,11 +59,14 @@ export function classifyRootFile(name: string): "mask_bake_current" | "mask_bake
 export async function listCandidates(opts: {
   root?: string;
   protectedCardIds?: ReadonlySet<string>;
+  /** False when the live-set list could not be loaded. Current masks stay. */
+  allowOrphanCurrentMasks?: boolean;
   now?: number;
 }): Promise<Candidate[]> {
   const root = opts.root ?? VOLUME_ROOT;
   const now = opts.now ?? Date.now();
   const prot = opts.protectedCardIds ?? new Set<string>();
+  const allowOrphans = opts.allowOrphanCurrentMasks !== false;
   const stale: Candidate[] = [];
   const current: Candidate[] = [];
   const share: Candidate[] = [];
@@ -73,7 +82,7 @@ export async function listCandidates(opts: {
     try { st = await fsp.stat(full); } catch { continue; }
     if (m[2] !== CURRENT_MASK_VERSION) {
       stale.push({ file: full, bytes: st.size, mtimeMs: st.mtimeMs, tier: "stale_mask_version" });
-    } else if (!prot.has(m[1])) {
+    } else if (allowOrphans && !prot.has(m[1])) {
       current.push({ file: full, bytes: st.size, mtimeMs: st.mtimeMs, tier: "current_mask_lru" });
     }
   }
@@ -107,16 +116,57 @@ export interface EvictResult {
   after: VolumeUsage;
   freedBytes: number;
   deleted: Record<EvictTier, number>;
+  prunedBackups: string[];
+}
+
+interface BackupFile { name: string; mtime: string; bytes: number; file: string }
+
+/** Oldest pressure-valve dumps under root/.db-backups. Does not touch masks. */
+export async function prunePressureBackups(opts: {
+  root?: string;
+  unlink?: (file: string) => Promise<void>;
+}): Promise<{ names: string[]; bytes: number }> {
+  const root = opts.root ?? VOLUME_ROOT;
+  const unlink = opts.unlink ?? ((file: string) => fsp.unlink(file));
+  const dir = path.join(root, ".db-backups");
+  let names: string[] = [];
+  try { names = await fsp.readdir(dir); } catch { return { names: [], bytes: 0 }; }
+  const backups: BackupFile[] = [];
+  for (const name of names) {
+    if (!name.endsWith(".dump") || name.includes("/") || name.includes("..")) continue;
+    const file = path.join(dir, name);
+    try {
+      const st = await fsp.stat(file);
+      if (!st.isFile()) continue;
+      backups.push({ name, mtime: st.mtime.toISOString(), bytes: st.size, file });
+    } catch { /* gone */ }
+  }
+  const victims = new Set(selectPressureBackupsToPrune(backups));
+  const ordered = backups.filter((backup) => victims.has(backup.name)).sort((a, b) => a.mtime.localeCompare(b.mtime));
+  const removed: string[] = [];
+  let bytes = 0;
+  for (const backup of ordered) {
+    try {
+      await unlink(backup.file);
+      removed.push(backup.name);
+      bytes += backup.bytes;
+    } catch { /* raced or already gone */ }
+  }
+  if (removed.length) {
+    console.log(`[VolumeJanitor] pruned ${removed.length} backup dump(s) before masks`);
+  }
+  return { names: removed, bytes };
 }
 
 /**
- * Free space until used <= targetPct. Stale bakes and old share PNGs always go
- * when we are over the target; current bakes go only as far as needed.
+ * Free space until used <= targetPct. At or above the high-water mark, backup
+ * dumps are pruned before any mask. Live current-version masks are never deleted.
  */
 export async function evictToTarget(opts: {
   root?: string;
   targetPct?: number;
   protectedCardIds?: ReadonlySet<string>;
+  allowOrphanCurrentMasks?: boolean;
   now?: number;
   usage?: () => Promise<VolumeUsage>;
   unlink?: (file: string) => Promise<void>;
@@ -126,21 +176,33 @@ export async function evictToTarget(opts: {
   const target = opts.targetPct ?? TARGET_PCT;
   const before = await usage();
   const deleted: Record<EvictTier, number> = { stale_mask_version: 0, old_share_png: 0, current_mask_lru: 0 };
-  let freed = 0;
-  const need = before.usedBytes - (target / 100) * before.totalBytes;
+  let backupFreed = 0;
+  let maskFreed = 0;
+  let prunedBackups: string[] = [];
+  let snap = before;
+  if (before.usedPct >= HIGH_WATER_PCT) {
+    const pruned = await prunePressureBackups({ root: opts.root, unlink });
+    prunedBackups = pruned.names;
+    backupFreed += pruned.bytes;
+    if (pruned.names.length) snap = await usage();
+  }
+  const need = snap.usedBytes - (target / 100) * snap.totalBytes;
   if (need > 0) {
     const candidates = await listCandidates(opts);
     for (const c of candidates) {
-      if (freed >= need) break;
+      if (maskFreed >= need) break;
       try {
         await unlink(c.file);
-        freed += c.bytes;
+        maskFreed += c.bytes;
         deleted[c.tier] += 1;
       } catch { /* raced or already gone */ }
     }
   }
   const after = await usage();
-  return { before, after, freedBytes: freed, deleted };
+  if (need > 0 && maskFreed < need) {
+    console.warn(`[VolumeJanitor] still ${after.usedPct}% used after backup prune and safe eviction; refusing to delete live current-version masks`);
+  }
+  return { before, after, freedBytes: backupFreed + maskFreed, deleted, prunedBackups };
 }
 
 /** Bytes per top-level entry, root files bucketed by kind. For the QA route. */
@@ -184,14 +246,62 @@ let lastEnospcAt: string | null = null;
 /** Warmup and other background bakers check this before writing. */
 export function volumeWritesPaused(): boolean { return writesPaused; }
 export function janitorStatus() { return { writesPaused, enospcCount, lastEnospcAt, lastRun: lastResult }; }
-export function resetJanitorForTests(): void { writesPaused = false; running = null; lastEmergencyAt = 0; lastResult = null; enospcCount = 0; lastEnospcAt = null; }
+export function resetJanitorForTests(): void {
+  writesPaused = false;
+  running = null;
+  lastEmergencyAt = 0;
+  lastResult = null;
+  enospcCount = 0;
+  lastEnospcAt = null;
+  orphanCurrentMasksAllowed = true;
+}
 
 export function isEnospc(err: unknown): boolean {
   const e = err as NodeJS.ErrnoException | undefined;
   return !!e && (e.code === "ENOSPC" || e.code === "EDQUOT" || /ENOSPC|no space left/i.test(String(e.message ?? "")));
 }
 
+let orphanCurrentMasksAllowed = true;
+
+/**
+ * Card ids whose current-version mask a live readiness query can depend on:
+ * every card in a public integrated set, every card in a file-gated readiness
+ * set, and every card on an active release manifest. Throws if that list
+ * cannot be loaded.
+ */
+async function addPublicAndReleasedCardIds(ids: Set<string>): Promise<void> {
+  const { pool } = await import("../db");
+  const { ensureHeldSets, currentHeldSetIds } = await import("../config/heldSets");
+  const { fileGatedMaskSetIds } = await import("../masking/missingMaskRebake");
+  await ensureHeldSets();
+  const held = new Set(currentHeldSetIds().map((id) => id.toLowerCase()));
+  const sets = await pool.query(
+    `SELECT id FROM game_sets WHERE is_active = true AND is_user_created = false`,
+  );
+  const publicIds: string[] = [];
+  for (const row of sets.rows as Array<{ id: string }>) {
+    if (row.id && !held.has(row.id.toLowerCase())) publicIds.push(row.id);
+  }
+  const protectedSetIds = [...new Set([...publicIds, ...fileGatedMaskSetIds()])];
+  if (protectedSetIds.length) {
+    const cards = await pool.query(
+      `SELECT id FROM playable_cards WHERE game_set_id = ANY($1::varchar[])`,
+      [protectedSetIds],
+    );
+    for (const row of cards.rows as Array<{ id: string }>) if (row.id) ids.add(row.id);
+  }
+  const released = await pool.query(
+    `SELECT dm.playable_card_id AS id
+     FROM expansion_release_members rm
+     INNER JOIN expansion_release_manifests mf ON mf.id = rm.manifest_id AND mf.revoked_at IS NULL
+     INNER JOIN discovery_cohort_members dm ON dm.member_key = rm.member_key
+     WHERE dm.playable_card_id IS NOT NULL`,
+  );
+  for (const row of released.rows as Array<{ id: string }>) if (row.id) ids.add(row.id);
+}
+
 async function defaultProtectedIds(): Promise<Set<string>> {
+  orphanCurrentMasksAllowed = true;
   const ids = new Set<string>();
   try {
     const { PINNED_SET_COVERS } = await import("../config/pinnedCovers");
@@ -208,16 +318,30 @@ async function defaultProtectedIds(): Promise<Set<string>> {
     );
     for (const row of r.rows as Array<{ card_id: string }>) ids.add(row.card_id);
   } catch { /* db not ready: pinned only */ }
+  try {
+    await addPublicAndReleasedCardIds(ids);
+  } catch (err) {
+    orphanCurrentMasksAllowed = false;
+    const raw = err instanceof Error ? err.message : String(err);
+    const safe = raw.replace(/postgres(?:ql)?:\/\/\S+/gi, "database").slice(0, 180);
+    console.warn(`[VolumeJanitor] live card list unavailable; current-version masks will not be evicted: ${safe}`);
+  }
   return ids;
 }
 
 let protectedLoader: () => Promise<Set<string>> = defaultProtectedIds;
 export function setProtectedLoaderForTests(fn: (() => Promise<Set<string>>) | null): void {
   protectedLoader = fn ?? defaultProtectedIds;
+  orphanCurrentMasksAllowed = true;
 }
 
 /** Single-flight janitor run. Returns null when the volume is not mounted. */
-export async function runJanitor(reason: string, opts: { force?: boolean; root?: string; usage?: () => Promise<VolumeUsage> } = {}): Promise<EvictResult | null> {
+export async function runJanitor(reason: string, opts: {
+  force?: boolean;
+  root?: string;
+  usage?: () => Promise<VolumeUsage>;
+  unlink?: (file: string) => Promise<void>;
+} = {}): Promise<EvictResult | null> {
   if (running) return running;
   running = (async () => {
     try {
@@ -228,14 +352,17 @@ export async function runJanitor(reason: string, opts: { force?: boolean; root?:
         writesPaused = false;
         return null;
       }
+      const protectedCardIds = await protectedLoader();
       const result = await evictToTarget({
         root: opts.root,
         usage,
-        protectedCardIds: await protectedLoader(),
+        unlink: opts.unlink,
+        protectedCardIds,
+        allowOrphanCurrentMasks: orphanCurrentMasksAllowed,
       });
       writesPaused = result.after.usedPct >= PAUSE_PCT;
       lastResult = { ...result, at: new Date().toISOString(), reason };
-      console.log(`[VolumeJanitor] ${reason}: ${result.before.usedPct}% -> ${result.after.usedPct}% freed=${result.freedBytes} deleted=${JSON.stringify(result.deleted)} paused=${writesPaused}`);
+      console.log(`[VolumeJanitor] ${reason}: ${result.before.usedPct}% -> ${result.after.usedPct}% freed=${result.freedBytes} prunedBackups=${result.prunedBackups.length} deleted=${JSON.stringify(result.deleted)} paused=${writesPaused}`);
       return result;
     } catch (err) {
       console.error("[VolumeJanitor] run failed:", (err as Error)?.message);

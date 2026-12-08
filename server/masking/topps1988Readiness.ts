@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from "fs";
 import path from "path";
 import { sql, type SQL } from "drizzle-orm";
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
+import { scheduleMissingApprovedMaskRebakes } from "./missingMaskRebake";
 import { maskReadySidecarDir } from "./maskReadySidecar";
 import { TOPPS_1988_SET_ID, TOPPS_1988_REVIEWED_SOURCES, isTopps1988Plan } from "./topps1988Geometry";
 
@@ -28,9 +29,16 @@ export function preparedTopps1988MaskFile(cardId: string, dir = maskReadySidecar
     return plan.maskVersion === CURRENT_MASK_VERSION && isTopps1988Plan(plan) ? `${stem}.jpg` : null;
   } catch { return null; }
 }
+const toppsReviewedIds = new Set(TOPPS_1988_REVIEWED_SOURCES.map((source) => source.cardId));
+
 export function topps1988MaskReadySql(alias: "pc" | "playable_cards"): SQL {
+  const dir = maskReadySidecarDir();
+  scheduleMissingApprovedMaskRebakes({
+    dir,
+    accept: (row) => row.gameSetId === TOPPS_1988_SET_ID && row.source === "qa" && toppsReviewedIds.has(row.cardId),
+  });
   const a = (field: string) => sql.raw(`${alias}.${field}`);
-  const ready = TOPPS_1988_REVIEWED_SOURCES.filter((s) => preparedTopps1988MaskFile(s.cardId));
+  const ready = TOPPS_1988_REVIEWED_SOURCES.filter((s) => preparedTopps1988MaskFile(s.cardId, dir));
   const witnessed = ready.length ? sql.join(ready.map((s) => sql`(${a("id")} = ${s.cardId} AND ${a("player")} = ${s.player} AND ${a("image_url")} = ${s.imageUrl} AND COALESCE(${a("image_rotation")},0) = 0)`), sql` OR `) : sql`false`;
   return sql`(${a("game_set_id")} IS DISTINCT FROM ${TOPPS_1988_SET_ID} OR (${witnessed}))`;
 }

@@ -4,6 +4,7 @@ import path from "path";
 import { sql, type SQL } from "drizzle-orm";
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
 import { MASK_LAYOUT_SET_IDS } from "./maskProfiles";
+import { scheduleMissingApprovedMaskRebakes } from "./missingMaskRebake";
 import { maskReadySidecarDir } from "./maskReadySidecar";
 
 export function readyDonrussCardIds(dir = maskReadySidecarDir()): string[] {
@@ -27,7 +28,13 @@ export function readyDonrussCardIds(dir = maskReadySidecarDir()): string[] {
 }
 
 export function donrussMaskReadySql(alias: "pc" | "playable_cards"): SQL {
-  const ids = readyDonrussCardIds();
+  const dir = maskReadySidecarDir();
+  const ids = readyDonrussCardIds(dir);
+  const setId = MASK_LAYOUT_SET_IDS.donrussBaseball1987;
+  scheduleMissingApprovedMaskRebakes({
+    dir,
+    accept: (row) => row.gameSetId === setId && row.source === "qa",
+  });
   const ready = ids.length ? sql`${sql.raw(`${alias}.id`)} IN (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})` : sql`false`;
-  return sql`(${sql.raw(`${alias}.game_set_id`)} IS DISTINCT FROM ${MASK_LAYOUT_SET_IDS.donrussBaseball1987} OR ${ready})`;
+  return sql`(${sql.raw(`${alias}.game_set_id`)} IS DISTINCT FROM ${setId} OR ${ready})`;
 }
