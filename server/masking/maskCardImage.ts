@@ -19,7 +19,7 @@ import {
   type TrustedBandTrigger,
 } from "./trustedProfileBand";
 import { applyServedRotation, uprightCardImage } from "./cardOrientation";
-import { recognizeWords } from "./ocrRuntime";
+import { recognizeNameWords, recognizeWords } from "./ocrRuntime";
 import { verifyFixedBandRotations } from "./fixedBandRotatedCheck";
 import { readOrientNote, writeOrientNote, type QuarterTurn } from "./orientNote";
 import { clampRegion } from "@shared/maskGeometry";
@@ -261,7 +261,8 @@ export async function maskCardImage(
   } else if (!opts.skipOcr && upright.words == null && !ocrTimedOut) {
     opts.onStage?.("ocr");
     try {
-      const ocr = await recognizeWords(upright.buffer, originalWidth);
+      const readWords = profile.fixedNameBand === true && profile.regions.length > 1 ? recognizeNameWords : recognizeWords;
+      const ocr = await readWords(upright.buffer, originalWidth);
       words = ocr.timedOut ? [] : ocr.words;
       ocrTimedOut = ocr.timedOut;
       ocrMs += ocr.ms;
@@ -362,6 +363,7 @@ export async function maskCardImage(
     nameBoxes: plan.nameBoxes,
     imageWidth: originalWidth,
     imageHeight: originalHeight,
+    knownPlates: profile.fixedNameBand === true && profile.regions.length > 1 ? profile.regions : undefined,
   });
   if (coverage.ok && !trustedBand) {
     // An authored band is already an opaque fill. detectAnchorPlate often

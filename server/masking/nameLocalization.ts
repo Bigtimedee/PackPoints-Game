@@ -361,6 +361,37 @@ function planFromOffProfileHits(
   };
 }
 
+function narrowPlates(
+  authored: MaskRegion[],
+  boxes: OcrWordBox[],
+  inside: (region: MaskRegion, box: OcrWordBox) => boolean,
+): MaskRegion[] {
+  const pool = authored.filter((region) => boxes.some((box) => inside(region, box)));
+  const chosen: MaskRegion[] = [];
+  let remaining = boxes.filter((box) => pool.some((region) => inside(region, box)));
+  const open = [...pool];
+  while (remaining.length > 0 && open.length > 0) {
+    let bestAt = 0;
+    let bestCount = -1;
+    let bestFull = -1;
+    open.forEach((region, index) => {
+      const count = remaining.filter((box) => inside(region, box)).length;
+      const full = region.wPct >= 90 ? 1 : 0;
+      if (count > bestCount || (count === bestCount && full > bestFull)) {
+        bestCount = count;
+        bestFull = full;
+        bestAt = index;
+      }
+    });
+    const best = open[bestAt];
+    if (!best || bestCount <= 0) break;
+    chosen.push(best);
+    remaining = remaining.filter((box) => !inside(best, box));
+    open.splice(bestAt, 1);
+  }
+  return authored.filter((region) => chosen.includes(region));
+}
+
 export function resolveNameMaskPlan(input: {
   playerName: string;
   setHint: string | null | undefined;
@@ -392,15 +423,25 @@ export function resolveNameMaskPlan(input: {
     // fitting a smaller bottom plate can expose an autograph above that plate.
     // Keep exact geometry; slab or recognized off-band names still fail closed.
     // A held crop passes the same band shifted onto the cropped scan.
-    const authored = input.fixedRegions?.length ? input.fixedRegions : profile.regions;
-    const outside = ocr.boxes.some(box => !authored.some(region =>
-      box.x >= input.imageWidth * region.xPct / 100
-      && box.y >= input.imageHeight * region.yPct / 100
-      && box.x + box.w <= input.imageWidth * (region.xPct + region.wPct) / 100
-      && box.y + box.h <= input.imageHeight * (region.yPct + region.hPct) / 100));
-    const refused = isSlab || outside;
+    // A profile with more than one plate paints only the plates that contain
+    // a surname box. It does not paint the other plates, and it does not
+    // fall back to painting every plate when the surname is in none of them.
+    const authored = (input.fixedRegions?.length ? input.fixedRegions : profile.regions).map((region) => ({ ...region }));
+    const width = input.imageWidth;
+    const height = input.imageHeight;
+    const inside = (region: MaskRegion, box: OcrWordBox) => width > 0 && height > 0 && box.w > 0 && box.h > 0
+      && box.x >= width * region.xPct / 100
+      && box.y >= height * region.yPct / 100
+      && box.x + box.w <= width * (region.xPct + region.wPct) / 100
+      && box.y + box.h <= height * (region.yPct + region.hPct) / 100;
+    const outside = ocr.boxes.some((box) => !authored.some((region) => inside(region, box)));
+    const multi = authored.length > 1;
+    // One plate that already contains a box is enough. A corner of the top
+    // name also sits in the left strip; that strip is not painted as well.
+    const covered = multi ? narrowPlates(authored, ocr.boxes, inside) : authored;
+    const refused = isSlab || outside || (multi && covered.length === 0);
     return {
-      regions: authored.map(region => ({ ...region })),
+      regions: (multi && refused ? [] : covered).map((region) => ({ ...region })),
       source: "profile",
       matchedTokens: ocr.tokens,
       profileId: profile.id,

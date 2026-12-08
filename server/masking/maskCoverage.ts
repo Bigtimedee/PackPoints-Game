@@ -27,6 +27,14 @@ export interface CoverageAssert {
  * Prove the printed-name band is an opaque cover and the photo is still visible.
  * A matched name token sitting in the top or bottom identity zone outside every region fails closed.
  */
+function samePlate(left: MaskRegion, right: MaskRegion): boolean {
+  return left.xPct === right.xPct
+    && left.yPct === right.yPct
+    && left.wPct === right.wPct
+    && left.hPct === right.hPct
+    && left.type === right.type;
+}
+
 export async function assertOpaqueIdentityCover(input: {
   buffer: Buffer;
   regions: MaskRegion[];
@@ -34,13 +42,17 @@ export async function assertOpaqueIdentityCover(input: {
   nameBoxes?: NameTokenBox[];
   imageWidth: number;
   imageHeight: number;
+  /** Measured plates. A bake that paints a subset of these skips the single-edge canonical band. */
+  knownPlates?: readonly MaskRegion[];
 }): Promise<CoverageAssert> {
   if (input.layoutClass === "UNKNOWN" || input.regions.length === 0) {
     return { ok: false, reason: "unclassified_name_region" };
   }
 
+  const paintedKnownPlates = Boolean(input.knownPlates?.length)
+    && input.regions.every((region) => input.knownPlates!.some((plate) => samePlate(region, plate)));
   const usesFullBand = input.regions.some((region) => region.wPct >= 90 && region.hPct >= 12);
-  if (usesFullBand) {
+  if (usesFullBand && !paintedKnownPlates) {
     const band = canonicalNameBand(input.layoutClass);
     const covered = input.regions.some((region) => regionCovers(region, band));
     // A bottom name line is shorter than the old y=84 slab check. It still has
