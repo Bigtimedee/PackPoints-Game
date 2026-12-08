@@ -73,6 +73,33 @@ export function reduceRelease(state: ReleaseView, event: ReleaseEvent): ReleaseV
   return state;
 }
 
+export type PublishPoll =
+  | { action: "wait" }
+  | { action: "published"; verification: string }
+  | { action: "mismatch" }
+  | { action: "refused"; note: string };
+
+/** What the panel does with a 202 publish or a later poll of that job. */
+export function publishPollResult(publish: {
+  status?: string;
+  ok?: boolean;
+  code?: string;
+  error?: string;
+  verification?: { ok?: boolean; cardCount?: number };
+} | null | undefined): PublishPoll {
+  if (!publish || publish.status === "running") return { action: "wait" };
+  if (publish.status === "succeeded" || publish.ok) {
+    const verified = publish.verification?.ok
+      ? `Verified. Public card count ${publish.verification.cardCount} matches the manifest. Sampled masks returned 200 and held cards returned 404.`
+      : "Published, then the check did not match.";
+    return { action: "published", verification: verified };
+  }
+  if (publish.code === "manifest_version_mismatch" || publish.code === "manifest_version_conflict") {
+    return { action: "mismatch" };
+  }
+  return { action: "refused", note: publish.error ?? "Publish refused" };
+}
+
 export function publishLabel(passCount: number): string {
   return `Publish ${passCount} passing cards`;
 }

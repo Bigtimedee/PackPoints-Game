@@ -6,7 +6,7 @@ import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_REGIONS, DONRUSS_1988_SET_ID } fr
 import { DONRUSS_1987_PROFILE_ID, getMaskProfile, isDefaultBottomPlaque } from "../masking/maskProfiles";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
 import { judgeMaskedLeak } from "../services/setRelease/leakCheck";
-import { initialReleaseView, publishLabel, readStoredReleaseRequest, reduceRelease, releaseSetIdFromChoice, requestIdForImport, restoreLatestReleaseJob, shouldClearReleaseRequest } from "../../client/src/lib/setReleaseFlow";
+import { initialReleaseView, publishLabel, publishPollResult, readStoredReleaseRequest, reduceRelease, releaseSetIdFromChoice, requestIdForImport, restoreLatestReleaseJob, shouldClearReleaseRequest } from "../../client/src/lib/setReleaseFlow";
 
 const good = {
   width: 800,
@@ -220,6 +220,10 @@ describe("two-click release flow", () => {
     expect(restoreLatestReleaseJob({ ...job, status: "refused", error: "wipe" })).toMatchObject({ action: "show", status: "refused", note: "wipe" });
     const publishing = reduceRelease(preview, { type: "publish" });
     expect(reduceRelease(publishing, { type: "restore", status: "complete", passCount: 1, expectedVersion: 0, note: null }).phase).toBe("publishing");
+    expect(publishPollResult({ status: "running" })).toEqual({ action: "wait" });
+    expect(publishPollResult({ status: "succeeded", ok: true, verification: { ok: true, cardCount: 275 } }).action).toBe("published");
+    expect(publishPollResult({ status: "failed", code: "manifest_version_conflict" }).action).toBe("mismatch");
+    expect(publishPollResult({ status: "failed", code: "verification_failed", error: "rolled back" })).toEqual({ action: "refused", note: "rolled back" });
     expect(releaseSetIdFromChoice("catalog:affd57b8-2b1d-4ea3-9f51-1530d8088e5c", [])).toBe("affd57b8-2b1d-4ea3-9f51-1530d8088e5c");
     expect(releaseSetIdFromChoice("registry:1988-topps", [{ slug: "1988-topps", id: "set-id" }])).toBe("set-id");
     expect(releaseSetIdFromChoice("registry:missing", [])).toBeNull();

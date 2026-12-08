@@ -10,6 +10,7 @@ import {
   adminSetReleaseJobs,
   adminSetReleaseManifests,
   adminSetReleaseMembers,
+  cardReviewApprovals,
   playableCards,
 } from "@shared/schema";
 import { SET_COVER_SLOT_COUNT } from "@shared/setCoverUrl";
@@ -147,7 +148,7 @@ export async function publishReleaseJob(input: {
   const covers = coverIdsForRelease(passIds, job.setId);
   const sha = membershipSha(passIds);
 
-  let wrote: { mismatch: true } | { mismatch: false; version: number; manifestId: string; priorId: string | null };
+  let wrote: { mismatch: true } | { mismatch: false; version: number; manifestId: string; priorId: string | null; reviewInserted: string[] };
   try {
     wrote = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT id FROM game_sets WHERE id = ${job.setId} FOR UPDATE`);
@@ -165,18 +166,20 @@ export async function publishReleaseJob(input: {
       proposedUnplayable: playableCards.proposedUnplayable,
       contentVerified: playableCards.contentVerified,
     }).from(playableCards).where(inArray(playableCards.id, passIds));
-    for (const flag of currentFlags) {
-      const priorFlags: PriorFlags = {
+    if (currentFlags.length > 0) {
+      const tuples = currentFlags.map((flag) => sql`(${flag.id}, ${JSON.stringify({
         isPlayable: flag.isPlayable,
         blockedReason: flag.blockedReason,
         quarantineStatus: flag.quarantineStatus,
         proposedUnplayable: flag.proposedUnplayable,
         contentVerified: flag.contentVerified,
-      };
-      await tx.update(adminSetReleaseCards).set({ priorFlags }).where(and(
-        eq(adminSetReleaseCards.jobId, job.id),
-        eq(adminSetReleaseCards.cardId, flag.id),
-      ));
+      })}::jsonb)`);
+      await tx.execute(sql`
+        UPDATE admin_set_release_cards AS c
+        SET prior_flags = v.flags
+        FROM (VALUES ${sql.join(tuples, sql`, `)}) AS v(card_id, flags)
+        WHERE c.job_id = ${job.id} AND c.card_id = v.card_id
+      `);
     }
     if (active) {
       await tx.update(adminSetReleaseManifests).set({ revokedAt: new Date() }).where(eq(adminSetReleaseManifests.id, active.id));
@@ -208,7 +211,19 @@ export async function publishReleaseJob(input: {
       blockedReason: null,
       updatedAt: new Date(),
     }).where(inArray(playableCards.id, passIds));
-    return { mismatch: false as const, version, manifestId: created!.id, priorId: active?.id ?? null };
+    const approved = await tx.select({ cardId: cardReviewApprovals.cardId }).from(cardReviewApprovals).where(inArray(cardReviewApprovals.cardId, passIds));
+    const alreadyApproved = new Set(approved.map((row) => row.cardId));
+    const reviewInserted = passIds.filter((cardId) => !alreadyApproved.has(cardId));
+    if (reviewInserted.length > 0) {
+      await tx.insert(cardReviewApprovals).values(reviewInserted.map((cardId) => ({
+        cardId,
+        gameSetId: job.setId,
+        source: "qa" as const,
+        approvedBy: input.actor.slice(0, 100),
+        note: "two-click publish",
+      }))).onConflictDoNothing();
+    }
+    return { mismatch: false as const, version, manifestId: created!.id, priorId: active?.id ?? null, reviewInserted };
     });
   } catch (error) {
     if (!isManifestVersionConflict(error)) throw error;
@@ -252,6 +267,9 @@ export async function publishReleaseJob(input: {
   });
   if (rolled) {
     await restorePriorFlags(job.id);
+    if (wrote.reviewInserted.length > 0) {
+      await db.delete(cardReviewApprovals).where(inArray(cardReviewApprovals.cardId, wrote.reviewInserted));
+    }
     for (const cardId of failedPass) ports.clearRefusal(cardId);
   }
   await ports.afterChange(job.setId);
@@ -264,4 +282,66 @@ export async function publishReleaseJob(input: {
     rolledBack: rolled,
     verification,
   };
+}
+
+interface TrackedPublish {
+  status: "running" | "succeeded" | "failed";
+  outcome?: PublishOutcome;
+  done: Promise<void>;
+}
+
+const trackedPublishes = new Map<string, TrackedPublish>();
+
+export function releasePublishSnapshot(jobId: string): {
+  status: "running" | "succeeded" | "failed";
+  ok?: boolean;
+  code?: string;
+  error?: string;
+  rolledBack?: boolean;
+  verification?: ReleaseVerification;
+} | null {
+  const tracked = trackedPublishes.get(jobId);
+  if (!tracked) return null;
+  if (tracked.status === "running" || !tracked.outcome) return { status: "running" };
+  return {
+    status: tracked.status,
+    ok: tracked.outcome.ok,
+    code: tracked.outcome.ok ? undefined : tracked.outcome.code,
+    error: tracked.outcome.ok ? undefined : tracked.outcome.error,
+    rolledBack: tracked.outcome.rolledBack,
+    verification: tracked.outcome.verification,
+  };
+}
+
+/**
+ * The admin POST returns as soon as the publish is accepted. The card-flag
+ * write and the public-count check can outlast the browser timeout. A second
+ * click while that work is in this process joins the same run.
+ */
+export function acceptReleasePublish(input: {
+  jobId: string;
+  expectedVersion: number;
+  actor: string;
+}, ports: PublishPorts): { httpStatus: number; body: Record<string, unknown>; done: Promise<void> } {
+  const current = trackedPublishes.get(input.jobId);
+  if (current?.status === "running") {
+    return { httpStatus: 202, body: { accepted: true, status: "running" }, done: current.done };
+  }
+  if (current?.status === "succeeded" && current.outcome?.ok) {
+    return { httpStatus: 200, body: { ...current.outcome }, done: Promise.resolve() };
+  }
+  let finish: () => void = () => undefined;
+  const done = new Promise<void>((resolve) => { finish = resolve; });
+  trackedPublishes.set(input.jobId, { status: "running", done });
+  void publishReleaseJob(input, ports).then((outcome) => {
+    trackedPublishes.set(input.jobId, { status: outcome.ok ? "succeeded" : "failed", outcome, done });
+  }).catch((error) => {
+    console.error("[SetRelease] publish failed", error instanceof Error ? error.message : error);
+    trackedPublishes.set(input.jobId, {
+      status: "failed",
+      outcome: { ok: false, code: "publish_failed", error: "Publish failed", rolledBack: false },
+      done,
+    });
+  }).finally(finish);
+  return { httpStatus: 202, body: { accepted: true, status: "running" }, done };
 }

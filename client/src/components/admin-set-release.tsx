@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { initialReleaseView, publishLabel, readStoredReleaseRequest, reduceRelease, releaseSetIdFromChoice, requestIdForImport, restoreLatestReleaseJob, shouldClearReleaseRequest } from "@/lib/setReleaseFlow";
+import { initialReleaseView, publishLabel, publishPollResult, readStoredReleaseRequest, reduceRelease, releaseSetIdFromChoice, requestIdForImport, restoreLatestReleaseJob, shouldClearReleaseRequest } from "@/lib/setReleaseFlow";
 
 type CatalogOption = { id: string; label: string; year: number; brand: string; partlyLive: boolean };
 type RegistryOption = { slug: string; id: string; label: string; role: string; blocked: boolean };
@@ -16,6 +16,13 @@ type JobView = {
   heldCount: number;
   error: string | null;
   activeManifestVersion: number;
+  publish?: {
+    status?: string;
+    ok?: boolean;
+    code?: string;
+    error?: string;
+    verification?: { ok?: boolean; cardCount?: number };
+  } | null;
   heldByReason: Record<string, number>;
   passPreview: Array<{ cardKey: string; player: string; number: string | null; previewUrl: string }>;
   heldCards: Array<{ cardKey: string; player: string; number: string | null; reason: string | null }>;
@@ -56,7 +63,9 @@ export function AdminSetRelease() {
     enabled: Boolean(jobId),
     queryFn: async () => (await apiRequest("GET", `/api/admin/set-release/jobs/${jobId}`)).json(),
     refetchInterval: (query) => {
-      const status = query.state.data?.status;
+      const data = query.state.data;
+      if (view.phase === "publishing" || data?.publish?.status === "running") return 2000;
+      const status = data?.status;
       return status === "queued" || status === "running" ? 3000 : false;
     },
   });
@@ -92,6 +101,13 @@ export function AdminSetRelease() {
   useEffect(() => {
     const data = job.data;
     if (!data) return;
+    if (view.phase === "publishing") {
+      const follow = publishPollResult(data.publish);
+      if (follow.action === "published") dispatch({ type: "published", verification: follow.verification });
+      else if (follow.action === "mismatch") dispatch({ type: "mismatch" });
+      else if (follow.action === "refused") dispatch({ type: "refused", note: follow.note });
+      return;
+    }
     dispatch({
       type: "progress",
       status: data.status,
@@ -102,7 +118,7 @@ export function AdminSetRelease() {
     if (shouldClearReleaseRequest(data.status)) {
       try { localStorage.removeItem(storageKey); } catch { /* the finished job stays on screen */ }
     }
-  }, [job.data]);
+  }, [job.data, view.phase]);
 
   async function importSet() {
     if (!choice || (view.phase !== "choose" && view.phase !== "refused" && view.phase !== "mismatch" && view.phase !== "published")) return;
@@ -133,24 +149,15 @@ export function AdminSetRelease() {
     dispatch({ type: "publish" });
     try {
       const result = await (await apiRequest("POST", `/api/admin/set-release/jobs/${jobId}/publish`, { expectedVersion })).json();
+      if (result.accepted && result.status === "running") {
+        void job.refetch();
+        return;
+      }
       try { localStorage.removeItem(storageKey); } catch { /* the published job id remains on screen */ }
-      if (result.ok) {
-        const verification = result.verification;
-        const summary = verification?.ok
-          ? `Verified. Public card count ${verification.cardCount} matches the manifest. Sampled masks returned 200 and held cards returned 404.`
-          : "Published, then the check did not match.";
-        dispatch({ type: "published", verification: summary });
-        return;
-      }
-      if (result.code === "manifest_version_mismatch") {
-        dispatch({ type: "mismatch" });
-        return;
-      }
-      if (result.rolledBack) {
-        dispatch({ type: "refused", note: result.error ?? "Publish rolled back" });
-        return;
-      }
-      dispatch({ type: "refused", note: result.error ?? "Publish refused" });
+      const follow = publishPollResult(result);
+      if (follow.action === "published") dispatch({ type: "published", verification: follow.verification });
+      else if (follow.action === "mismatch") dispatch({ type: "mismatch" });
+      else if (follow.action === "refused") dispatch({ type: "refused", note: follow.note });
     } catch (error) {
       dispatch({ type: "refused", note: error instanceof Error ? error.message : "Publish refused" });
     }

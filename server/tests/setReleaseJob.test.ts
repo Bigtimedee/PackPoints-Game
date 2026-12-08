@@ -50,7 +50,7 @@ vi.mock("../masking/maskCardImage", async () => {
 });
 
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
-import { adminSetCardReviews, adminSetLifecycles, adminSetReleaseCards, adminSetReleaseJobs, adminSetReleaseManifests, discoveryCohortMembers, discoveryCohorts, expansionReleaseManifests, expansionReleaseMembers, gameSets, playableCards } from "@shared/schema";
+import { adminSetCardReviews, adminSetLifecycles, adminSetReleaseCards, adminSetReleaseJobs, adminSetReleaseManifests, cardReviewApprovals, discoveryCohortMembers, discoveryCohorts, expansionReleaseManifests, expansionReleaseMembers, gameSets, playableCards } from "@shared/schema";
 import { eligibleCountsForSetIds } from "../services/playableSetEligibility";
 import { TOPPS_1988_REGIONS, TOPPS_1988_REVIEWED_SOURCES, TOPPS_1988_SET_ID } from "../masking/topps1988Geometry";
 import { MASK_LAYOUT_SET_IDS } from "../masking/maskProfiles";
@@ -59,7 +59,8 @@ import { productionReleaseDeps } from "../services/setRelease/runtime";
 import { bakeMaskedCardFromUrl } from "../masking/maskingService";
 import { setMaskReadySidecarDirForTests } from "../masking/maskReadySidecar";
 import { resolveReleaseSet, runReleaseJob, startReleaseJob, type ReleaseDeps, type ReleaseChecklistCard } from "../services/setRelease/job";
-import { isManifestVersionConflict, publishReleaseHttpStatus, publishReleaseJob } from "../services/setRelease/publish";
+import { acceptReleasePublish, isManifestVersionConflict, publishReleaseHttpStatus, publishReleaseJob, releasePublishSnapshot } from "../services/setRelease/publish";
+import { setCardReviewGuardEnabled } from "../lib/cardReviewGuard";
 import { registerAdminSetReleaseRoutes } from "../routes/adminSetRelease";
 
 const setId = randomUUID();
@@ -99,7 +100,7 @@ function deps(cards: ReleaseChecklistCard[], mutate?: (deps: ReleaseDeps) => voi
 beforeAll(async () => {
   fixture.pg = new PGlite();
   fixture.db = drizzle(fixture.pg, { schema });
-  for (const table of [gameSets, playableCards, adminSetLifecycles, adminSetCardReviews, discoveryCohorts, discoveryCohortMembers, expansionReleaseManifests, expansionReleaseMembers]) {
+  for (const table of [gameSets, playableCards, adminSetLifecycles, adminSetCardReviews, discoveryCohorts, discoveryCohortMembers, expansionReleaseManifests, expansionReleaseMembers, cardReviewApprovals]) {
     const config = getTableConfig(table);
     const cols = config.columns.map((col) => `"${col.name}" ${col.getSQLType()}${col.primary ? " PRIMARY KEY" : ""}`);
     await fixture.pg.exec(`CREATE TABLE "${config.name}" (${cols.join(",")})`);
@@ -123,7 +124,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   fixture.admin = true;
-  await fixture.pg?.exec("DELETE FROM admin_set_release_members; DELETE FROM admin_set_release_manifests; DELETE FROM admin_set_release_cards; DELETE FROM admin_set_release_jobs; DELETE FROM playable_cards;");
+  await fixture.pg?.exec("DELETE FROM card_review_approvals; DELETE FROM admin_set_release_members; DELETE FROM admin_set_release_manifests; DELETE FROM admin_set_release_cards; DELETE FROM admin_set_release_jobs; DELETE FROM playable_cards;");
 });
 
 describe("import and prepare", () => {
@@ -382,6 +383,51 @@ describe("compare-and-set publish", () => {
       expect(after.find((row) => row.id === id)?.contentVerified).toBe(false);
       expect(after.find((row) => row.id === id)?.isPlayable).toBe(false);
     }
+  });
+
+  it("counts passing cards once the review guard has an approval", async () => {
+    const jobId = await prepared();
+    const rows = await fixture.db!.select().from(adminSetReleaseCards);
+    const passIds = rows.filter((row) => row.status === "pass").map((row) => row.cardId!);
+    await fixture.db!.update(playableCards).set({ isPlayable: true, contentVerified: true });
+    setCardReviewGuardEnabled(true);
+    try {
+      const blocked = await eligibleCountsForSetIds([setId]);
+      expect(blocked.get(setId)).toBe(0);
+      const published = await publishReleaseJob({ jobId, expectedVersion: 0, actor: "admin" }, ports(passIds.length, (id) => passIds.includes(id)));
+      expect(published.ok).toBe(true);
+      if (!published.ok) return;
+      const counted = await eligibleCountsForSetIds([setId]);
+      expect(counted.get(setId)).toBe(passIds.length);
+      const approvals = await fixture.db!.select().from(cardReviewApprovals);
+      expect(approvals).toHaveLength(passIds.length);
+    } finally {
+      setCardReviewGuardEnabled(false);
+    }
+  });
+
+  it("accepts a second click into the publish that is already running", async () => {
+    const jobId = await prepared();
+    const rows = await fixture.db!.select().from(adminSetReleaseCards);
+    const passIds = rows.filter((row) => row.status === "pass").map((row) => row.cardId!);
+    let release = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const slow = ports(passIds.length, (id) => passIds.includes(id));
+    const count = slow.countEligible;
+    slow.countEligible = async (id) => { await gate; return count(id); };
+    const first = acceptReleasePublish({ jobId, expectedVersion: 0, actor: "admin" }, slow);
+    expect(first.httpStatus).toBe(202);
+    expect(releasePublishSnapshot(jobId)?.status).toBe("running");
+    const second = acceptReleasePublish({ jobId, expectedVersion: 0, actor: "admin" }, slow);
+    expect(second.httpStatus).toBe(202);
+    release();
+    await first.done;
+    expect(releasePublishSnapshot(jobId)?.status).toBe("succeeded");
+    const live = (await fixture.db!.select().from(adminSetReleaseManifests)).filter((row) => row.revokedAt == null);
+    expect(live).toHaveLength(1);
+    const again = acceptReleasePublish({ jobId, expectedVersion: 0, actor: "admin" }, slow);
+    expect(again.httpStatus).toBe(200);
+    expect((await fixture.db!.select().from(adminSetReleaseManifests)).filter((row) => row.revokedAt == null)).toHaveLength(1);
   });
 
   it("republishes after verification rolls the first manifest back", async () => {
