@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "fs";
 import { classifySource, MIN_SHORT_SIDE } from "../services/setRelease/quality";
 import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab } from "../services/setRelease/nameRegion";
-import { DONRUSS_1987_PROFILE_ID } from "../masking/maskProfiles";
+import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_REGIONS, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
+import { DONRUSS_1987_PROFILE_ID, getMaskProfile, isDefaultBottomPlaque } from "../masking/maskProfiles";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
 import { judgeMaskedLeak } from "../services/setRelease/leakCheck";
 import { initialReleaseView, publishLabel, readStoredReleaseRequest, reduceRelease, releaseSetIdFromChoice, requestIdForImport, restoreLatestReleaseJob, shouldClearReleaseRequest } from "../../client/src/lib/setReleaseFlow";
@@ -102,6 +103,39 @@ describe("name region", () => {
       year: 1989,
       brand: "Fleer",
     })).toEqual({ ok: false, reason: "name_not_detected" });
+  });
+  it("keeps the 1988 Donruss name bar and still requires the surname inside it", () => {
+    const profile = getMaskProfile("1988 Donruss Baseball", DONRUSS_1988_SET_ID);
+    expect(profile.id).toBe(DONRUSS_1988_PROFILE_ID);
+    expect(profile.regions).toEqual(DONRUSS_1988_REGIONS);
+    expect(isDefaultBottomPlaque(profile.regions)).toBe(false);
+    expect(profile.regions[0]?.hPct).toBeLessThan(40);
+    const plate = DONRUSS_1988_REGIONS.map((region) => ({ ...region }));
+    const found = detectNameMask({
+      boxes: [{ text: "MORELAND", x: 180, y: 1040, w: 220, h: 40 }],
+      imageWidth: 705,
+      imageHeight: 1200,
+      playerName: "Keith Moreland",
+      profileAnchor: "bottom",
+      year: 1988,
+      brand: "Donruss",
+      confirmingRegions: plate,
+    });
+    expect(found.ok).toBe(true);
+    if (!found.ok) return;
+    expect(found.regions).toEqual(plate);
+    expect(found.nameBox.yPct).toBeGreaterThan(82);
+    const photo = detectNameMask({
+      boxes: [{ text: "MORELAND", x: 200, y: 400, w: 180, h: 40 }],
+      imageWidth: 705,
+      imageHeight: 1200,
+      playerName: "Keith Moreland",
+      profileAnchor: "bottom",
+      year: 1988,
+      brand: "Donruss",
+      confirmingRegions: plate,
+    });
+    expect(photo).toEqual({ ok: false, reason: "name_not_detected" });
   });
 });
 

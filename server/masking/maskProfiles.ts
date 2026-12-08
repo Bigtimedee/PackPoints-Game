@@ -4,6 +4,7 @@ import { DEFAULT_MASK_REGIONS, type MaskRegion } from "@shared/schema";
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
 
 import { TOPPS_1988_SET_ID, TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "./topps1988Geometry";
+import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_REGIONS, DONRUSS_1988_SET_ID } from "./donruss1988Geometry";
 
 export type NameAnchor = "top" | "bottom" | "both";
 
@@ -76,6 +77,7 @@ export const MASK_LAYOUT_SET_IDS = {
   toppsBaseball1989: "352b33d1-c110-4e09-b641-8e3c02a94442",
   toppsFootball1994: "a09b2fe7-728e-431b-9df8-bbf2652aa3b2",
   donrussBaseball1987: "3ff8de8d-d6f3-4e3a-bd46-1eadb0c787e4",
+  donrussBaseball1988: DONRUSS_1988_SET_ID,
   upperDeckBasketball1995: "3235b4fd-858a-424b-b9df-6f0f2d070d1b",
   toppsBaseball1986: "2b77043a-6583-4d79-b59d-d2ab20291a17",
 } as const;
@@ -204,6 +206,14 @@ const donrussBaseball1987 = profile(DONRUSS_1987_PROFILE_ID, "bottom", BOTTOM_PL
   trustProfileBand: true,
 });
 
+/** See donruss1988Geometry.ts for the six-scan measurement. Exact band, not refit. */
+const donrussBaseball1988 = profile(DONRUSS_1988_PROFILE_ID, "bottom", [...DONRUSS_1988_REGIONS], {
+  bottomBandPct: 0.13,
+  topBandPct: 0,
+  sidewaysFallbackDeg: 0,
+  fixedNameBand: true,
+});
+
 /**
  * 1995-96 Upper Deck Basketball: foil name across the bottom (~86-91%), team and
  * position line ~93%. Design profile 2026-10-10. Opaque, exact fixed band (#210):
@@ -263,6 +273,7 @@ const sportProfiles: Record<string, MaskProfile> = {
   "baseball|1987|topps": toppsBaseball1987,
   "baseball|1989|topps": toppsBaseball1989,
   "baseball|1987|donruss": donrussBaseball1987,
+  "baseball|1988|donruss": donrussBaseball1988,
   "basketball|1995|upper deck": upperDeckBasketball1995,
   "baseball|1986|topps": toppsBaseball1986,
 };
@@ -279,6 +290,7 @@ const setIdProfiles: Record<string, MaskProfile> = {
   [MASK_LAYOUT_SET_IDS.fleerBasketball1989]: fleerBasketballTop,
   [MASK_LAYOUT_SET_IDS.toppsBaseball1989]: toppsBaseball1989,
   [MASK_LAYOUT_SET_IDS.donrussBaseball1987]: donrussBaseball1987,
+  [MASK_LAYOUT_SET_IDS.donrussBaseball1988]: donrussBaseball1988,
   [MASK_LAYOUT_SET_IDS.upperDeckBasketball1995]: upperDeckBasketball1995,
   [MASK_LAYOUT_SET_IDS.toppsBaseball1986]: toppsBaseball1986,
 };

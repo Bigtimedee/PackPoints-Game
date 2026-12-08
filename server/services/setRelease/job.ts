@@ -6,10 +6,14 @@ import { buildSetMaskHint } from "@shared/maskGeometry";
 import { db } from "../../db";
 import { isBlockedCard } from "../../lib/cardBlocklist";
 import { getMaskProfile } from "../../masking/maskProfiles";
-import { expansionTargetById, expansionTargetBySlug, isDaily5ExpansionExcluded } from "../baseballExpansion/registry";
+import { expansionTargetById, expansionTargetBySlug, isDaily5ExpansionExcluded, isMissingExpansionId } from "../baseballExpansion/registry";
 import { diskIsFull } from "./disk";
 import { judgeMaskedLeak } from "./leakCheck";
+import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_REGIONS } from "../../masking/donruss1988Geometry";
+import { isDefaultBottomPlaque } from "../../masking/maskProfiles";
 import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab, regionsCoverNameBox, sameMaskRegions, type NameOcrBox } from "./nameRegion";
+import { ocrNamePlate } from "./plateOcr";
+import { nameTokenHits } from "./text";
 import { classifySource } from "./quality";
 
 export const RELEASE_CONCURRENCY = 3;
@@ -279,15 +283,25 @@ async function processCard(jobId: string, set: ReleaseSetTarget, item: ReleaseCh
       return;
     }
     const dedicated = dedicatedNameRegions(profile);
+    const confirming = profile.id === DONRUSS_1988_PROFILE_ID ? DONRUSS_1988_REGIONS.map((region) => ({ ...region })) : null;
+    let boxes = facts.boxes;
+    if (confirming && !boxes.some((box) => nameTokenHits(item.player, box.text))) {
+      try {
+        boxes = boxes.concat(await ocrNamePlate(bytes, confirming[0]!));
+      } catch {
+        boxes = facts.boxes;
+      }
+    }
     const detected = detectNameMask({
-      boxes: facts.boxes,
+      boxes,
       imageWidth: facts.width,
       imageHeight: facts.height,
       playerName: item.player,
       profileAnchor: profile.nameAnchor,
       year: set.year,
       brand: set.brand,
-      dedicatedRegions: dedicated,
+      dedicatedRegions: confirming ? null : dedicated,
+      confirmingRegions: confirming,
     });
     if (!detected.ok) {
       await markCard(jobId, item.key, "held", { reason: detected.reason, cardId, sourceSha, insertedByJob: inserted });
@@ -295,6 +309,12 @@ async function processCard(jobId: string, set: ReleaseSetTarget, item: ReleaseCh
     }
     if (isBlockedCard(set.id, item.player, { id: cardId, number: item.number, variant: "base" }, { ignoreHold: true })) {
       await markCard(jobId, item.key, "held", { reason: "blocked_mask_id", cardId, sourceSha, insertedByJob: inserted });
+      return;
+    }
+    if (!dedicated && !confirming && profile.id === "default" && isMissingExpansionId(set.id)) {
+      await markCard(jobId, item.key, "held", {
+        reason: "unprofiled_name_plate", cardId, sourceSha, nameBox: detected.nameBox, insertedByJob: inserted,
+      });
       return;
     }
     const baked = await deps.bake({
@@ -309,8 +329,16 @@ async function processCard(jobId: string, set: ReleaseSetTarget, item: ReleaseCh
       await markCard(jobId, item.key, "held", { reason: "mask_refused", cardId, sourceSha, nameBox: detected.nameBox, insertedByJob: inserted });
       return;
     }
+    if (!dedicated && !confirming && isDefaultBottomPlaque(baked.regions)) {
+      await markCard(jobId, item.key, "held", {
+        reason: "unprofiled_name_plate", cardId, sourceSha, nameBox: detected.nameBox, maskFilename: baked.filename, insertedByJob: inserted,
+      });
+      return;
+    }
     const geometryOk = dedicated
       ? sameMaskRegions(baked.regions, dedicated)
+      : confirming
+        ? sameMaskRegions(baked.regions, confirming) && regionsCoverNameBox(confirming, detected.nameBox)
       : !(detected.nameBox.yPct + detected.nameBox.hPct / 2 < 40 && baked.regions.every(isFixedBottomSlab))
         && regionsCoverNameBox(baked.regions, detected.nameBox);
     if (!geometryOk) {
