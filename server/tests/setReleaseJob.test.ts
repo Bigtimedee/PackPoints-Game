@@ -50,7 +50,9 @@ vi.mock("../masking/maskCardImage", async () => {
 });
 
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
-import { adminSetCardReviews, adminSetLifecycles, adminSetReleaseCards, adminSetReleaseJobs, adminSetReleaseManifests, cardReviewApprovals, discoveryCohortMembers, discoveryCohorts, expansionReleaseManifests, expansionReleaseMembers, gameSets, playableCards } from "@shared/schema";
+import { adminSetCardReviews, adminSetLifecycles, adminSetReleaseCards, adminSetReleaseJobs, adminSetReleaseManifests, cardReviewApprovals, discoveryCohortMembers, discoveryCohorts, discoveryImportProvenance, expansionReleaseManifests, expansionReleaseMembers, gameSets, playableCards } from "@shared/schema";
+import { DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
+import { expansionServeFacts, publicExpansionImage } from "../services/baseballExpansion/perCardRelease";
 import { eligibleCountsForSetIds } from "../services/playableSetEligibility";
 import { TOPPS_1988_REGIONS, TOPPS_1988_REVIEWED_SOURCES, TOPPS_1988_SET_ID } from "../masking/topps1988Geometry";
 import { MASK_LAYOUT_SET_IDS } from "../masking/maskProfiles";
@@ -100,7 +102,7 @@ function deps(cards: ReleaseChecklistCard[], mutate?: (deps: ReleaseDeps) => voi
 beforeAll(async () => {
   fixture.pg = new PGlite();
   fixture.db = drizzle(fixture.pg, { schema });
-  for (const table of [gameSets, playableCards, adminSetLifecycles, adminSetCardReviews, discoveryCohorts, discoveryCohortMembers, expansionReleaseManifests, expansionReleaseMembers, cardReviewApprovals]) {
+  for (const table of [gameSets, playableCards, adminSetLifecycles, adminSetCardReviews, discoveryCohorts, discoveryCohortMembers, discoveryImportProvenance, expansionReleaseManifests, expansionReleaseMembers, cardReviewApprovals]) {
     const config = getTableConfig(table);
     const cols = config.columns.map((col) => `"${col.name}" ${col.getSQLType()}${col.primary ? " PRIMARY KEY" : ""}`);
     await fixture.pg.exec(`CREATE TABLE "${config.name}" (${cols.join(",")})`);
@@ -383,6 +385,27 @@ describe("compare-and-set publish", () => {
       expect(after.find((row) => row.id === id)?.contentVerified).toBe(false);
       expect(after.find((row) => row.id === id)?.isPlayable).toBe(false);
     }
+  });
+
+  it("serves an admin-published 1988 Donruss card as a live mask", async () => {
+    const cardId = randomUUID();
+    await fixture.db!.insert(gameSets).values({
+      id: DONRUSS_1988_SET_ID, sport: "baseball", brand: "Donruss", year: 1988,
+      setName: "1988 Donruss Baseball", isActive: true, isUserCreated: false,
+    });
+    await fixture.db!.insert(playableCards).values({
+      id: cardId, gameSetId: DONRUSS_1988_SET_ID, cardhedgeCardId: "donruss-201",
+      player: "Keith Moreland", number: "201", imageUrl: "https://img.example/201.jpg",
+      category: "baseball", isPlayable: true, contentVerified: true, quarantineStatus: "OK", proposedUnplayable: false,
+    });
+    expect((await publicExpansionImage(cardId)).kind).toBe("closed");
+    expect((await expansionServeFacts(cardId)).scope).toBe("expansion");
+    await fixture.db!.insert(adminSetReleaseManifests).values({
+      id: randomUUID(), setId: DONRUSS_1988_SET_ID, version: 3, memberCount: 1,
+      membershipSha: "a".repeat(64), coverCardIds: [cardId], createdBy: "admin",
+    });
+    expect((await publicExpansionImage(cardId)).kind).toBe("live");
+    expect((await expansionServeFacts(cardId)).scope).toBe("live");
   });
 
   it("counts passing cards once the review guard has an approval", async () => {
