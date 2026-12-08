@@ -12,6 +12,7 @@
 import { createHash } from "crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "../../db";
+import { adminReleaseClearsHold } from "../setRelease/gate";
 import {
   discoveryCohortMembers,
   discoveryCohorts,
@@ -531,6 +532,9 @@ export async function expansionServeFacts(cardId: string): Promise<{
   const [card] = await db.select({ gameSetId: playableCards.gameSetId }).from(playableCards).where(eq(playableCards.id, cardId)).limit(1);
   if (!card?.gameSetId || scope(card.gameSetId) === "live") return { scope: "live", boundBytes: null, refuseCode: null, releasedMember: false };
   if (scope(card.gameSetId) === "stopped") return { scope: "stopped", boundBytes: null, refuseCode: "ud_stopped", releasedMember: false };
+  // A two-click manifest publishes the set as a normal live set. The discovery
+  // binding is not required, and it must not 404 the warm JPEG.
+  if (await adminReleaseClearsHold(card.gameSetId)) return { scope: "live", boundBytes: null, refuseCode: null, releasedMember: false };
   const inspected = await inspectBoundServe(cardId);
   if (inspected.kind === "refused") return { scope: "expansion", boundBytes: null, refuseCode: inspected.code, releasedMember: false };
   const releasedMember = await releasedMemberBytes(cardId, inspected.bytes);
