@@ -9,7 +9,6 @@ import { GameCard } from "@/components/GameCard";
 import { toPublicMaskPlan } from "@shared/maskPlan";
 import { HOME_HERO_COVER_PATH } from "@shared/homeHeroCover";
 import type { PublicMaskPlan } from "@shared/schema";
-import { Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Calendar, Users, Shuffle, Compass, Trophy, MessageCircle } from "lucide-react";
@@ -34,13 +33,17 @@ const modes = [
 
 function FeaturedCard() {
   const [, navigate] = useLocation();
-  const [cover, setCover] = useState<{ imageUrl: string; maskPlan: PublicMaskPlan; options: string[] } | null>(null);
+  const [maskPlan, setMaskPlan] = useState<PublicMaskPlan | null>(null);
+  const [options, setOptions] = useState<string[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // The baked cover is the LCP image. Paint it on the first commit. The plaque
+  // request only fills the overlay and the four choices.
+  const imageUrl = attempt > 0 ? `${TOPPS_1987_COVER}?retry=${attempt}` : TOPPS_1987_COVER;
   useEffect(() => {
     const controller = new AbortController();
-    setCover(null);
     setFailed(false);
+    setOptions(null);
     async function load() {
       try {
         // Read this scan's bake plan. The image itself is the preloaded cover
@@ -48,15 +51,15 @@ function FeaturedCard() {
         const meta = await fetch(`${TOPPS_1987_COVER}/plaque?retry=${attempt}`, { signal: controller.signal });
         if (!meta.ok) throw new Error("Cover unavailable");
         const body: { maskPlan?: unknown; options?: unknown } = await meta.json();
-        const maskPlan = toPublicMaskPlan(body.maskPlan as any);
-        if (!maskPlan) throw new Error("Cover plan unavailable");
-        const options: unknown = body.options;
-        if (!Array.isArray(options) || options.length !== 4 || options.some(o => typeof o !== "string" || !o.trim()) || new Set(options).size !== 4) throw new Error("Choices unavailable");
+        const plan = toPublicMaskPlan(body.maskPlan as any);
+        if (!plan) throw new Error("Cover plan unavailable");
+        const names: unknown = body.options;
+        if (!Array.isArray(names) || names.length !== 4 || names.some(o => typeof o !== "string" || !o.trim()) || new Set(names).size !== 4) throw new Error("Choices unavailable");
         if (controller.signal.aborted) return;
-        const imageUrl = attempt > 0 ? `${TOPPS_1987_COVER}?retry=${attempt}` : TOPPS_1987_COVER;
-        setCover({ imageUrl, maskPlan, options });
+        setMaskPlan(plan);
+        setOptions(names as string[]);
       } catch {
-        if (!controller.signal.aborted) setFailed(true);
+        if (!controller.signal.aborted) setOptions(null);
       }
     }
     void load();
@@ -64,17 +67,17 @@ function FeaturedCard() {
   }, [attempt]);
   return (
     <figure className="mx-auto w-full max-w-xs" data-testid="home-featured-card">
-      {cover ? (
-        <div className="mx-auto max-w-[230px] md:max-w-xs"><GameCard imageUrl={cover.imageUrl} maskPlan={cover.maskPlan} isRevealed={false} allowClientImageReject={false} imagePriority onImageError={() => setFailed(true)} /></div>
-      ) : (
+      {failed ? (
         <div className="relative aspect-[2.5/3.5] flex items-center justify-center rounded-md bg-plaque-surface ring-1 ring-plaque-frame">
-          {failed ? <div className="p-6 text-center text-muted-foreground" role="status"><p className="text-sm">The card couldn't load.</p><Button variant="outline" className="mt-4" onClick={() => setAttempt(a => a + 1)}>Try again</Button></div> : <Loader2 className="h-8 w-8 animate-spin text-plaque-muted" />}
+          <div className="p-6 text-center text-muted-foreground" role="status"><p className="text-sm">The card couldn't load.</p><Button variant="outline" className="mt-4" onClick={() => setAttempt(a => a + 1)}>Try again</Button></div>
         </div>
+      ) : (
+        <div className="mx-auto max-w-[230px] md:max-w-xs"><GameCard imageUrl={imageUrl} maskPlan={maskPlan} isRevealed={false} allowClientImageReject={false} imagePriority onImageError={() => setFailed(true)} /></div>
       )}
-      {cover && <figcaption className="mt-3">
+      {options && <figcaption className="mt-3">
         <p className="text-xs sm:text-sm text-muted-foreground mb-1">Who is on this 1987 Topps card?</p>
         <div className="space-y-1.5" role="group" aria-label="Answer choices">
-          {cover.options.map(option => <AnswerButton key={option} option={option} isSelected={false} isCorrect={false} isRevealed={false} disabled={false} onSelect={() => navigate("/game/solo?set=37fd025d-2ae1-4c92-b8ad-133375d0c722")} />)}
+          {options.map(option => <AnswerButton key={option} option={option} isSelected={false} isCorrect={false} isRevealed={false} disabled={false} onSelect={() => navigate("/game/solo?set=37fd025d-2ae1-4c92-b8ad-133375d0c722")} />)}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Pick a name to try a round.</p>
       </figcaption>}

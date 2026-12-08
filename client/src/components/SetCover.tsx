@@ -76,8 +76,8 @@ export function MaskedCardStack({
             key={`${src}-${i}`}
             src={src}
             version={aligned?.[i]}
-            loading={loading}
-            priority={priority}
+            loading={i === 0 ? loading : "lazy"}
+            priority={Boolean(priority && i === 0)}
             className="absolute"
             style={{
               width: `${place.widthPct}%`,
@@ -148,7 +148,7 @@ export function TheStack({
       className="overflow-hidden"
       data-testid="section-the-stack"
     >
-      <MaskedCardStack urls={urls} />
+      <MaskedCardStack urls={urls} loading="lazy" />
     </div>
   );
 }

@@ -41,5 +41,7 @@ describe("/sets cover variants", () => {
     expect(html.match(/rel="preload" as="image"[^>]*crossorigin="anonymous"/)).toBeTruthy();
     expect(html).not.toContain('href="/api/sets?limit=50"'); // list is inlined as JSON instead
     expect(firstRowCoverPreloads([{ ...sets[0], coverUrls: ["https://x.bubble.io/a.jpg"] }])).toEqual([]);
+    const many = Array.from({ length: 8 }, (_, i) => `/api/sets/${ID}/covers/${i}`);
+    expect(firstRowCoverPreloads([{ ...sets[0], coverUrls: many, coverVersions: many.map(() => "abcdef012345") }])).toHaveLength(1);
   });
 });
