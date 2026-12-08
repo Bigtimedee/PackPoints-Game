@@ -9,7 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../db";
 import { cardhedgeImportRuns, designPoolSubmissions, discoveryAdditions, discoveryCohortMembers, discoveryCohorts, discoveryImportProvenance, discoverySourceRevisions, discoverySourceStaging, expansionOutputApprovals, expansionReleaseManifests, expansionReleaseMembers, expansionServeClearances, expansionSetClearanceAttempts, expansionSourceAcceptances, gameSets, geometryProposals, playableCards } from "@shared/schema";
-import { CLEARED_SET_IDS, holdReasonForIdentity, isDesignApprovedSetId, isHeldSet, NO_MASK_PROFILE_REASON, refreshHeldSets } from "../config/heldSets";
+import { AWAITING_DESIGN_CLEARANCE_REASON, CLEARED_SET_IDS, holdReasonForIdentity, isDesignApprovedSetId, isHeldSet, NO_MASK_PROFILE_REASON, refreshHeldSets } from "../config/heldSets";
+import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
 import { getMaskProfile, profileIsRegistered } from "../masking/maskProfiles";
 import { expansionSetIsCleared } from "../services/baseballExpansion/perCardRelease";
 import { missingExpansionTargets } from "../services/baseballExpansion/registry";
@@ -137,15 +138,22 @@ describe("16 missing sets stay held and unreachable", () => {
     expect(targets).toHaveLength(16);
     for (const target of targets) {
       const identity = { id: target.id, ...target.identity, isActive: true, isUserCreated: false };
-      expect(holdReasonForIdentity(identity)).toBe(NO_MASK_PROFILE_REASON);
       expect(CLEARED_SET_IDS).not.toContain(target.id);
       expect(isDesignApprovedSetId(target.id)).toBe(false);
       expect(isHeldSet(target.id)).toBe(true);
       const profile = getMaskProfile(target.identity.setName, target.id);
-      expect(profile.matched).toBe(false);
-      expect(profile.id).toBe("default");
       expect(profile.id).not.toBe("1989-upper-deck");
-      expect(profileIsRegistered(profile, target.id)).toBe(false);
+      if (target.id === DONRUSS_1988_SET_ID) {
+        expect(holdReasonForIdentity(identity)).toBe(AWAITING_DESIGN_CLEARANCE_REASON);
+        expect(profile.id).toBe(DONRUSS_1988_PROFILE_ID);
+        expect(profile.matched).toBe(true);
+        expect(profileIsRegistered(profile, target.id)).toBe(true);
+      } else {
+        expect(holdReasonForIdentity(identity)).toBe(NO_MASK_PROFILE_REASON);
+        expect(profile.matched).toBe(false);
+        expect(profile.id).toBe("default");
+        expect(profileIsRegistered(profile, target.id)).toBe(false);
+      }
     }
   });
 
