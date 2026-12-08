@@ -11,6 +11,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { DONRUSS_1988_REGIONS, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
 import { TOPPS_1991_REGIONS, TOPPS_1991_SET_ID } from "../masking/topps1991Geometry";
+import { FLEER_1988_REGIONS, FLEER_1988_SET_ID } from "../masking/fleer1988Geometry";
 import { maskBandFailure } from "../masking/maskBandLimit";
 import { maskCardImage } from "../masking/maskCardImage";
 import { recognizeNameWords } from "../masking/ocrRuntime";
@@ -22,7 +23,6 @@ import { AWAITING_DESIGN_CLEARANCE_REASON, heldRecordAfterPublish } from "../con
 const fixtureDir = new URL("./fixtures/release-name/1988-donruss/", import.meta.url);
 
 const skippedSets: Array<[string, string]> = [
-  ["1988 Fleer", "no checklist scan in the repo and no stored image for cc78d8df-0502-5876-aab4-5d6a49f72899"],
   ["1990 Fleer", "no checklist scan in the repo and no stored image for 7bb0e667-46ce-5cfe-a76c-a51044756725"],
   ["1991 Fleer", "no checklist scan in the repo and no stored image for 49e656e0-3762-5113-82b5-1480f1c77541"],
   ["1986 Donruss", "no checklist scan in the repo and no stored image for c54ed617-573d-5d95-9355-2feea73a7435"],
@@ -135,9 +135,28 @@ describe("release name plate harness", () => {
     }
   }, 90_000);
 
+  it("covers the 1988 Fleer surname on the measured plates", async () => {
+    const dir = new URL("./fixtures/release-name/1988-fleer/", import.meta.url);
+    const manifest = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")) as Array<{ file: string; player: string; number: string; width: number; height: number }>;
+    const plate = FLEER_1988_REGIONS.map((region) => ({ ...region }));
+    expect(maskBandFailure(plate)).toBeNull();
+    for (const sample of manifest) {
+      const bytes = readFileSync(new URL(sample.file, dir));
+      const baked = await maskCardImage(bytes, sample.player, "1988 Fleer Baseball", {
+        gameSetId: FLEER_1988_SET_ID,
+        imageRotation: 0,
+      });
+      expect(baked.coverageOk, `${sample.number} ${sample.player} ${baked.coverageReason}`).toBe(true);
+      expect(maskBandFailure(baked.regions), sample.player).toBeNull();
+      expect(baked.regions).toEqual(plate);
+      const meta = await sharp(baked.maskedBuffer).metadata();
+      const masked = await recognizeNameWords(baked.maskedBuffer, meta.width || sample.width);
+      expect(masked.words.filter((word) => nameTokenHits(sample.player, word.text)), sample.player).toEqual([]);
+    }
+  }, 120_000);
+
   it("skips not-live sets that have no measured scan", () => {
     expect(skippedSets.map(([set]) => set)).toEqual([
-      "1988 Fleer",
       "1990 Fleer",
       "1991 Fleer",
       "1986 Donruss",

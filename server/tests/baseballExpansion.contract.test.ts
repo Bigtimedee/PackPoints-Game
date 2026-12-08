@@ -10,6 +10,7 @@ import sharp from "sharp";
 import { afterAll, describe, expect, it } from "vitest";
 import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
 import { TOPPS_1991_PROFILE_ID, TOPPS_1991_SET_ID } from "../masking/topps1991Geometry";
+import { FLEER_1988_PROFILE_ID, FLEER_1988_SET_ID } from "../masking/fleer1988Geometry";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS, TOPPS_1988_SET_ID } from "../masking/topps1988Geometry";
 import { getMaskProfile, profileIsRegistered } from "../masking/maskProfiles";
 import { replaceLifecycleRegistry } from "../services/setLifecycleRegistry";
@@ -101,6 +102,10 @@ describe("21 baseball targets", () => {
         expect(profileIsRegistered(profile, target.id)).toBe(true);
       } else if (target.id === TOPPS_1991_SET_ID) {
         expect(profile.id).toBe(TOPPS_1991_PROFILE_ID);
+        expect(profile.matched).toBe(true);
+        expect(profileIsRegistered(profile, target.id)).toBe(true);
+      } else if (target.id === FLEER_1988_SET_ID) {
+        expect(profile.id).toBe(FLEER_1988_PROFILE_ID);
         expect(profile.matched).toBe(true);
         expect(profileIsRegistered(profile, target.id)).toBe(true);
       } else {

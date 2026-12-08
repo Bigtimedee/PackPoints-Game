@@ -4,6 +4,7 @@ import { classifySource, MIN_SHORT_SIDE } from "../services/setRelease/quality";
 import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab } from "../services/setRelease/nameRegion";
 import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_REGIONS, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
 import { TOPPS_1991_PROFILE_ID, TOPPS_1991_REGIONS, TOPPS_1991_SET_ID } from "../masking/topps1991Geometry";
+import { FLEER_1988_PROFILE_ID, FLEER_1988_REGIONS, FLEER_1988_SET_ID } from "../masking/fleer1988Geometry";
 import { maskBandFailure } from "../masking/maskBandLimit";
 import { DONRUSS_1987_PROFILE_ID, getMaskProfile, isDefaultBottomPlaque } from "../masking/maskProfiles";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
@@ -178,6 +179,60 @@ describe("name region", () => {
       profileAnchor: "bottom",
       year: 1991,
       brand: "Topps",
+      confirmingRegions: plate,
+    });
+    expect(photo).toEqual({ ok: false, reason: "name_not_detected" });
+  });
+  it("keeps the 1988 Fleer plates and accepts a surname on any of them", () => {
+    const profile = getMaskProfile("1988 Fleer Baseball", FLEER_1988_SET_ID);
+    expect(profile.id).toBe(FLEER_1988_PROFILE_ID);
+    expect(profile.regions).toEqual(FLEER_1988_REGIONS);
+    expect(isDefaultBottomPlaque(profile.regions)).toBe(false);
+    expect(maskBandFailure(profile.regions)).toBeNull();
+    const plate = FLEER_1988_REGIONS.map((region) => ({ ...region }));
+    const top = detectNameMask({
+      boxes: [{ text: "JACKSON", x: 40, y: 70, w: 180, h: 36 }],
+      imageWidth: 747,
+      imageHeight: 1022,
+      playerName: "Bo Jackson",
+      profileAnchor: "both",
+      year: 1988,
+      brand: "Fleer",
+      confirmingRegions: plate,
+    });
+    expect(top.ok).toBe(true);
+    if (!top.ok) return;
+    expect(top.regions).toEqual(plate);
+    const bottom = detectNameMask({
+      boxes: [{ text: "CLEMENS", x: 40, y: 1040, w: 280, h: 36 }],
+      imageWidth: 705,
+      imageHeight: 1200,
+      playerName: "Roger Clemens",
+      profileAnchor: "both",
+      year: 1988,
+      brand: "Fleer",
+      confirmingRegions: plate,
+    });
+    expect(bottom.ok).toBe(true);
+    const side = detectNameMask({
+      boxes: [{ text: "GWYNN", x: 450, y: 280, w: 28, h: 140 }],
+      imageWidth: 498,
+      imageHeight: 696,
+      playerName: "Chris Gwynn",
+      profileAnchor: "both",
+      year: 1988,
+      brand: "Fleer",
+      confirmingRegions: plate,
+    });
+    expect(side.ok).toBe(true);
+    const photo = detectNameMask({
+      boxes: [{ text: "JACKSON", x: 200, y: 400, w: 180, h: 40 }],
+      imageWidth: 747,
+      imageHeight: 1022,
+      playerName: "Bo Jackson",
+      profileAnchor: "both",
+      year: 1988,
+      brand: "Fleer",
       confirmingRegions: plate,
     });
     expect(photo).toEqual({ ok: false, reason: "name_not_detected" });

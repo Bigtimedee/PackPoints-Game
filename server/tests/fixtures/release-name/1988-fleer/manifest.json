@@ -1,0 +1,42 @@
+[
+  {
+    "file": "jackson.jpg",
+    "player": "Bo Jackson",
+    "number": "260",
+    "width": 520,
+    "height": 711,
+    "cardId": "1674524641142x478130210008465400"
+  },
+  {
+    "file": "nokes.jpg",
+    "player": "Matt Nokes",
+    "number": "1",
+    "width": 520,
+    "height": 885,
+    "cardId": "1704292307373x116829275433467900"
+  },
+  {
+    "file": "clemens.jpg",
+    "player": "Roger Clemens",
+    "number": "10",
+    "width": 520,
+    "height": 885,
+    "cardId": "1789772772179x610987044945373200"
+  },
+  {
+    "file": "power.jpg",
+    "player": "Mark McGwire",
+    "number": "624",
+    "width": 520,
+    "height": 716,
+    "cardId": "1669053733903x368975224130764800"
+  },
+  {
+    "file": "gwynn.jpg",
+    "player": "Chris Gwynn",
+    "number": "647",
+    "width": 520,
+    "height": 727,
+    "cardId": "1699538927406x330382489337987100"
+  }
+]
