@@ -169,6 +169,11 @@ export interface MaskBakeSource {
    * so a default band cannot ship. The release job still uses this renderer.
    */
   allowUnprofiledExpansion?: boolean;
+  /**
+   * Prepare sets this false. A refusal still returns null, but it does not
+   * write a .fail marker, a quarantine flag, or a refusal row.
+   */
+  persistRefusal?: boolean;
 }
 
 async function ensureDirectory(): Promise<void> {
@@ -718,17 +723,19 @@ export async function bakeMaskedCardFromUrl(
           layoutClass: result.layoutClass,
           maskVersion: CURRENT_MASK_VERSION,
         });
-        await recordMaskBakeRefusal({
-          cardId,
-          gameSetId: input.gameSetId,
-          reason,
-          layoutClass: result.layoutClass,
-          profileSource: result.source,
-          plateTrace: result.plateTrace,
-          paintRegions: result.regions,
-          sourceImage: result.sourceBuffer,
-        });
-        await quarantineUncoveredName(cardId, reason);
+        if (input.persistRefusal !== false) {
+          await recordMaskBakeRefusal({
+            cardId,
+            gameSetId: input.gameSetId,
+            reason,
+            layoutClass: result.layoutClass,
+            profileSource: result.source,
+            plateTrace: result.plateTrace,
+            paintRegions: result.regions,
+            sourceImage: result.sourceBuffer,
+          });
+          await quarantineUncoveredName(cardId, reason);
+        }
         return null;
       }
 
@@ -738,17 +745,19 @@ export async function bakeMaskedCardFromUrl(
           reason: bandIssue,
           maskVersion: CURRENT_MASK_VERSION,
         });
-        await recordMaskBakeRefusal({
-          cardId,
-          gameSetId: input.gameSetId,
-          reason: bandIssue,
-          layoutClass: result.layoutClass,
-          profileSource: result.source,
-          plateTrace: result.plateTrace,
-          paintRegions: result.regions,
-          sourceImage: result.sourceBuffer,
-        });
-        await rejectMaskBand(cardId, bandIssue);
+        if (input.persistRefusal !== false) {
+          await recordMaskBakeRefusal({
+            cardId,
+            gameSetId: input.gameSetId,
+            reason: bandIssue,
+            layoutClass: result.layoutClass,
+            profileSource: result.source,
+            plateTrace: result.plateTrace,
+            paintRegions: result.regions,
+            sourceImage: result.sourceBuffer,
+          });
+          await rejectMaskBand(cardId, bandIssue);
+        }
         return null;
       }
 
