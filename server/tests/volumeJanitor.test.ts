@@ -115,6 +115,68 @@ describe("volume janitor", () => {
     expect(volumeWritesPaused()).toBe(false);
   });
 
+  it("at 81% deletes orphan and superseded masks and keeps live-set masks", async () => {
+    put(`live_${CURRENT_MASK_VERSION}.jpg`, 700, 99999);
+    put(`orphan_${CURRENT_MASK_VERSION}.jpg`, 40, 5000);
+    put("stale_v4.1.jpg", 40, 5000);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      setProtectedLoaderForTests(async () => new Set(["live"]));
+      const result = await runJanitor("pressure", { root, usage: fakeUsage(30) });
+      expect(result).not.toBeNull();
+      expect(result!.before.usedPct).toBe(81);
+      expect(fs.existsSync(path.join(root, `live_${CURRENT_MASK_VERSION}.jpg`))).toBe(true);
+      expect(fs.existsSync(path.join(root, `orphan_${CURRENT_MASK_VERSION}.jpg`))).toBe(false);
+      expect(fs.existsSync(path.join(root, "stale_v4.1.jpg"))).toBe(false);
+      expect(result!.deleted).toEqual({ stale_mask_version: 1, old_share_png: 0, current_mask_lru: 1 });
+      expect(String(warn.mock.calls)).toMatch(/refusing to delete live current-version masks/);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("prunes backup dumps before masks at 81% and never drops the daily floor", async () => {
+    put(".db-backups/pre-push-old-a.dump", 30, 1000);
+    put(".db-backups/pre-push-old-b.dump", 30, 900);
+    put(".db-backups/pre-push-new-a.dump", 30, 20);
+    put(".db-backups/pre-push-new-b.dump", 30, 10);
+    put(".db-backups/daily-old.dump", 5, 800);
+    for (let i = 1; i <= 7; i++) put(`.db-backups/daily-keep-${i}.dump`, 5, 700 - i * 50);
+    put(`orphan_${CURRENT_MASK_VERSION}.jpg`, 80, 5000);
+    put(`live_${CURRENT_MASK_VERSION}.jpg`, 400, 99999);
+    const order: string[] = [];
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      setProtectedLoaderForTests(async () => new Set(["live"]));
+      const result = await runJanitor("pressure", {
+        root,
+        usage: fakeUsage(170),
+        unlink: async (file) => {
+          order.push(path.basename(file));
+          await fs.promises.unlink(file);
+        },
+      });
+      expect(result!.before.usedPct).toBe(81);
+      const maskAt = order.indexOf(`orphan_${CURRENT_MASK_VERSION}.jpg`);
+      expect(maskAt).toBeGreaterThan(0);
+      expect(order.slice(0, maskAt).every((name) => name.endsWith(".dump"))).toBe(true);
+      expect(order).not.toContain(`live_${CURRENT_MASK_VERSION}.jpg`);
+      expect(fs.existsSync(path.join(root, `live_${CURRENT_MASK_VERSION}.jpg`))).toBe(true);
+      expect(fs.existsSync(path.join(root, `orphan_${CURRENT_MASK_VERSION}.jpg`))).toBe(false);
+      expect(fs.existsSync(path.join(root, ".db-backups/pre-push-old-a.dump"))).toBe(false);
+      expect(fs.existsSync(path.join(root, ".db-backups/pre-push-old-b.dump"))).toBe(false);
+      expect(fs.existsSync(path.join(root, ".db-backups/pre-push-new-a.dump"))).toBe(true);
+      expect(fs.existsSync(path.join(root, ".db-backups/pre-push-new-b.dump"))).toBe(true);
+      expect(fs.existsSync(path.join(root, ".db-backups/daily-old.dump"))).toBe(false);
+      for (let i = 1; i <= 7; i++) {
+        expect(fs.existsSync(path.join(root, `.db-backups/daily-keep-${i}.dump`)), `daily-keep-${i}`).toBe(true);
+      }
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("warmup stops while writes are paused", async () => {
     const src = fs.readFileSync(path.join(__dirname, "../startup/maskWarmup.ts"), "utf8");
     expect(src).toContain("shouldStop: () => warmupStop || volumeWritesPaused()");

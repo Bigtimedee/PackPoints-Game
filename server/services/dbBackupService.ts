@@ -19,6 +19,8 @@ function backupDir(): string {
 }
 const DAILY_PREFIX = "daily-";
 export const DAILY_KEEP = 7;
+/** Under volume pressure the janitor keeps this many newest pre-push dumps. Normal boot retention stays BOOT_BACKUP_KEEP. */
+export const PRESSURE_BOOT_KEEP = 2;
 const INTERVAL_MS = 24 * 60 * 60 * 1000;
 // Skip the startup dump when any dump (boot or daily) is fresher than this —
 // the boot dump from the same deploy already covers us.
@@ -74,6 +76,26 @@ export function selectDailyToPrune(
     .slice(Math.max(1, keep))
     .map((b) => b.name)
     .filter((n) => n !== newestOverall);
+}
+
+/**
+ * Volume-pressure selection. Pre-push dumps beyond the newest `bootKeep`
+ * (default 2) go first. Daily dumps never fall below the newest `dailyKeep`
+ * (default 7). Anything inside those floors is not selected.
+ */
+export function selectPressureBackupsToPrune(
+  backups: { name: string; mtime: string }[],
+  opts?: { bootKeep?: number; dailyKeep?: number },
+): string[] {
+  const bootKeep = opts?.bootKeep ?? PRESSURE_BOOT_KEEP;
+  const dailyKeep = opts?.dailyKeep ?? DAILY_KEEP;
+  const sorted = [...backups].sort((a, b) => b.mtime.localeCompare(a.mtime));
+  const boot = sorted.filter((b) => b.name.startsWith("pre-push-") && b.name.endsWith(".dump"));
+  const daily = sorted.filter((b) => b.name.startsWith(DAILY_PREFIX) && b.name.endsWith(".dump"));
+  const dailyFloor = new Set(daily.slice(0, Math.max(0, dailyKeep)).map((b) => b.name));
+  const bootVictims = boot.slice(Math.max(0, bootKeep)).map((b) => b.name);
+  const dailyVictims = selectDailyToPrune(backups, dailyKeep).filter((name) => !dailyFloor.has(name));
+  return [...bootVictims, ...dailyVictims];
 }
 
 export async function pruneDaily(): Promise<string[]> {
