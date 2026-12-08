@@ -4,7 +4,7 @@
  * A post-publish mismatch rolls the active manifest back to the prior version.
  */
 import { createHash } from "crypto";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import {
   adminSetReleaseCards,
   adminSetReleaseJobs,
@@ -95,6 +95,24 @@ async function restorePriorFlags(jobId: string): Promise<void> {
   }
 }
 
+/** Postgres 23505 on the manifest version or the single-active-row index. */
+export function isManifestVersionConflict(error: unknown): boolean {
+  const value = error as { code?: string; constraint?: string; cause?: { code?: string; constraint?: string } };
+  const code = value?.code ?? value?.cause?.code;
+  const constraint = value?.constraint ?? value?.cause?.constraint;
+  if (code !== "23505") return false;
+  return !constraint
+    || constraint === "uq_admin_set_release_manifest_version"
+    || constraint === "uq_admin_set_release_manifest_active";
+}
+
+export function publishReleaseHttpStatus(outcome: { ok: boolean; code?: string }): number {
+  if (outcome.ok) return 200;
+  if (outcome.code === "manifest_version_mismatch" || outcome.code === "manifest_version_conflict") return 409;
+  if (outcome.code === "not_found") return 404;
+  return 422;
+}
+
 export async function publishReleaseJob(input: {
   jobId: string;
   expectedVersion: number;
@@ -129,7 +147,9 @@ export async function publishReleaseJob(input: {
   const covers = coverIdsForRelease(passIds, job.setId);
   const sha = membershipSha(passIds);
 
-  const wrote = await db.transaction(async (tx) => {
+  let wrote: { mismatch: true } | { mismatch: false; version: number; manifestId: string; priorId: string | null };
+  try {
+    wrote = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT id FROM game_sets WHERE id = ${job.setId} FOR UPDATE`);
     const [active] = await tx.select().from(adminSetReleaseManifests).where(and(
       eq(adminSetReleaseManifests.setId, job.setId),
@@ -161,7 +181,8 @@ export async function publishReleaseJob(input: {
     if (active) {
       await tx.update(adminSetReleaseManifests).set({ revokedAt: new Date() }).where(eq(adminSetReleaseManifests.id, active.id));
     }
-    const version = current + 1;
+    const [highest] = await tx.select({ version: max(adminSetReleaseManifests.version) }).from(adminSetReleaseManifests).where(eq(adminSetReleaseManifests.setId, job.setId));
+    const version = Number(highest?.version ?? 0) + 1;
     const [created] = await tx.insert(adminSetReleaseManifests).values({
       setId: job.setId,
       version,
@@ -188,7 +209,16 @@ export async function publishReleaseJob(input: {
       updatedAt: new Date(),
     }).where(inArray(playableCards.id, passIds));
     return { mismatch: false as const, version, manifestId: created!.id, priorId: active?.id ?? null };
-  });
+    });
+  } catch (error) {
+    if (!isManifestVersionConflict(error)) throw error;
+    return {
+      ok: false,
+      code: "manifest_version_conflict",
+      error: "This set already has that manifest version. Refresh and publish once against the active version.",
+      rolledBack: false,
+    };
+  }
 
   if (wrote.mismatch) {
     return { ok: false, code: "manifest_version_mismatch", error: "The active manifest changed. Refresh and publish once against the new version.", rolledBack: false };

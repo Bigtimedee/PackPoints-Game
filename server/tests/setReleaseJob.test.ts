@@ -59,7 +59,7 @@ import { productionReleaseDeps } from "../services/setRelease/runtime";
 import { bakeMaskedCardFromUrl } from "../masking/maskingService";
 import { setMaskReadySidecarDirForTests } from "../masking/maskReadySidecar";
 import { resolveReleaseSet, runReleaseJob, startReleaseJob, type ReleaseDeps, type ReleaseChecklistCard } from "../services/setRelease/job";
-import { publishReleaseJob } from "../services/setRelease/publish";
+import { isManifestVersionConflict, publishReleaseHttpStatus, publishReleaseJob } from "../services/setRelease/publish";
 import { registerAdminSetReleaseRoutes } from "../routes/adminSetRelease";
 
 const setId = randomUUID();
@@ -266,6 +266,14 @@ describe("import and prepare", () => {
 });
 
 describe("compare-and-set publish", () => {
+  it("answers a manifest version collision with 409", () => {
+    expect(isManifestVersionConflict({ code: "23505", constraint: "uq_admin_set_release_manifest_version" })).toBe(true);
+    expect(isManifestVersionConflict({ cause: { code: "23505", constraint: "uq_admin_set_release_manifest_active" } })).toBe(true);
+    expect(isManifestVersionConflict({ code: "23505", constraint: "users_email_unique" })).toBe(false);
+    expect(publishReleaseHttpStatus({ ok: false, code: "manifest_version_conflict" })).toBe(409);
+    expect(publishReleaseHttpStatus({ ok: false, code: "verification_failed" })).toBe(422);
+  });
+
   const target = { id: setId, year: 1989, brand: "Fleer", sport: "baseball", setName: "1989 Fleer Baseball", sourceKind: "catalog" as const };
 
   async function prepared() {
@@ -374,6 +382,28 @@ describe("compare-and-set publish", () => {
       expect(after.find((row) => row.id === id)?.contentVerified).toBe(false);
       expect(after.find((row) => row.id === id)?.isPlayable).toBe(false);
     }
+  });
+
+  it("republishes after verification rolls the first manifest back", async () => {
+    const jobId = await prepared();
+    const rows = await fixture.db!.select().from(adminSetReleaseCards);
+    const passIds = rows.filter((row) => row.status === "pass").map((row) => row.cardId!);
+    const first = await publishReleaseJob({ jobId, expectedVersion: 0, actor: "admin" }, ports(0, () => false));
+    expect(first.ok).toBe(false);
+    if (first.ok) return;
+    expect(first.code).toBe("verification_failed");
+    expect(first.rolledBack).toBe(true);
+    const revoked = await fixture.db!.select().from(adminSetReleaseManifests);
+    expect(revoked).toHaveLength(1);
+    expect(revoked[0]?.version).toBe(1);
+    expect(revoked[0]?.revokedAt).toBeTruthy();
+    const again = await publishReleaseJob({ jobId, expectedVersion: 0, actor: "admin" }, ports(passIds.length, (id) => passIds.includes(id)));
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    expect(again.version).toBe(2);
+    const live = (await fixture.db!.select().from(adminSetReleaseManifests)).filter((row) => row.revokedAt == null);
+    expect(live).toHaveLength(1);
+    expect(live[0]?.version).toBe(2);
   });
 
   it("refuses to demote a card that is dealable now", async () => {

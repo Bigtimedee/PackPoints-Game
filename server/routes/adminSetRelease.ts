@@ -15,7 +15,7 @@ import { clearMaskFailureSidecar, writeMaskFailureSidecar } from "../masking/mas
 import { invalidateReleasedCoverCache } from "../services/setCovers";
 import { refreshHeldSets } from "../config/heldSets";
 import { loadLatestReleaseJob, resolveReleaseSet, startReleaseJob } from "../services/setRelease/job";
-import { publishReleaseJob, type PublishPorts } from "../services/setRelease/publish";
+import { publishReleaseHttpStatus, publishReleaseJob, type PublishPorts } from "../services/setRelease/publish";
 import { productionReleaseDeps, releaseDealableIds } from "../services/setRelease/runtime";
 
 const actor = (req: Request) => (req.user as { claims?: { sub?: string } } | undefined)?.claims?.sub
@@ -199,6 +199,6 @@ export function registerAdminSetReleaseRoutes(app: Express): void {
       expectedVersion: req.body.expectedVersion,
       actor: actor(req),
     }, productionPorts());
-    res.status(outcome.ok ? 200 : outcome.code === "manifest_version_mismatch" ? 409 : outcome.code === "not_found" ? 404 : 422).json(outcome);
+    res.status(publishReleaseHttpStatus(outcome)).json(outcome);
   }));
 }

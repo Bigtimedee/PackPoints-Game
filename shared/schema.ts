@@ -5135,7 +5135,8 @@ export const adminSetReleaseCards = pgTable("admin_set_release_cards", {
 
 /**
  * Versioned allowlist of PASS cards. One active row per set.
- * Publish is compare-and-set on the active version. A mismatch is not retried.
+ * Publish compare-and-sets the active version. The inserted version is
+ * max(version)+1, including revoked rows, so a rollback stays publishable.
  */
 export const adminSetReleaseManifests = pgTable("admin_set_release_manifests", {
   id: uuid("id").primaryKey().defaultRandom(),
