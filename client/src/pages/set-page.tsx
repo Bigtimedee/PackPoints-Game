@@ -22,6 +22,7 @@ import {
   shouldShowPlayTodayCue,
 } from "@/lib/setsPolish";
 import { playSetsShareUrl } from "@shared/playSetsShare";
+import { CollectorSetExtras } from "@/components/CollectorSetExtras";
 
 interface PreviewCard {
   imageUrl: string | null;
@@ -289,6 +290,8 @@ export function SetDetailView({ set }: { set: SetDetail }) {
             Save cover
           </a>
         )}
+
+        <CollectorSetExtras setId={set.id} slug={setShareSlug(title, set.id)} />
 
         <footer className="flex items-center gap-2 pt-4 pb-2">
           <MaskedPMark />

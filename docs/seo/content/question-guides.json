@@ -1,0 +1,304 @@
+{
+  "updated": "2026-12-08",
+  "junkWaxGuideSets": [
+    { "setId": "2b77043a-6583-4d79-b59d-d2ab20291a17" },
+    { "setId": "37fd025d-2ae1-4c92-b8ad-133375d0c722" },
+    { "setId": "891b39b8-0058-5e55-9837-6e4830c55d32" },
+    { "setId": "3ff8de8d-d6f3-4e3a-bd46-1eadb0c787e4" },
+    { "setId": "affd57b8-2b1d-4ea3-9f51-1530d8088e5c" },
+    { "setId": "d6997c20-0880-5119-80d2-9ce8c9b4727e" }
+  ],
+  "internalLinkModules": {
+    "guides-hub": {
+      "page": "/guides",
+      "heading": "Play the junk wax era sets on PackPTS",
+      "setIds": "junkWaxGuideSets",
+      "guides": [],
+      "daily": { "label": "Play the Daily 5", "href": "/daily" }
+    },
+    "guide-junk-wax-era": {
+      "page": "/guides/junk-wax-era",
+      "heading": "Play the sets from this era",
+      "setIds": "junkWaxGuideSets",
+      "guides": [
+        { "label": "How to identify a baseball card", "href": "/guides/identify-a-baseball-card" },
+        { "label": "All collector guides", "href": "/guides" }
+      ],
+      "daily": { "label": "Play the Daily 5", "href": "/daily" }
+    },
+    "guide-identify-a-baseball-card": {
+      "page": "/guides/identify-a-baseball-card",
+      "heading": "Put your eye to the test",
+      "setIds": [
+        "2b77043a-6583-4d79-b59d-d2ab20291a17",
+        "37fd025d-2ae1-4c92-b8ad-133375d0c722"
+      ],
+      "guides": [
+        { "label": "What is the junk wax era?", "href": "/guides/junk-wax-era" },
+        { "label": "All collector guides", "href": "/guides" }
+      ],
+      "daily": { "label": "Play the Daily 5", "href": "/daily" }
+    },
+    "set-1986-topps-baseball": {
+      "page": "/sets/1986-topps-baseball-2b77043a",
+      "setId": "2b77043a-6583-4d79-b59d-d2ab20291a17",
+      "heading": "Collector guides",
+      "setIds": [],
+      "guides": [
+        { "label": "What is the junk wax era?", "href": "/guides/junk-wax-era" },
+        { "label": "How to identify a baseball card", "href": "/guides/identify-a-baseball-card" }
+      ],
+      "daily": { "label": "Play the Daily 5", "href": "/daily" }
+    },
+    "set-1987-topps-baseball": {
+      "page": "/sets/1987-topps-baseball-37fd025d",
+      "setId": "37fd025d-2ae1-4c92-b8ad-133375d0c722",
+      "heading": "Collector guides",
+      "setIds": [],
+      "guides": [
+        { "label": "What is the junk wax era?", "href": "/guides/junk-wax-era" },
+        { "label": "How to identify a baseball card", "href": "/guides/identify-a-baseball-card" }
+      ],
+      "daily": { "label": "Play the Daily 5", "href": "/daily" }
+    }
+  },
+  "og": {
+    "/guides": {
+      "file": "/og/guides-hub.png",
+      "alt": "PackPTS guides: Collector questions, answered. Three abstract card backs with a gold mask bar."
+    },
+    "/guides/junk-wax-era": {
+      "file": "/og/guides-junk-wax-era.png",
+      "alt": "PackPTS guide: What is the junk wax era? Three abstract card backs with a gold mask bar."
+    },
+    "/guides/identify-a-baseball-card": {
+      "file": "/og/guides-identify-a-baseball-card.png",
+      "alt": "PackPTS guide: How to identify a baseball card. Three abstract card backs with a gold mask bar."
+    }
+  },
+  "hub": {
+    "path": "/guides",
+    "title": "Collector Guides: Junk Wax Era and Card Identification | PackPTS",
+    "metaDescription": "Straight answers to collector questions: what the junk wax era is, which years it covers, and how to identify a baseball card. Then play those sets on PackPTS.",
+    "h1": "Collector guides",
+    "intro": "Straight answers to the questions collectors ask about junk wax era cards and how to identify a baseball card. Read the answer first, then play the sets collectors remember on PackPTS.",
+    "guideCards": [
+      {
+        "href": "/guides/junk-wax-era",
+        "eyebrow": "JUNK WAX ERA",
+        "title": "What is the junk wax era?",
+        "description": "Which years it covers, why so many cards were made, and what to check in your collection."
+      },
+      {
+        "href": "/guides/identify-a-baseball-card",
+        "eyebrow": "IDENTIFYING CARDS",
+        "title": "How to identify a baseball card",
+        "description": "How to find the year, brand and card number, and how to read the back of the card."
+      }
+    ],
+    "module": "guides-hub"
+  },
+  "guides": [
+    {
+      "path": "/guides/junk-wax-era",
+      "title": "What Is the Junk Wax Era? Years, Value and Grading | PackPTS",
+      "metaDescription": "The junk wax era covers the late 1980s and early 1990s, most often about 1987 to 1994. Which years count, why so many cards were made, and what to check.",
+      "crumb": "Junk wax era",
+      "eyebrow": "GUIDE",
+      "h1": "The junk wax era: what it is and which years it covers",
+      "dek": "What collectors mean by junk wax, why so many cards from those years were made, and what to check before you judge an old collection.",
+      "module": "guide-junk-wax-era",
+      "tldr": {
+        "id": "what-years-are-junk-wax-era-cards",
+        "question": "What years are junk wax era cards?",
+        "answer": "Most collectors place the junk wax era in the late 1980s and early 1990s, most often from about 1987 to 1994, though some start it in 1986 or end it in 1993. What defines the era is overproduction: card makers printed enormous quantities, so most common cards from those years are plentiful and worth little.",
+        "related": [{ "label": "How to identify a baseball card", "href": "/guides/identify-a-baseball-card" }]
+      },
+      "sections": [
+        {
+          "id": "what-is-the-junk-wax-era",
+          "h2": "What is the junk wax era?",
+          "answer": "The junk wax era is the hobby's nickname for the late 1980s and early 1990s, when card companies printed far more cards than the market could absorb. \"Wax\" refers to the wax-paper packs cards came in. \"Junk\" is collectors' blunt verdict on what most of those cards turned out to be worth, not a judgment on how they look."
+        },
+        {
+          "id": "are-junk-wax-cards-worth-anything",
+          "h2": "Are junk wax cards worth anything?",
+          "answer": "Most junk wax cards are worth little, even in good condition, because they were printed in huge numbers and many were saved carefully. The usual exceptions are key rookie cards, graded copies in the highest grades, and a few genuine error or variation cards. To check a card, match its set, number and condition against recent sold listings."
+        },
+        {
+          "id": "why-were-so-many-cards-made",
+          "h2": "Why were so many cards made?",
+          "answer": "So many cards were made because demand looked endless and more companies were competing for it. In 1981 Fleer and Donruss released their first baseball sets, ending years of Topps as the only major maker, and Score and Upper Deck joined in 1988 and 1989. Collecting boomed, price guides made cards look like investments, and makers raised production."
+        },
+        {
+          "id": "should-i-grade-my-junk-wax-cards",
+          "h2": "Should I grade my junk wax cards?",
+          "answer": "Usually not, unless the card is a key card that looks like a top-grade candidate. Grading costs a fee, and for most junk wax commons the graded value will not cover it. Before sending a card, check centering on the front and back, and look for sharp corners, clean edges and a surface without scratches or print defects."
+        },
+        {
+          "id": "how-to-tell-if-a-baseball-card-is-valuable",
+          "h2": "How to tell if a baseball card is valuable",
+          "answer": "Identify the exact card first: year, brand and card number. Then ask whether it is a rookie card or another key card, and judge its condition by centering, corners, edges and surface. Finally, check recent sold prices for that exact card in similar condition. Most junk wax commons fail this test; a few key rookies and top-grade copies pass.",
+          "related": [{ "label": "How to identify a baseball card", "href": "/guides/identify-a-baseball-card" }]
+        }
+      ],
+      "faqs": [
+        {
+          "id": "what-does-junk-wax-mean",
+          "question": "What does \"junk wax\" mean?",
+          "answer": "\"Junk wax\" combines two hobby terms. \"Wax\" is the old nickname for packs of cards, once sealed in wax paper, and it is still used for sealed packs and boxes. \"Junk\" is the verdict many collectors gave cards from the late 1980s and early 1990s, when print runs grew so large that most cards from those years became common."
+        },
+        {
+          "id": "is-1986-topps-baseball-part-of-the-junk-wax-era",
+          "question": "Is 1986 Topps Baseball part of the junk wax era?",
+          "answer": "It depends on where a collector draws the line. Some include 1986, while the most common framing starts the junk wax era in 1987 and runs to about 1994. PackPTS calls 1986 Topps Baseball the mid eighties, just before the junk wax boom, and 1987 Topps Baseball the early junk wax era. Either way, 1986 sits near the start.",
+          "answerLinks": [
+            { "label": "1986 Topps Baseball", "href": "/sets/1986-topps-baseball-2b77043a" },
+            { "label": "1987 Topps Baseball", "href": "/sets/1987-topps-baseball-37fd025d" }
+          ]
+        },
+        {
+          "id": "why-is-1987-topps-baseball-so-common",
+          "question": "Why is 1987 Topps Baseball so common?",
+          "answer": "1987 Topps Baseball is common because it was made during the junk wax era, when card companies printed enormous quantities and collectors saved packs, boxes and complete sets in good condition. The result is a huge supply of well-kept copies, so most cards from the set are worth little. Its wood grain design remains a collector favorite."
+        },
+        {
+          "id": "when-did-topps-stop-being-the-only-baseball-card-maker",
+          "question": "When did Topps stop being the only baseball card maker?",
+          "answer": "In 1981. After a court fight that began in 1975, a federal court ruled in 1980 that the players' association had to grant at least one baseball card license to another company by 1981. Fleer and Donruss both released their first baseball sets that year. An appeals court reversed the ruling later in 1981, but the new companies stayed."
+        },
+        {
+          "id": "are-junk-wax-cards-worth-keeping",
+          "question": "Are junk wax cards worth keeping?",
+          "answer": "Yes, if you enjoy them. Most junk wax cards are worth little, but they are the sets many collectors grew up with, and there is no reason to throw them out. Before selling or giving away a collection, look through it for key rookie cards, very clean copies of cards collectors chase, and older cards mixed in."
+        }
+      ],
+      "tieIn": {
+        "text": "Grew up with these cards? On PackPTS you can play the junk wax era sets we host, including 1986 Topps, 1987 Topps and 1988 Topps Baseball. Each card is real, with the player's name masked, and you pick the player from four choices.",
+        "link": { "label": "See the junk wax era sets on PackPTS", "href": "/sets" }
+      },
+      "sources": [
+        { "label": "Topps Ripped: Junk Wax Era", "href": "https://ripped.topps.com/definition/junk-wax-era/" },
+        { "label": "Set Stacker: What Is the Junk Wax Era?", "href": "https://setstacker.com/guides/junk-wax-era" },
+        { "label": "Chronic Cards: Junk Wax Era Explained", "href": "https://chronicsportscards.com/pages/junk-wax-era" },
+        { "label": "National Baseball Hall of Fame: 1981 Fleer", "href": "https://baseballhall.org/discover/card-corner/1981-lynn-mcglothen-fleer-card" },
+        { "label": "SABR: The Great Topps Baseball Card Monopoly", "href": "https://sabr.org/latest/armour-the-great-topps-baseball-card-monopoly-competition/" },
+        { "label": "Starr Cards: History of Baseball Cards", "href": "https://starrcards.com/history-of-baseball-cards/" },
+        { "label": "PSA CardFacts: 1987 Topps", "href": "https://www.psacard.com/cardfacts/baseball-cards/1987-topps/335" },
+        { "label": "Dan Trades Cards: Are 1987 Topps Worth Anything?", "href": "https://dantradescards.com/blog/are-1987-topps-worth-anything/" }
+      ]
+    },
+    {
+      "path": "/guides/identify-a-baseball-card",
+      "title": "How to Identify a Baseball Card: Year, Brand and Number | PackPTS",
+      "metaDescription": "Turn the card over to find the card number and copyright year, check the brand, and match all three to a checklist. A simple way to identify a baseball card.",
+      "crumb": "Identify a baseball card",
+      "eyebrow": "GUIDE",
+      "h1": "How to identify a baseball card",
+      "dek": "Three details identify almost any baseball card: the year, the brand or set, and the card number. Here is where to find each one and how to confirm it.",
+      "module": "guide-identify-a-baseball-card",
+      "tldr": {
+        "id": "how-do-i-identify-a-baseball-card",
+        "question": "How do I identify a baseball card?",
+        "answer": "Start with the front for the brand logo and design, then turn the card over. The back usually shows the card number, often in a corner, and a small copyright line with a year near the bottom. Put the year, brand and card number together and match them to a set checklist to confirm exactly which card you have.",
+        "related": [{ "label": "What is the junk wax era?", "href": "/guides/junk-wax-era" }]
+      },
+      "sections": [
+        {
+          "id": "how-do-i-know-what-year-my-baseball-card-is",
+          "h2": "How do I know what year my baseball card is?",
+          "answer": "Look for the copyright line, the small print near the bottom of the back that starts with © or \"Copyright\" and gives a year and the maker. Then check the stats table. The last season listed is usually the year before the set came out, so stats ending in 1986 usually mean a 1987 card. Traded sets use the copyright year."
+        },
+        {
+          "id": "where-to-find-the-card-number",
+          "h2": "Where to find the card number",
+          "answer": "The card number is usually on the back, in a top corner or inside a small shape near the player's name. Copy it exactly as printed, letters included, because letters can mark an update or insert set. It is not the player's uniform number or a serial number like 25/99, which shows how many copies of a limited card exist."
+        },
+        {
+          "id": "the-back-of-the-card",
+          "h2": "The back of the card",
+          "answer": "The back holds most of what you need: the card number, the player's name, position and team, a season-by-season stats table, sometimes a short write-up, and the copyright line. Read the card number and copyright line first, then use the stats to cross-check the year. With the year, brand and number, you can look the card up on a checklist."
+        },
+        {
+          "id": "checking-a-checklist",
+          "h2": "Checking a checklist",
+          "answer": "A checklist lists every card in a set by number. Find the checklist for the year and brand you identified, look up your card number, and confirm the player, team and card type match. Online checklists from grading companies and card databases work well. If the details do not match, recheck the year, since copyright and set years can differ."
+        },
+        {
+          "id": "how-to-tell-if-a-baseball-card-is-valuable",
+          "h2": "How to tell if a baseball card is valuable",
+          "answer": "Once you know exactly which card you have, judge whether it is a rookie card or another key card, then check condition: centering, corners, edges and surface. Compare recent sold prices for that exact card in similar condition, not asking prices. Many late 1980s and early 1990s cards are common from overproduction, so age alone is not proof of value.",
+          "related": [{ "label": "What is the junk wax era?", "href": "/guides/junk-wax-era" }]
+        }
+      ],
+      "faqs": [
+        {
+          "id": "what-three-details-identify-a-baseball-card",
+          "question": "What three details identify a baseball card?",
+          "answer": "The year, the set and the card number. The set is more exact than the brand, because one maker can release several products in a year. Most details are on the back: the card number usually sits in a corner, and the copyright line near the bottom gives a year and the maker. The front often shows the set's logo."
+        },
+        {
+          "id": "how-can-i-tell-if-my-baseball-card-is-a-reprint",
+          "question": "How can I tell if my baseball card is a reprint?",
+          "answer": "Check the copyright line. Card makers often bring back old designs, so a modern card can copy a design from decades ago. Its copyright year is the modern year it was made, not the year of the design it copies. If a card looks like a classic but the small print shows a much later year, it is a reprint."
+        },
+        {
+          "id": "how-do-i-find-out-who-is-on-a-baseball-card",
+          "question": "How do I find out who is on a baseball card?",
+          "answer": "Turn the card over. The back normally prints the player's name, along with the position, team and stats. If the back is hard to read, find the year, brand and card number and check a set checklist. In PackPTS the name is masked on purpose, so players work out who it is from the uniform and set design."
+        },
+        {
+          "id": "where-is-the-brand-on-a-baseball-card",
+          "question": "Where is the brand on a baseball card?",
+          "answer": "The brand is often printed on the front, as a logo or name such as Topps, Fleer or Donruss, and usually appears again in the copyright line on the back. A brand and a manufacturer can differ, and one maker can sell several product lines. Look for the specific set name too, since each set is distinct."
+        }
+      ],
+      "tieIn": {
+        "text": "Want to test your eye? On PackPTS the player's name is masked, so you read the clues: the uniform, team colors, photo and set design. Try the Daily 5, five cards that are the same for every player.",
+        "link": { "label": "Play the Daily 5", "href": "/daily" }
+      },
+      "sources": [
+        { "label": "Tallyslab: How to read a card's year, set and number", "href": "https://tallyslab.com/guides/how-to-read-a-cards-year-set-and-number" },
+        { "label": "Cardzen: How to Identify Sports Cards", "href": "https://getcardzen.com/guides/how-to-identify-sports-cards" },
+        { "label": "Home Team Box: How to Identify a Baseball Card in Seconds", "href": "https://www.hometeambox.com/how-to-identify-a-baseball-card/" },
+        { "label": "Topps Ripped: Junk Wax Era", "href": "https://ripped.topps.com/definition/junk-wax-era/" }
+      ]
+    }
+  ],
+  "setFaqs": {
+    "2b77043a-6583-4d79-b59d-d2ab20291a17": [
+      {
+        "id": "are-1986-topps-baseball-cards-worth-anything",
+        "question": "Are 1986 Topps baseball cards worth anything?",
+        "answer": "Most 1986 Topps baseball cards are worth little. The set sits at the start of the overproduction years collectors call the junk wax era, and many copies were saved in good condition, so common cards are plentiful. Key rookies and top-grade copies can be worth more. To check a card, match its number and condition against recent sold listings."
+      },
+      {
+        "id": "how-many-cards-are-in-the-1986-topps-baseball-set",
+        "question": "How many cards are in the 1986 Topps baseball set?",
+        "answer": "The complete 1986 Topps Baseball set has 792 cards, according to PSA CardFacts. That is the full published set. The PackPTS playable pool has 555 cards, because our team scans, checks and masks each card by hand and holds back any card that does not meet the bar. A separate 1986 Topps Traded set has card numbers ending in T."
+      },
+      {
+        "id": "how-do-i-identify-a-1986-topps-baseball-card",
+        "question": "How do I identify a 1986 Topps baseball card?",
+        "answer": "Look at the front first. The 1986 Topps design has a black band across the top with the team name in large lettering, a pale border around the photo, and the player's name along the bottom. Check the copyright line and card number on the back. The 1986 Topps Traded set looks the same, but numbers end in T."
+      }
+    ],
+    "37fd025d-2ae1-4c92-b8ad-133375d0c722": [
+      {
+        "id": "are-1987-topps-baseball-cards-worth-anything",
+        "question": "Are 1987 Topps baseball cards worth anything?",
+        "answer": "Most 1987 Topps baseball cards are worth little, because the set was made in the junk wax era, when card makers printed enormous quantities and collectors saved many copies in good condition. Key rookies and top-grade copies can be worth more. To check a card, match its exact number and condition against recent sold listings, not asking prices."
+      },
+      {
+        "id": "why-are-1987-topps-baseball-cards-so-common",
+        "question": "Why are 1987 Topps baseball cards so common?",
+        "answer": "1987 Topps baseball cards are so common because they were produced during the junk wax era, when several companies competed for a booming market and printed far more cards than collectors needed. Many people also kept them carefully, expecting them to gain value. The result is a large supply of well-kept copies, so age alone does not make them scarce."
+      },
+      {
+        "id": "how-many-cards-are-in-the-1987-topps-baseball-set",
+        "question": "How many cards are in the 1987 Topps baseball set?",
+        "answer": "The complete 1987 Topps Baseball set has 792 cards, according to PSA CardFacts. That is the full published set. The PackPTS playable pool has 505 cards, because our team scans, checks and masks each card by hand and holds back any card that does not meet the bar. The set is known for its faux wood grain borders."
+      }
+    ]
+  }
+}

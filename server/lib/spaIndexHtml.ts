@@ -4,6 +4,7 @@
 import { injectPlaySetsOgHtml, isPlaySetsHtmlPath } from "./playSetsOg";
 import { injectSpaRouteMeta } from "./routeOg";
 import { seoSetsFromCatalog } from "./publicSetCatalog";
+import { GUIDE_PATHS } from "@shared/questionGuides";
 import { renderSeoHtml, resolveSeoPage, type SeoDeps, type SeoSet } from "./seoPages";
 
 let setsCache: { at: number; sets: SeoSet[] } | null = null;
@@ -121,7 +122,17 @@ async function decorateSpaIndexPageRaw(html: string, url: string): Promise<{ htm
     }
     const page = await resolveSeoPage(url, deps);
     const rendered = renderSeoHtml(withRoute, page);
-    return { html: inline ? rendered.replace(/<\/body>/i, `${inline}\n</body>`) : rendered, status: page.status, ...(page.location ? { location: page.location } : {}) };
+    let guideInline = "";
+    const guidePath = (url || "/").split("?")[0].split("#")[0].replace(/\/+$/, "") || "/";
+    if (GUIDE_PATHS.includes(guidePath)) {
+      try {
+        const listed = await deps.listSets();
+        const slim = listed.map((s) => ({ id: s.id, setName: s.setName, slug: s.slug, year: s.year, sport: s.sport, brand: s.brand }));
+        guideInline = `<script type="application/json" id="pp-guide-sets">${JSON.stringify(slim).replace(/</g, "\\u003c")}</script>`;
+      } catch { guideInline = ""; }
+    }
+    const tail = `${inline}${guideInline}`;
+    return { html: tail ? rendered.replace(/<\/body>/i, `${tail}\n</body>`) : rendered, status: page.status, ...(page.location ? { location: page.location } : {}) };
   } catch (err) {
     console.error("[SEO] page render skipped:", (err as Error)?.message);
     return { html: withRoute, status: 200 };

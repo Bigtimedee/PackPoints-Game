@@ -115,6 +115,8 @@ export interface SeoPage {
   main?: string;
   /** Hide the boot spinner so the server content (and its LCP image) paints above the fold. */
   hideLoader?: boolean;
+  /** Share image for this page. Guides only. Not rendered in the body. */
+  ogImage?: { url: string; alt: string; type: string };
   /** <link rel="preload"> tags for the LCP images. */
   preload?: string[];
   /** JSON-LD @graph replacing the shell's JSON-LD. */
@@ -291,6 +293,9 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
   const core = KIT_CORE_BY_PATH.get(corePath);
   if (core) {
     const page = kitPage(core, undefined, undefined, sets.length);
+    if (corePath === "/about" && page.main) {
+      page.main = page.main.replace("Dave Maloney", '<span id="dave-maloney">Dave Maloney</span>');
+    }
     if (corePath === "/") page.preload = [homeHeroCoverPreload()];
     if (corePath === "/sets") {
       // The index data the page fetches on mount, then the first row's covers.
@@ -309,6 +314,10 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
   if (path === "/how-to-play") return howToPlayPage(sets);
   if (path === "/points") return pointsPage(sets);
   if (path === "/sets") return setsIndexPage(sets);
+  if (path === "/guides" || path.startsWith("/guides/")) {
+    const { guideSeoPage } = await import("./guidePages");
+    return guideSeoPage(path, sets) ?? NOT_FOUND_PAGE;
+  }
   const m = /^\/sets\/([^/]+)$/.exec(path);
   if (m) {
     let set: SeoSet | "custom" | null;
@@ -330,7 +339,9 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
     const registrySlug = target?.role === "missing" ? target.slug : null;
     if (!isId && ref !== set.slug && ref !== registrySlug) return redirect(`/sets/${set.slug}`);
     const kit = KIT_SET_BY_ID.get(String(set.id));
-    return kit ? kitPage(kit, set.cardCount, `/sets/${set.slug}`) : setPage(set, sets);
+    const built = kit ? kitPage(kit, set.cardCount, `/sets/${set.slug}`) : setPage(set, sets);
+    const { withCollectorGuides } = await import("./guidePages");
+    return withCollectorGuides(built, set, sets);
   }
   if (path === "/kit" || path.startsWith("/kit/")) {
     return {
@@ -373,6 +384,21 @@ export function renderSeoHtml(html: string, page: SeoPage): string {
     next = setHeadTag(next, /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${esc(page.canonical)}" />`);
   } else {
     next = next.replace(/[ \t]*<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>[ \t]*\r?\n?/i, "");
+  }
+  if (page.ogImage) {
+    const img = esc(page.ogImage.url);
+    const alt = esc(page.ogImage.alt);
+    next = setHeadTag(next, /<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:type" content="${esc(page.ogImage.type)}" />`);
+    next = setHeadTag(next, /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${esc(page.title)}" />`);
+    next = setHeadTag(next, /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${esc(page.description)}" />`);
+    next = setHeadTag(next, /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image" content="${img}" />`);
+    next = setHeadTag(next, /<meta\s+property="og:image:width"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image:width" content="1200" />`);
+    next = setHeadTag(next, /<meta\s+property="og:image:height"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image:height" content="630" />`);
+    next = setHeadTag(next, /<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image:alt" content="${alt}" />`);
+    next = setHeadTag(next, /<meta\s+name="twitter:card"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:card" content="summary_large_image" />`);
+    next = setHeadTag(next, /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${esc(page.title)}" />`);
+    next = setHeadTag(next, /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${esc(page.description)}" />`);
+    next = setHeadTag(next, /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${img}" />`);
   }
   if (page.noindex) next = setHeadTag(next, /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, `<meta name="robots" content="noindex" />`);
   if (page.jsonld) next = replaceJsonLd(next, page.jsonld);

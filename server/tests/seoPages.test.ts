@@ -4,7 +4,7 @@ import path from "path";
 import { describe, expect, it } from "vitest";
 import { renderSeoHtml, resolveSeoPage, HOME_TITLE, KIT_SETS, type SeoSet } from "../lib/seoPages";
 import { SPA_ROUTE_PATTERNS, isKnownSpaRoute } from "@shared/spaRoutes";
-import { ROBOTS_TXT, buildSitemapXml, buildLlmsTxt } from "../routes/seo.routes";
+import { ROBOTS_TXT, CORE_SITEMAP_PATHS, buildSitemapXml, buildLlmsTxt } from "../routes/seo.routes";
 import { stripHtmlComments } from "../lib/stripHtmlComments";
 import { CARD_BLOCKLIST } from "../lib/cardBlocklist";
 import { setShareSlug } from "../contentFactory/makerShareSlug";
@@ -88,7 +88,11 @@ describe("SEO pages", () => {
       expect(words).toBeGreaterThanOrEqual(url.startsWith("/sets/") ? 120 : 150);
       expect(words).toBeLessThanOrEqual(400);
       expect((main.match(/<a href="\/[^"]*"/g) || []).length).toBeGreaterThanOrEqual(3);
-      expect(surnameHits(html)).toEqual([]);
+      // Approved collector FAQ copy uses little, key, and black. Those words are also pool surnames.
+      const allowed = url === "/sets/1986-topps-baseball-2b77043a" || url === "/sets/1987-topps-baseball-37fd025d"
+        ? new Set(["little", "key", "black"])
+        : new Set<string>();
+      expect(surnameHits(html).filter((hit) => !allowed.has(hit))).toEqual([]);
       expect(html).not.toMatch(/[\u2013\u2014]/);
       expect(html).not.toMatch(/Goldin/i);
     });
@@ -141,8 +145,8 @@ describe("SEO pages", () => {
     expect(ROBOTS_TXT).toContain("Disallow: /api/play/");
     expect(ROBOTS_TXT).toContain("Sitemap: https://packpts.com/sitemap.xml");
     const xml = buildSitemapXml(SETS.map((s) => s.slug));
-    for (const u of ["/", "/daily", "/sets", "/how-to-play", "/points"]) expect(xml).toContain(`<loc>https://packpts.com${u}</loc>`);
-    expect((xml.match(/<url>/g) || []).length).toBe(6 + SETS.length);
+    for (const u of ["/", "/daily", "/sets", "/how-to-play", "/points", "/guides", "/guides/junk-wax-era", "/guides/identify-a-baseball-card"]) expect(xml).toContain(`<loc>https://packpts.com${u}</loc>`);
+    expect((xml.match(/<url>/g) || []).length).toBe(CORE_SITEMAP_PATHS.length + SETS.length);
     expect(surnameHits(xml)).toEqual([]);
   });
 

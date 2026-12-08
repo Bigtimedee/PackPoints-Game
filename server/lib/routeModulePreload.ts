@@ -24,6 +24,7 @@ const ROUTE_SRC: Array<{ test: (pathname: string) => boolean; src: string }> = [
   { test: (p) => p === "/how-to-play", src: "src/pages/how-to-play.tsx" },
   { test: (p) => p === "/kit" || p.startsWith("/kit/"), src: "src/pages/partner-kit.tsx" },
   { test: (p) => p === "/about", src: "src/pages/about.tsx" },
+  { test: (p) => p === "/guides" || p.startsWith("/guides/"), src: "src/pages/guides.tsx" },
   { test: (p) => p === "/auth", src: "src/pages/auth.tsx" },
   { test: (p) => p === "/auth/success", src: "src/pages/auth-success.tsx" },
   { test: (p) => p === "/auth/error" || p === "/auth-error", src: "src/pages/auth-error.tsx" },

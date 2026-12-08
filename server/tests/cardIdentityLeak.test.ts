@@ -108,6 +108,9 @@ describe("dealt card identity leak", () => {
       const page = await resolveSeoPage(`/sets/${set.slug}`, deps);
       surfaces.push([`/sets/${set.slug}`, renderSeoHtml(setOg(indexHtml, set), page)]);
     }
+    for (const path of ["/guides", "/guides/junk-wax-era", "/guides/identify-a-baseball-card"]) {
+      surfaces.push([path, renderSeoHtml(indexHtml, await resolveSeoPage(path, deps))]);
+    }
     surfaces.push(["sitemap", buildSitemapXml(SETS.map((s) => s.slug))]);
     surfaces.push(["llms.txt", buildLlmsTxt(SETS)]);
 
