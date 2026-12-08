@@ -44,6 +44,7 @@ interface SetDetail {
   createdAt?: string | null;
   shareImageUrl?: string;
   previewCards?: PreviewCard[];
+  coverVersions?: string[];
   playedToday?: boolean;
   coversDisabled?: boolean;
 }
@@ -108,6 +109,7 @@ export function SetDetailView({ set }: { set: SetDetail }) {
   const canSaveCover = !!(isOwner || isCoCreator) && !!set?.shareImageUrl;
   const previewCards = sanitizePreviewCards(set?.previewCards);
   const coverCardUrls = previewCards.flatMap((card) => (card.imageUrl ? [card.imageUrl] : []));
+  const coverVersions = Array.isArray(set.coverVersions) && set.coverVersions.length === coverCardUrls.length ? set.coverVersions : undefined;
 
   function setShareHref() {
     const slug = setShareSlug(displayTitle || set!.setName, set!.id);
@@ -256,6 +258,7 @@ export function SetDetailView({ set }: { set: SetDetail }) {
             <SetCover
               shareImageUrl={set.shareImageUrl}
               cardUrls={coverCardUrls}
+              versions={coverVersions}
               caption
               loading="eager"
               priority

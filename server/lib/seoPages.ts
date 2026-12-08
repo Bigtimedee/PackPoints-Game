@@ -3,8 +3,9 @@
  *
  * For every HTML response: own <title>, meta description, self-referencing
  * canonical, robots, and HTTP status (404 for unknown routes and unknown set
- * ids). Core pages also get an H1, real copy and plain <a href> links inside
- * #root, which React replaces on mount.
+ * ids). Core pages also get an H1, real copy and plain <a href> links in
+ * <main id="seo-content">, which sits outside #root so createRoot does not
+ * remove it. The app paints an opaque shell over that main after the first frame.
  *
  * HARD RULE: no player names. Copy here is static or built from set metadata
  * (name, year, brand, sport, card count) only. server/tests/seoPages.test.ts
@@ -15,6 +16,31 @@ import { expansionTargetById } from "../services/baseballExpansion/registry";
 import { isKnownSpaRoute } from "@shared/spaRoutes";
 import { isMaskedSetCoverUrl, setCoverSrcSet, setCoverVariantUrl, SET_COVER_SIZES } from "@shared/setCoverUrl";
 
+/** Same src, srcset and sizes the masked-cover <img> renders. Version only when every slot has one. */
+function coverLcpAttrs(url: string, version: string | undefined): { src: string; srcset: string; sizes: string } {
+  return {
+    src: setCoverVariantUrl(url, 240, version),
+    srcset: setCoverSrcSet(url, version),
+    sizes: SET_COVER_SIZES,
+  };
+}
+
+function coverSlotVersion(set: Pick<SeoSet, "coverUrls" | "coverVersions"> | undefined, index: number): string | undefined {
+  const urls = set?.coverUrls;
+  const versions = set?.coverVersions;
+  if (!urls || !versions || versions.length !== urls.length) return undefined;
+  return versions[index];
+}
+
+function coverPreloadTag(attrs: { src: string; srcset: string; sizes: string }): string {
+  return `<link rel="preload" as="image" href="${attrs.src}" imagesrcset="${attrs.srcset}" imagesizes="${attrs.sizes}" fetchpriority="high" crossorigin="anonymous" referrerpolicy="no-referrer" />`;
+}
+
+function coverImgTag(attrs: { src: string; srcset: string; sizes: string }, opts: { priority: boolean; alt: string; style: string }): string {
+  const priority = opts.priority ? ' fetchpriority="high"' : ' fetchpriority="low" loading="lazy"';
+  return `<img src="${attrs.src}" srcset="${attrs.srcset}" sizes="${attrs.sizes}" width="250" height="350" alt="${opts.alt}" crossorigin="anonymous" referrerpolicy="no-referrer" decoding="async"${priority} style="${opts.style}" />`;
+}
+
 /**
  * The first /sets row's masked covers as server HTML, so the LCP image paints
  * before the app boots. Same URLs, srcset and CORS mode as the app's <img>, so
@@ -24,28 +50,42 @@ export function firstRowCoverStrip(sets: SeoSet[]): string {
   const first = sets[0];
   const urls = first?.coverUrls ?? [];
   if (!urls.length || !urls.every(isMaskedSetCoverUrl)) return "";
-  const versions = first.coverVersions && first.coverVersions.length === urls.length ? first.coverVersions : undefined;
   const alt = `Masked ${esc(first.setName)} card`;
-  const imgs = urls.map((u, i) => {
-    const v = versions?.[i];
-    const priority = i === 0 ? ' fetchpriority="high"' : ' fetchpriority="low" loading="lazy"';
-    return `<img src="${setCoverVariantUrl(u, 240, v)}" srcset="${setCoverSrcSet(u, v)}" sizes="${SET_COVER_SIZES}" width="250" height="350" alt="${alt}" crossorigin="anonymous" referrerpolicy="no-referrer" decoding="async"${priority} style="flex:0 0 32%;width:32%;max-width:160px;height:auto;margin-right:-12%;border-radius:3px" />`;
-  }).join("");
+  const imgs = urls.map((u, i) => coverImgTag(coverLcpAttrs(u, coverSlotVersion(first, i)), {
+    priority: i === 0,
+    alt,
+    style: "flex:0 0 32%;width:32%;max-width:160px;height:auto;margin-right:-12%;border-radius:3px",
+  })).join("");
   return `<div aria-hidden="true" style="display:flex;overflow:hidden;padding:8px 0">${imgs}</div>`;
 }
 
-/** Same URL, CORS mode, and referrer policy as the homepage GameCard <img>. */
+/** Same URL, CORS mode, and referrer policy as the homepage GameCard <img>. No srcset: the card has none. */
 export function homeHeroCoverPreload(): string {
   return `<link rel="preload" as="image" href="${HOME_HERO_COVER_PATH}" fetchpriority="high" crossorigin="anonymous" referrerpolicy="no-referrer" />`;
+}
+
+/** The homepage LCP <img>. src is the preload href. The card does not use srcset. */
+export function homeHeroCoverImg(): string {
+  return `<img src="${HOME_HERO_COVER_PATH}" alt="" width="250" height="350" fetchpriority="high" decoding="async" crossorigin="anonymous" referrerpolicy="no-referrer" style="width:min(92vw,420px);height:auto;aspect-ratio:2.5/3.5;display:block" />`;
 }
 
 /** One high-priority preload for a set's first masked cover. Extra slots stay off this list so they do not compete with LCP. */
 export function firstCoverPreload(set: Pick<SeoSet, "coverUrls" | "coverVersions"> | undefined): string | null {
   const url = set?.coverUrls?.[0];
   if (!url || !isMaskedSetCoverUrl(url)) return null;
-  const versions = set.coverVersions;
-  const v = versions && versions.length === set.coverUrls!.length ? versions[0] : undefined;
-  return `<link rel="preload" as="image" href="${setCoverVariantUrl(url, 240, v)}" imagesrcset="${setCoverSrcSet(url, v)}" imagesizes="${SET_COVER_SIZES}" fetchpriority="high" crossorigin="anonymous" />`;
+  return coverPreloadTag(coverLcpAttrs(url, coverSlotVersion(set, 0)));
+}
+
+/** The set-page LCP <img>, same src, srcset and sizes as firstCoverPreload. */
+export function firstCoverImg(set: Pick<SeoSet, "coverUrls" | "coverVersions" | "setName"> | undefined): string | null {
+  const url = set?.coverUrls?.[0];
+  if (!url || !isMaskedSetCoverUrl(url)) return null;
+  const alt = set?.setName ? `Masked ${esc(set.setName)} card` : "";
+  return coverImgTag(coverLcpAttrs(url, coverSlotVersion(set, 0)), {
+    priority: true,
+    alt,
+    style: "width:min(70vw,280px);height:auto;display:block",
+  });
 }
 
 /** Preload only the LCP cover of the first /sets row. */
@@ -301,7 +341,11 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
     if (corePath === "/about" && page.main) {
       page.main = page.main.replace("Dave Maloney", '<span id="dave-maloney">Dave Maloney</span>');
     }
-    if (corePath === "/") page.preload = [homeHeroCoverPreload()];
+    if (corePath === "/") {
+      page.preload = [homeHeroCoverPreload()];
+      page.hideLoader = true;
+      if (page.main) page.main = `${homeHeroCoverImg()}${page.main}`;
+    }
     if (corePath === "/sets") {
       // The index data the page fetches on mount, then the first row's covers.
       // The list itself is inlined as JSON (spaIndexHtml), so only the covers are preloaded.
@@ -347,8 +391,13 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
     const built = kit ? kitPage(kit, set.cardCount, `/sets/${set.slug}`) : setPage(set, sets);
     const { withCollectorGuides } = await import("./guidePages");
     const page = withCollectorGuides(built, set, sets);
-    const tag = firstCoverPreload(sets.find((row) => row.id === set.id) ?? set);
+    const coverSet = sets.find((row) => row.id === set.id) ?? set;
+    const tag = firstCoverPreload(coverSet);
+    const img = firstCoverImg(coverSet);
     if (tag) page.preload = [...(page.preload ?? []), tag];
+    if (img && page.main) page.main = `${img}${page.main}`;
+    else if (img) page.body = `${img}${page.body ?? ""}`;
+    page.hideLoader = true;
     return page;
   }
   if (path === "/kit" || path.startsWith("/kit/")) {
@@ -414,11 +463,13 @@ export function renderSeoHtml(html: string, page: SeoPage): string {
   if (page.preload?.length) next = next.replace(/<\/head>/i, `    ${page.preload.join("\n    ")}\n  </head>`);
   if (page.h1 || page.main) {
     const inner = page.main ?? `<h1>${esc(page.h1 ?? "")}</h1>${page.body ?? ""}`;
-    const block = `<main id="seo-content" style="max-width:720px;margin:0 auto;padding:24px 16px;font-family:system-ui,sans-serif;color:hsl(220 10% 75%);line-height:1.5">${inner}</main>`;
-    // After the spinner, still inside #root, so React replaces it on mount.
-    next = next.includes("<!--seo-content-->")
-      ? next.replace("<!--seo-content-->", block)
-      : next.replace(/(<div id="root">)/i, `$1\n      ${block}`);
+    const block = `<main id="seo-content" style="max-width:720px;margin:0 auto;padding:24px 16px;font-family:Inter,system-ui,sans-serif;font-size:18px;color:hsl(220 10% 75%);line-height:1.5">${inner}</main>`;
+    // Outside #root. createRoot replaces #root, which used to delete this text
+    // before the first paint. The shell covers it after that paint.
+    next = next.replace("<!--seo-content-->", "");
+    next = /<div id="root">/i.test(next)
+      ? next.replace(/<div id="root">/i, `${block}\n    <div id="root">`)
+      : next.replace(/<body([^>]*)>/i, `<body$1>\n    ${block}`);
   }
   return next;
 }
