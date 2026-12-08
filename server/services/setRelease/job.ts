@@ -204,7 +204,9 @@ async function ensurePlayable(set: ReleaseSetTarget, item: ReleaseChecklistCard)
     imageUrl: item.imageUrl,
     category: set.sport,
     isPlayable: false,
-    contentVerified: false,
+    // false means a failed silhouette scan and the public count excludes it.
+    // This row has not been scanned. null is pending and stays eligible.
+    contentVerified: null,
     quarantineStatus: "OK",
     proposedUnplayable: false,
     imageReviewStatus: "unreviewed",

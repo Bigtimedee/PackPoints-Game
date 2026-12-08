@@ -50,7 +50,8 @@ vi.mock("../masking/maskCardImage", async () => {
 });
 
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
-import { adminSetReleaseCards, adminSetReleaseJobs, adminSetReleaseManifests, gameSets, playableCards } from "@shared/schema";
+import { adminSetCardReviews, adminSetLifecycles, adminSetReleaseCards, adminSetReleaseJobs, adminSetReleaseManifests, discoveryCohortMembers, discoveryCohorts, expansionReleaseManifests, expansionReleaseMembers, gameSets, playableCards } from "@shared/schema";
+import { eligibleCountsForSetIds } from "../services/playableSetEligibility";
 import { TOPPS_1988_REGIONS, TOPPS_1988_REVIEWED_SOURCES, TOPPS_1988_SET_ID } from "../masking/topps1988Geometry";
 import { MASK_LAYOUT_SET_IDS } from "../masking/maskProfiles";
 import { assessExistingReadyMask } from "../services/setRelease/readyMask";
@@ -98,7 +99,7 @@ function deps(cards: ReleaseChecklistCard[], mutate?: (deps: ReleaseDeps) => voi
 beforeAll(async () => {
   fixture.pg = new PGlite();
   fixture.db = drizzle(fixture.pg, { schema });
-  for (const table of [gameSets, playableCards]) {
+  for (const table of [gameSets, playableCards, adminSetLifecycles, adminSetCardReviews, discoveryCohorts, discoveryCohortMembers, expansionReleaseManifests, expansionReleaseMembers]) {
     const config = getTableConfig(table);
     const cols = config.columns.map((col) => `"${col.name}" ${col.getSQLType()}${col.primary ? " PRIMARY KEY" : ""}`);
     await fixture.pg.exec(`CREATE TABLE "${config.name}" (${cols.join(",")})`);
@@ -343,6 +344,36 @@ describe("compare-and-set publish", () => {
     expect(match?.blockedReason).toBe("before-bad");
     expect(match?.proposedUnplayable).toBe(false);
     expect(match?.quarantineStatus).toBe("OK");
+  });
+
+  it("publishes a set whose cards were inserted as failed scans", async () => {
+    const jobId = await prepared();
+    await fixture.db!.update(playableCards).set({ contentVerified: false, isPlayable: false });
+    const rows = await fixture.db!.select().from(adminSetReleaseCards);
+    const passIds = rows.filter((row) => row.status === "pass").map((row) => row.cardId!);
+    const heldIds = rows.filter((row) => row.status === "held").map((row) => row.cardId!);
+    expect(passIds.length).toBeGreaterThan(0);
+    expect(heldIds.length).toBeGreaterThan(0);
+    const before = await eligibleCountsForSetIds([setId]);
+    expect(before.get(setId)).toBe(0);
+    const published = await publishReleaseJob({ jobId, expectedVersion: 0, actor: "admin" }, {
+      countEligible: async (id) => (await eligibleCountsForSetIds([id])).get(id) ?? 0,
+      maskServed: async (id) => passIds.includes(id),
+      afterChange: async () => undefined,
+      dealableIds: async () => [],
+      writeRefusal: () => undefined,
+      clearRefusal: () => undefined,
+    });
+    expect(published.ok).toBe(true);
+    if (!published.ok) return;
+    expect(published.verification.cardCount).toBe(passIds.length);
+    expect(published.verification.manifestCount).toBe(passIds.length);
+    const after = await fixture.db!.select().from(playableCards);
+    for (const id of passIds) expect(after.find((row) => row.id === id)?.contentVerified).toBe(true);
+    for (const id of heldIds) {
+      expect(after.find((row) => row.id === id)?.contentVerified).toBe(false);
+      expect(after.find((row) => row.id === id)?.isPlayable).toBe(false);
+    }
   });
 
   it("refuses to demote a card that is dealable now", async () => {

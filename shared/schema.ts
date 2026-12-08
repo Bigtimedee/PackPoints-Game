@@ -5123,6 +5123,7 @@ export const adminSetReleaseCards = pgTable("admin_set_release_cards", {
     blockedReason: string | null;
     quarantineStatus: string;
     proposedUnplayable: boolean;
+    contentVerified?: boolean | null;
   } | null>(),
   attempt: integer("attempt").notNull().default(0),
   updatedAt: timestamptz("updated_at").notNull().defaultNow(),
