@@ -88,11 +88,7 @@ describe("SEO pages", () => {
       expect(words).toBeGreaterThanOrEqual(url.startsWith("/sets/") ? 120 : 150);
       expect(words).toBeLessThanOrEqual(400);
       expect((main.match(/<a href="\/[^"]*"/g) || []).length).toBeGreaterThanOrEqual(3);
-      // Approved collector FAQ copy uses little, key, and black. Those words are also pool surnames.
-      const allowed = url === "/sets/1986-topps-baseball-2b77043a" || url === "/sets/1987-topps-baseball-37fd025d"
-        ? new Set(["little", "key", "black"])
-        : new Set<string>();
-      expect(surnameHits(html).filter((hit) => !allowed.has(hit))).toEqual([]);
+      expect(surnameHits(html)).toEqual([]);
       expect(html).not.toMatch(/[\u2013\u2014]/);
       expect(html).not.toMatch(/Goldin/i);
     });
