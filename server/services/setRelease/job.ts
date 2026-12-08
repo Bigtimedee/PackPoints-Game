@@ -10,6 +10,7 @@ import { expansionTargetById, expansionTargetBySlug, isDaily5ExpansionExcluded, 
 import { diskIsFull } from "./disk";
 import { judgeMaskedLeak } from "./leakCheck";
 import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_REGIONS } from "../../masking/donruss1988Geometry";
+import { TOPPS_1991_PROFILE_ID, TOPPS_1991_REGIONS } from "../../masking/topps1991Geometry";
 import { isDefaultBottomPlaque } from "../../masking/maskProfiles";
 import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab, regionsCoverNameBox, sameMaskRegions, type NameOcrBox } from "./nameRegion";
 import { ocrNamePlate } from "./plateOcr";
@@ -285,13 +286,21 @@ async function processCard(jobId: string, set: ReleaseSetTarget, item: ReleaseCh
       return;
     }
     const dedicated = dedicatedNameRegions(profile);
-    const confirming = profile.id === DONRUSS_1988_PROFILE_ID ? DONRUSS_1988_REGIONS.map((region) => ({ ...region })) : null;
+    const confirming = profile.id === DONRUSS_1988_PROFILE_ID
+      ? DONRUSS_1988_REGIONS.map((region) => ({ ...region }))
+      : profile.id === TOPPS_1991_PROFILE_ID
+        ? TOPPS_1991_REGIONS.map((region) => ({ ...region }))
+        : null;
     let boxes = facts.boxes;
     if (confirming && !boxes.some((box) => nameTokenHits(item.player, box.text))) {
-      try {
-        boxes = boxes.concat(await ocrNamePlate(bytes, confirming[0]!));
-      } catch {
-        boxes = facts.boxes;
+      for (const region of confirming) {
+        try {
+          const extra = await ocrNamePlate(bytes, region);
+          boxes = boxes.concat(extra);
+          if (extra.some((box) => nameTokenHits(item.player, box.text))) break;
+        } catch {
+          // keep whatever boxes were already read
+        }
       }
     }
     const detected = detectNameMask({

@@ -1,0 +1,23 @@
+[
+  {
+    "file": "griffey.jpg",
+    "player": "Ken Griffey Jr.",
+    "number": "790",
+    "width": 520,
+    "height": 694
+  },
+  {
+    "file": "griffey-allstar.jpg",
+    "player": "Ken Griffey Jr.",
+    "number": "392",
+    "width": 520,
+    "height": 712
+  },
+  {
+    "file": "ryan.jpg",
+    "player": "Nolan Ryan",
+    "number": "1",
+    "width": 520,
+    "height": 710
+  }
+]
