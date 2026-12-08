@@ -35,7 +35,7 @@ export function buildLlmsTxt(sets: Pick<SeoSet, "slug" | "setName">[]): string {
     "## Play",
     "",
     `- [Home](${ORIGIN}/): start playing`,
-    `- [Daily 5](${ORIGIN}/daily): today's five card puzzle`,
+    `- [Daily 5](${ORIGIN}/daily): a five-card guess-the-player puzzle`,
     `- [How to play](${ORIGIN}/how-to-play): rules and scoring`,
     `- [Points and rebates](${ORIGIN}/points): how points become cashback`,
     `- [Sets](${ORIGIN}/sets): every playable card set`,

@@ -4,7 +4,7 @@ const ID = "2b77043a-6583-4d79-b59d-d2ab20291a17";
 const cover = `/api/sets/${ID}/covers/0`;
 
 vi.mock("../services/publicSets", () => ({
-  listIntegratedPublicSets: async () => [
+  listPublicSetCatalog: async () => [
     { id: ID, setName: "1986 Topps Baseball", year: 1986, brand: "Topps", sport: "baseball", cardCount: 407, coverCardUrls: [cover], coverVersions: ["abcdef012345"] },
   ],
 }));

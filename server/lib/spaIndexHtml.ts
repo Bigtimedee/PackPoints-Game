@@ -3,6 +3,7 @@
  */
 import { injectPlaySetsOgHtml, isPlaySetsHtmlPath } from "./playSetsOg";
 import { injectSpaRouteMeta } from "./routeOg";
+import { seoSetsFromCatalog } from "./publicSetCatalog";
 import { renderSeoHtml, resolveSeoPage, type SeoDeps, type SeoSet } from "./seoPages";
 
 let setsCache: { at: number; sets: SeoSet[] } | null = null;
@@ -10,18 +11,10 @@ const SETS_TTL_MS = 5 * 60 * 1000;
 
 async function listSeoSets(): Promise<SeoSet[]> {
   if (setsCache && Date.now() - setsCache.at < SETS_TTL_MS) return setsCache.sets;
-  const [{ listIntegratedPublicSets }, { setShareSlug }, { applySetDisplayTitle }] = await Promise.all([
-    import("../services/publicSets"), import("../contentFactory/makerShareSlug"), import("@shared/setDisplayOverride"),
-  ]);
-  const rows = await listIntegratedPublicSets({ limit: 200, offset: 0 });
-  const sets = rows.map((r: any) => toSeoSet(r, setShareSlug, applySetDisplayTitle));
+  const { listPublicSetCatalog } = await import("../services/publicSets");
+  const sets = seoSetsFromCatalog(await listPublicSetCatalog());
   setsCache = { at: Date.now(), sets };
   return sets;
-}
-
-function toSeoSet(r: any, setShareSlug: (n: string, id: string) => string, applySetDisplayTitle: (id: string, n: string) => string): SeoSet {
-    const setName = applySetDisplayTitle(r.id, r.setName);
-    return { id: r.id, setName, year: r.year ?? null, brand: r.brand ?? null, sport: r.sport ?? null, cardCount: Number(r.cardCount) || 0, slug: setShareSlug(setName, r.id), coverUrls: r.coverCardUrls ?? [], coverVersions: r.coverVersions };
 }
 
 /**
@@ -51,10 +44,10 @@ export function warmSetsIndexPayload(): void {
 }
 
 async function loadSetsIndexPayload(): Promise<{ sets: any[]; coversDisabled?: boolean }> {
-  const [{ listIntegratedPublicSets }, { setsCoversDisabled }] = await Promise.all([
+  const [{ listPublicSetCatalog }, { setsCoversDisabled }] = await Promise.all([
     import("../services/publicSets"), import("./setsCoversDisabled"),
   ]);
-  const sets = await listIntegratedPublicSets({ limit: 50, offset: 0 });
+  const sets = await listPublicSetCatalog();
   const payload = setsCoversDisabled() ? { sets, coversDisabled: true } : { sets };
   setsPayloadCache = { at: Date.now(), payload };
   return payload;
@@ -121,10 +114,7 @@ async function decorateSpaIndexPageRaw(html: string, url: string): Promise<{ htm
           setsIndexPayload(),
           new Promise<never>((_, reject) => setTimeout(() => reject(new Error("sets payload slow")), 400).unref?.()),
         ]);
-        const [{ setShareSlug }, { applySetDisplayTitle }] = await Promise.all([
-          import("../contentFactory/makerShareSlug"), import("@shared/setDisplayOverride"),
-        ]);
-        const sets = payload.sets.map((r) => toSeoSet(r, setShareSlug, applySetDisplayTitle));
+        const sets = seoSetsFromCatalog(payload.sets);
         deps = { ...deps, listSets: async () => sets };
         inline = `<script type="application/json" id="pp-sets-data">${JSON.stringify(payload).replace(/</g, "\\u003c")}</script>`;
       } catch { inline = ""; }

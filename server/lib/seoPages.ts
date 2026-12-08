@@ -62,12 +62,20 @@ const KIT_SET_BY_ID = new Map(KIT_SETS.filter((k) => k.setId).map((k) => [String
 
 export const PLAYABLE_SET_TOKEN = "{{playableSetCount}}";
 /** Fill the live count of publicly playable sets (held sets are already excluded by listSets). */
+const EMPTY_SET_COUNT_REWRITES: Array<[string, string]> = [
+  ["Right now {{playableSetCount}} integrated sets are open for free play.", "Pick any open set for free play."],
+  ["covers {{playableSetCount}} integrated sets", "covers every open integrated set"],
+  ["There are {{playableSetCount}} integrated sets", "The open integrated sets are"],
+  ["from {{playableSetCount}} integrated sets", "from the open integrated sets"],
+];
+
 export function applyPlayableSetCount(k: SeoKitPage, liveSets: number): SeoKitPage {
   const raw = JSON.stringify(k);
   if (!raw.includes(PLAYABLE_SET_TOKEN)) return k;
-  const filled = liveSets > 0
-    ? raw.split(PLAYABLE_SET_TOKEN).join(String(liveSets))
-    : raw.replace(/Right now \{\{playableSetCount\}\} of the 12 integrated sets are open for free play\./g, "Pick any open set for free play.");
+  if (liveSets > 0) return JSON.parse(raw.split(PLAYABLE_SET_TOKEN).join(String(liveSets))) as SeoKitPage;
+  let filled = raw;
+  for (const [from, to] of EMPTY_SET_COUNT_REWRITES) filled = filled.split(from).join(to);
+  if (filled.includes(PLAYABLE_SET_TOKEN)) filled = filled.split(PLAYABLE_SET_TOKEN).join("the open");
   return JSON.parse(filled) as SeoKitPage;
 }
 

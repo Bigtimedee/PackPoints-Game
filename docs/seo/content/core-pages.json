@@ -163,7 +163,7 @@
       "title": "Daily 5: A Daily Sports Card Guessing Game | PackPTS",
       "description": "Five real sports cards, names masked, the same for everyone and new every day. Name the players, keep your streak, and earn points. Free.",
       "h1": "Daily 5: The Wordle for Baseball Cards. Guess the Player From the Card.",
-      "answer": "The Daily 5 on PackPTS is a free daily guess-the-player game played with real trading cards. Every day, everyone gets the same five cards with the player's name masked, and you pick each player from four choices. It runs in your browser, covers 12 integrated sets, and correct answers earn points toward eBay cashback.",
+      "answer": "The Daily 5 on PackPTS is a free daily guess-the-player game played with real trading cards. Every day, everyone gets the same five cards with the player's name masked, and you pick each player from four choices. It runs in your browser, covers {{playableSetCount}} integrated sets, and correct answers earn points toward eBay cashback.",
       "body": "",
       "faq": [
         [
@@ -188,7 +188,7 @@
         ],
         [
           "Which sets are in the game?",
-          "There are 12 integrated sets across baseball, basketball and football, including 1986 Topps, 1987 Topps, 1988 Topps and 1987 Donruss Baseball."
+          "There are {{playableSetCount}} integrated sets across baseball, basketball and football, including 1986 Topps, 1987 Topps, 1988 Topps and 1987 Donruss Baseball."
         ]
       ],
       "links": [
@@ -310,7 +310,7 @@
                 "name": "Which sets are in the game?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "There are 12 integrated sets across baseball, basketball and football, including 1986 Topps, 1987 Topps, 1988 Topps and 1987 Donruss Baseball."
+                  "text": "There are {{playableSetCount}} integrated sets across baseball, basketball and football, including 1986 Topps, 1987 Topps, 1988 Topps and 1987 Donruss Baseball."
                 }
               }
             ]
@@ -325,7 +325,7 @@
         "Read the uniform, the border, the photo and the stance, then pick the player from four choices.",
         "Every right answer earns points. Sign in to save your points and your streak.",
         "Share your score. Your friends play the exact same five cards that day.",
-        "A new hand is dealt every day. Want more? Right now {{playableSetCount}} of the 12 integrated sets are open for free play."
+        "A new hand is dealt every day. Want more? Right now {{playableSetCount}} integrated sets are open for free play."
       ],
       "table": {
         "heading": "How the Daily 5 compares",
@@ -354,7 +354,7 @@
           ],
           [
             "Players",
-            "Players on cards from 12 integrated sets (baseball, basketball, football)",
+            "Players on cards from {{playableSetCount}} integrated sets (baseball, basketball, football)",
             "MLB players",
             "Active MLB players",
             "Players Fever Baseball tracks; Saturdays are prospects"
@@ -385,7 +385,7 @@
             "Points toward eBay cashback",
             "None stated",
             "None stated",
-            "None for players (Fever earns eBay Partner commission on card links)"
+            "None for players"
           ]
         ]
       }
