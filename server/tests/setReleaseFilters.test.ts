@@ -3,6 +3,8 @@ import { readFileSync } from "fs";
 import { classifySource, MIN_SHORT_SIDE } from "../services/setRelease/quality";
 import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab } from "../services/setRelease/nameRegion";
 import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_REGIONS, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
+import { TOPPS_1991_PROFILE_ID, TOPPS_1991_REGIONS, TOPPS_1991_SET_ID } from "../masking/topps1991Geometry";
+import { maskBandFailure } from "../masking/maskBandLimit";
 import { DONRUSS_1987_PROFILE_ID, getMaskProfile, isDefaultBottomPlaque } from "../masking/maskProfiles";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
 import { judgeMaskedLeak } from "../services/setRelease/leakCheck";
@@ -137,6 +139,49 @@ describe("name region", () => {
     });
     expect(photo).toEqual({ ok: false, reason: "name_not_detected" });
   });
+  it("keeps the 1991 Topps plates and accepts a surname on either one", () => {
+    const profile = getMaskProfile("1991 Topps Baseball", TOPPS_1991_SET_ID);
+    expect(profile.id).toBe(TOPPS_1991_PROFILE_ID);
+    expect(profile.regions).toEqual(TOPPS_1991_REGIONS);
+    expect(isDefaultBottomPlaque(profile.regions)).toBe(false);
+    expect(maskBandFailure(profile.regions)).toBeNull();
+    const plate = TOPPS_1991_REGIONS.map((region) => ({ ...region }));
+    const bottom = detectNameMask({
+      boxes: [{ text: "GRIFFEY", x: 180, y: 980, w: 240, h: 36 }],
+      imageWidth: 791,
+      imageHeight: 1055,
+      playerName: "Ken Griffey",
+      profileAnchor: "bottom",
+      year: 1991,
+      brand: "Topps",
+      confirmingRegions: plate,
+    });
+    expect(bottom.ok).toBe(true);
+    if (!bottom.ok) return;
+    expect(bottom.regions).toEqual(plate);
+    const side = detectNameMask({
+      boxes: [{ text: "RYAN", x: 690, y: 420, w: 28, h: 160 }],
+      imageWidth: 771,
+      imageHeight: 1052,
+      playerName: "Nolan Ryan",
+      profileAnchor: "bottom",
+      year: 1991,
+      brand: "Topps",
+      confirmingRegions: plate,
+    });
+    expect(side.ok).toBe(true);
+    const photo = detectNameMask({
+      boxes: [{ text: "GRIFFEY", x: 200, y: 400, w: 180, h: 40 }],
+      imageWidth: 791,
+      imageHeight: 1055,
+      playerName: "Ken Griffey",
+      profileAnchor: "bottom",
+      year: 1991,
+      brand: "Topps",
+      confirmingRegions: plate,
+    });
+    expect(photo).toEqual({ ok: false, reason: "name_not_detected" });
+  });
 });
 
 describe("masked leak check", () => {
@@ -145,7 +190,7 @@ describe("masked leak check", () => {
   it("holds a masked image that still shows the player name", () => {
     const verdict = judgeMaskedLeak({
       words: [{ text: "GRIFFEY", x: 20, y: 400, w: 80, h: 16 }],
-      playerName: "Ken Griffey Jr.",
+      playerName: "Ken Griffey",
       signature: "Griffey",
       regions,
       nameBox: box,
@@ -155,7 +200,7 @@ describe("masked leak check", () => {
   it("holds when the mask misses the detected name box", () => {
     expect(judgeMaskedLeak({
       words: [],
-      playerName: "Ken Griffey Jr.",
+      playerName: "Ken Griffey",
       regions: [{ xPct: 0, yPct: 84, wPct: 100, hPct: 16, type: "blur" }],
       nameBox: box,
     })).toEqual({ pass: false, reason: "name_box_uncovered" });
