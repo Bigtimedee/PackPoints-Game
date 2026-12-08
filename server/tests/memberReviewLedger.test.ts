@@ -64,11 +64,21 @@ async function resetSet(setId: string): Promise<void> {
 
 describe("held member review ledger", () => {
   const previous = process.env.COVER_QA_TOKEN;
+  let unlockExpansionFixtures: (() => Promise<void>) | null = null;
+
+  beforeAll(async () => {
+    const { lockExpansionFixtures } = await import("./expansionFixtureLock");
+    unlockExpansionFixtures = await lockExpansionFixtures();
+  });
 
   afterAll(async () => {
     if (previous === undefined) delete process.env.COVER_QA_TOKEN;
     else process.env.COVER_QA_TOKEN = previous;
-    await resetSet(SET);
+    try {
+      await resetSet(SET);
+    } finally {
+      if (unlockExpansionFixtures) await unlockExpansionFixtures();
+    }
   });
 
   it("keeps an unreviewed hold closed and imports only that exact member after a review", async () => {

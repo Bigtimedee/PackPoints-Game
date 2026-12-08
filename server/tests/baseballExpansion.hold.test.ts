@@ -40,8 +40,11 @@ const FALLBACK = "229f0379-aa56-40a8-abe3-1af217a397e8";
 const TOKEN = "held-prep-evidence-token";
 let base = "";
 let server: ReturnType<typeof createServer> | null = null;
+let unlockExpansionFixtures: (() => Promise<void>) | null = null;
 
 beforeAll(async () => {
+  const { lockExpansionFixtures } = await import("./expansionFixtureLock");
+  unlockExpansionFixtures = await lockExpansionFixtures();
   process.env.COVER_QA_TOKEN = TOKEN;
   for (const target of targets) {
     await insertIntegratedGameSet({
@@ -127,6 +130,7 @@ afterAll(async () => {
   await refreshHeldSets();
   if (process.env.COVER_QA_TOKEN === TOKEN) delete process.env.COVER_QA_TOKEN;
   await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()));
+  if (unlockExpansionFixtures) await unlockExpansionFixtures();
 });
 
 describe("16 missing sets stay held and unreachable", () => {
