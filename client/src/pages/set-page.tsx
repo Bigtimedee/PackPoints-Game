@@ -257,6 +257,8 @@ export function SetDetailView({ set }: { set: SetDetail }) {
               shareImageUrl={set.shareImageUrl}
               cardUrls={coverCardUrls}
               caption
+              loading="eager"
+              priority
             />
 
             <section className="space-y-3">

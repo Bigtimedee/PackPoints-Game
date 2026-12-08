@@ -1,6 +1,7 @@
 /** robots.txt and sitemap.xml (SEO_PLAN.md P0). */
 import type { Express, Request, Response } from "express";
 import { defaultSeoDeps } from "../lib/spaIndexHtml";
+import { registerIndexNowRoute } from "../lib/indexNow";
 import { ORIGIN, type SeoSet } from "../lib/seoPages";
 
 export const ROBOTS_TXT = [
@@ -55,6 +56,7 @@ export function buildLlmsTxt(sets: Pick<SeoSet, "slug" | "setName">[]): string {
 }
 
 export function registerSeoRoutes(app: Express): void {
+  registerIndexNowRoute(app);
   app.get("/robots.txt", (_req: Request, res: Response) => {
     res.setHeader("Cache-Control", "public, max-age=3600");
     res.type("text/plain; charset=utf-8").send(ROBOTS_TXT);

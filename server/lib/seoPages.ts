@@ -28,7 +28,8 @@ export function firstRowCoverStrip(sets: SeoSet[]): string {
   const alt = `Masked ${esc(first.setName)} card`;
   const imgs = urls.map((u, i) => {
     const v = versions?.[i];
-    return `<img src="${setCoverVariantUrl(u, 240, v)}" srcset="${setCoverSrcSet(u, v)}" sizes="${SET_COVER_SIZES}" width="250" height="350" alt="${alt}" crossorigin="anonymous" referrerpolicy="no-referrer" decoding="async"${i === 0 ? ' fetchpriority="high"' : ""} style="flex:0 0 32%;width:32%;max-width:160px;height:auto;margin-right:-12%;border-radius:3px" />`;
+    const priority = i === 0 ? ' fetchpriority="high"' : ' fetchpriority="low" loading="lazy"';
+    return `<img src="${setCoverVariantUrl(u, 240, v)}" srcset="${setCoverSrcSet(u, v)}" sizes="${SET_COVER_SIZES}" width="250" height="350" alt="${alt}" crossorigin="anonymous" referrerpolicy="no-referrer" decoding="async"${priority} style="flex:0 0 32%;width:32%;max-width:160px;height:auto;margin-right:-12%;border-radius:3px" />`;
   }).join("");
   return `<div aria-hidden="true" style="display:flex;overflow:hidden;padding:8px 0">${imgs}</div>`;
 }
@@ -38,16 +39,19 @@ export function homeHeroCoverPreload(): string {
   return `<link rel="preload" as="image" href="${HOME_HERO_COVER_PATH}" fetchpriority="high" crossorigin="anonymous" referrerpolicy="no-referrer" />`;
 }
 
-/** Preload the first /sets row's masked covers with the same srcset/sizes the <img> uses. */
+/** One high-priority preload for a set's first masked cover. Extra slots stay off this list so they do not compete with LCP. */
+export function firstCoverPreload(set: Pick<SeoSet, "coverUrls" | "coverVersions"> | undefined): string | null {
+  const url = set?.coverUrls?.[0];
+  if (!url || !isMaskedSetCoverUrl(url)) return null;
+  const versions = set.coverVersions;
+  const v = versions && versions.length === set.coverUrls!.length ? versions[0] : undefined;
+  return `<link rel="preload" as="image" href="${setCoverVariantUrl(url, 240, v)}" imagesrcset="${setCoverSrcSet(url, v)}" imagesizes="${SET_COVER_SIZES}" fetchpriority="high" crossorigin="anonymous" />`;
+}
+
+/** Preload only the LCP cover of the first /sets row. */
 export function firstRowCoverPreloads(sets: SeoSet[]): string[] {
-  const first = sets[0];
-  const urls = first?.coverUrls ?? [];
-  if (!urls.length || !urls.every(isMaskedSetCoverUrl)) return [];
-  const versions = first.coverVersions && first.coverVersions.length === urls.length ? first.coverVersions : undefined;
-  return urls.map((u, i) => {
-    const v = versions?.[i];
-    return `<link rel="preload" as="image" href="${setCoverVariantUrl(u, 240, v)}" imagesrcset="${setCoverSrcSet(u, v)}" imagesizes="${SET_COVER_SIZES}" fetchpriority="high" crossorigin="anonymous" />`;
-  });
+  const tag = firstCoverPreload(sets[0]);
+  return tag ? [tag] : [];
 }
 import { SPA_ROUTE_META } from "./routeOg";
 import { renderSeoKitMain, replaceJsonLd, applyLiveCardCount, type SeoKitPage } from "./playSetsHtml";
@@ -291,8 +295,9 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
   if (path === "/daily5") return redirect("/daily");
   const corePath = path;
   const core = KIT_CORE_BY_PATH.get(corePath);
-  if (core) {
+    if (core) {
     const page = kitPage(core, undefined, undefined, sets.length);
+    if (corePath === "/daily") page.hideLoader = true;
     if (corePath === "/about" && page.main) {
       page.main = page.main.replace("Dave Maloney", '<span id="dave-maloney">Dave Maloney</span>');
     }
@@ -341,7 +346,10 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
     const kit = KIT_SET_BY_ID.get(String(set.id));
     const built = kit ? kitPage(kit, set.cardCount, `/sets/${set.slug}`) : setPage(set, sets);
     const { withCollectorGuides } = await import("./guidePages");
-    return withCollectorGuides(built, set, sets);
+    const page = withCollectorGuides(built, set, sets);
+    const tag = firstCoverPreload(sets.find((row) => row.id === set.id) ?? set);
+    if (tag) page.preload = [...(page.preload ?? []), tag];
+    return page;
   }
   if (path === "/kit" || path.startsWith("/kit/")) {
     return {

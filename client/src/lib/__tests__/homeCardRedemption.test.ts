@@ -5,13 +5,13 @@ const home = readFileSync(new URL("../../pages/home.tsx", import.meta.url), "utf
 const covers = readFileSync(new URL("../../../../server/services/setCovers.ts", import.meta.url), "utf8");
 describe("home reuses gameplay and explains redemption", () => {
   it("uses GameCard and the scan-specific bake plan without a raw image fallback", () => {
-    expect(home).toContain('<GameCard imageUrl={cover.imageUrl} maskPlan={cover.maskPlan}');
+    expect(home).toContain('<GameCard imageUrl={imageUrl} maskPlan={maskPlan}');
     expect(home).toContain("HOME_HERO_COVER_PATH");
     expect(home).not.toContain('from "@/pages/game"');
     expect(home).not.toContain("createObjectURL");
     expect(home).toContain('/plaque?retry=');
     expect(home).not.toContain('X-Mask-Plan');
-    expect(home).toContain('if (!maskPlan) throw');
+    expect(home).toContain('if (!plan) throw new Error("Cover plan unavailable")');
     expect(home).not.toContain('<img');
     expect(covers).not.toContain('X-Mask-Plan"');
     expect(covers).toContain('res.json({ maskPlan, options })');

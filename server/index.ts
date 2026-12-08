@@ -586,6 +586,9 @@ app.use((req, res, next) => {
     console.error("[PinnedCovers] boot log failed");
   });
   if (process.env.NODE_ENV !== "test") startSetCoverWarmer();
+  if (process.env.NODE_ENV === "production") {
+    void import("./lib/indexNow").then(({ startIndexNowOnce }) => startIndexNowOnce()).catch(() => {});
+  }
   if (process.env.NODE_ENV !== "test") {
     // Keep the inlined /sets payload warm so /sets HTML never waits on the list query.
     void import("./lib/spaIndexHtml").then(({ warmSetsIndexPayload }) => {
