@@ -41,13 +41,15 @@ export interface PublishPorts {
   countEligible(setId: string): Promise<number>;
   maskServed(cardId: string): Promise<boolean>;
   afterChange(setId: string): Promise<void>;
+  /** Cards eligibleDealFilter would deal from this set before this publish. */
+  dealableIds(setId: string): Promise<string[]>;
+  writeRefusal(cardId: string, reason: string): void;
+  clearRefusal(cardId: string): void;
 }
 
-interface PlayableFlag {
-  id: string;
+interface PriorFlags {
   isPlayable: boolean;
   blockedReason: string | null;
-  contentVerified: boolean | null;
   quarantineStatus: string;
   proposedUnplayable: boolean;
 }
@@ -74,16 +76,21 @@ async function verifyRelease(setId: string, passIds: string[], heldIds: string[]
   return { ok, cardCount, manifestCount: passIds.length, passSample, heldSample };
 }
 
-async function restoreFlags(flags: PlayableFlag[]): Promise<void> {
-  for (const flag of flags) {
+async function restorePriorFlags(jobId: string): Promise<void> {
+  const rows = await db.select({
+    cardId: adminSetReleaseCards.cardId,
+    priorFlags: adminSetReleaseCards.priorFlags,
+  }).from(adminSetReleaseCards).where(eq(adminSetReleaseCards.jobId, jobId));
+  for (const row of rows) {
+    const flags = row.priorFlags;
+    if (!row.cardId || !flags) continue;
     await db.update(playableCards).set({
-      isPlayable: flag.isPlayable,
-      blockedReason: flag.blockedReason,
-      contentVerified: flag.contentVerified,
-      quarantineStatus: flag.quarantineStatus,
-      proposedUnplayable: flag.proposedUnplayable,
+      isPlayable: flags.isPlayable,
+      blockedReason: flags.blockedReason,
+      quarantineStatus: flags.quarantineStatus,
+      proposedUnplayable: flags.proposedUnplayable,
       updatedAt: new Date(),
-    }).where(eq(playableCards.id, flag.id));
+    }).where(eq(playableCards.id, row.cardId));
   }
 }
 
@@ -97,6 +104,7 @@ export async function publishReleaseJob(input: {
   }
   const [job] = await db.select().from(adminSetReleaseJobs).where(eq(adminSetReleaseJobs.id, input.jobId)).limit(1);
   if (!job) return { ok: false, code: "not_found", error: "Preparation job not found", rolledBack: false };
+  if (job.status === "refused") return { ok: false, code: "prepare_refused", error: job.error ?? "Prepare refused this set. Publish cannot proceed.", rolledBack: false };
   if (job.status !== "complete") return { ok: false, code: "not_ready", error: "Import is still running", rolledBack: false };
   if (isDaily5ExpansionExcluded(job.setId)) {
     return { ok: false, code: "ud_stopped", error: "1991 Upper Deck stays blocked", rolledBack: false };
@@ -107,17 +115,19 @@ export async function publishReleaseJob(input: {
   if (pass.length === 0) return { ok: false, code: "no_passing_cards", error: "No passing cards to publish", rolledBack: false };
   const passIds = pass.map((card) => card.cardId!);
   const heldIds = held.map((card) => card.cardId!);
+  const dealable = new Set(await ports.dealableIds(job.setId));
+  const demotions = heldIds.filter((id) => dealable.has(id));
+  if (demotions.length > 0) {
+    return {
+      ok: false,
+      code: "would_demote_dealable",
+      error: `Publish refused: ${demotions.length} held card${demotions.length === 1 ? "" : "s"} ${demotions.length === 1 ? "is" : "are"} dealable now. Publish will not remove a live card.`,
+      rolledBack: false,
+    };
+  }
   const [setRow] = await db.select({ sport: gameSets.sport }).from(gameSets).where(eq(gameSets.id, job.setId)).limit(1);
   const covers = coverIdsForRelease(passIds, job.setId);
   const sha = membershipSha(passIds);
-  const flags = await db.select({
-    id: playableCards.id,
-    isPlayable: playableCards.isPlayable,
-    blockedReason: playableCards.blockedReason,
-    contentVerified: playableCards.contentVerified,
-    quarantineStatus: playableCards.quarantineStatus,
-    proposedUnplayable: playableCards.proposedUnplayable,
-  }).from(playableCards).where(inArray(playableCards.id, [...passIds, ...heldIds]));
 
   const wrote = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT id FROM game_sets WHERE id = ${job.setId} FOR UPDATE`);
@@ -127,6 +137,25 @@ export async function publishReleaseJob(input: {
     )).for("update").limit(1);
     const current = active?.version ?? 0;
     if (current !== input.expectedVersion) return { mismatch: true as const };
+    const currentFlags = await tx.select({
+      id: playableCards.id,
+      isPlayable: playableCards.isPlayable,
+      blockedReason: playableCards.blockedReason,
+      quarantineStatus: playableCards.quarantineStatus,
+      proposedUnplayable: playableCards.proposedUnplayable,
+    }).from(playableCards).where(inArray(playableCards.id, [...passIds, ...heldIds]));
+    for (const flag of currentFlags) {
+      const priorFlags: PriorFlags = {
+        isPlayable: flag.isPlayable,
+        blockedReason: flag.blockedReason,
+        quarantineStatus: flag.quarantineStatus,
+        proposedUnplayable: flag.proposedUnplayable,
+      };
+      await tx.update(adminSetReleaseCards).set({ priorFlags }).where(and(
+        eq(adminSetReleaseCards.jobId, job.id),
+        eq(adminSetReleaseCards.cardId, flag.id),
+      ));
+    }
     if (active) {
       await tx.update(adminSetReleaseManifests).set({ revokedAt: new Date() }).where(eq(adminSetReleaseManifests.id, active.id));
     }
@@ -173,6 +202,9 @@ export async function publishReleaseJob(input: {
   const verification = await verifyRelease(job.setId, passIds, heldIds, ports);
   await db.update(adminSetReleaseManifests).set({ verification }).where(eq(adminSetReleaseManifests.id, wrote.manifestId));
   if (verification.ok) {
+    for (const card of held) {
+      if (card.cardId) ports.writeRefusal(card.cardId, card.reason ?? "held");
+    }
     return { ok: true, version: wrote.version, count: passIds.length, rolledBack: false, verification };
   }
 
@@ -189,7 +221,10 @@ export async function publishReleaseJob(input: {
     }
     return true;
   });
-  if (rolled) await restoreFlags(flags);
+  if (rolled) {
+    await restorePriorFlags(job.id);
+    for (const cardId of heldIds) ports.clearRefusal(cardId);
+  }
   await ports.afterChange(job.setId);
   return {
     ok: false,

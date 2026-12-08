@@ -5,6 +5,8 @@
  */
 import type { MaskRegion } from "@shared/schema";
 import { anyRegionCoversPoint } from "@shared/maskGeometry";
+import { DONRUSS_1987_PROFILE_ID } from "../../masking/maskProfiles";
+import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../../masking/topps1988Geometry";
 import { nameTokenHits } from "./text";
 
 export interface NameOcrBox {
@@ -23,6 +25,24 @@ export interface NameBoxPct {
 }
 
 export type ReleaseAnchor = "top" | "bottom" | "both";
+
+/** Exact reviewed geometry. OCR does not replace these regions. */
+export function dedicatedNameRegions(profile: { id: string; regions?: MaskRegion[] | null }): MaskRegion[] | null {
+  if (profile.id === TOPPS_1988_PROFILE_ID) return TOPPS_1988_REGIONS.map((region) => ({ ...region }));
+  if (profile.id === DONRUSS_1987_PROFILE_ID) {
+    return [{ xPct: 0, yPct: 84, wPct: 100, hPct: 16, type: "blur", radiusPct: 0 }];
+  }
+  return null;
+}
+
+export function sameMaskRegions(left: MaskRegion[], right: MaskRegion[]): boolean {
+  if (left.length !== right.length) return false;
+  return left.every((region, index) => {
+    const other = right[index];
+    if (!other) return false;
+    return region.xPct === other.xPct && region.yPct === other.yPct && region.wPct === other.wPct && region.hPct === other.hPct && region.type === other.type;
+  });
+}
 
 export function releaseAnchor(profileAnchor: ReleaseAnchor, year: number, brand: string): ReleaseAnchor {
   if (profileAnchor === "top" || profileAnchor === "both") return profileAnchor;
@@ -98,7 +118,14 @@ export function detectNameMask(input: {
   profileAnchor: ReleaseAnchor;
   year: number;
   brand: string;
+  dedicatedRegions?: MaskRegion[] | null;
 }): { ok: true; regions: MaskRegion[]; nameBox: NameBoxPct } | { ok: false; reason: "name_not_detected" } {
+  if (input.dedicatedRegions && input.dedicatedRegions.length > 0) {
+    const nameBox = union(input.dedicatedRegions.map((region) => ({
+      xPct: region.xPct, yPct: region.yPct, wPct: region.wPct, hPct: region.hPct,
+    })));
+    return { ok: true, regions: input.dedicatedRegions, nameBox };
+  }
   const width = input.imageWidth;
   const height = input.imageHeight;
   if (!(width > 0) || !(height > 0)) return { ok: false, reason: "name_not_detected" };

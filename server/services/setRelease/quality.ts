@@ -1,6 +1,12 @@
 /** Automated source-image filters for the two-click set release. Pure. */
 
-export const MIN_SHORT_SIDE = 600;
+/**
+ * Short-side floor for a new scan. 600 rejected live 1988 Topps scans.
+ * The 1988 recrop keeps a printed card and only scales a result that is
+ * narrower than 360 (`maskSourceOverrides.ts`), which is also the 1986
+ * Topps source-aspect minimum width. That is the stored-scan floor.
+ */
+export const MIN_SHORT_SIDE = 360;
 export const PLACEHOLDER_BYTE_LIMIT = 2500;
 
 export type QualityReason =
@@ -22,6 +28,8 @@ export interface SourceFacts {
   supplierSet?: string | null;
   supplierYear?: number | null;
   supplierBrand?: string | null;
+  /** An approved current mask already proves the scan is a real card. */
+  skipSizeCheck?: boolean;
 }
 
 const PLACEHOLDER_URL = /placeholder|no[-_]?image|silhouette|generic[-_]?card|coming[-_]?soon|blank[-_]?card|unavailable/i;
@@ -69,7 +77,8 @@ export function classifySource(input: SourceFacts): { ok: true } | { ok: false; 
   }
   const width = input.width;
   const height = input.height;
-  if (!(width > 0) || !(height > 0) || Math.min(width, height) < MIN_SHORT_SIDE) {
+  if (!(width > 0) || !(height > 0)) return { ok: false, reason: "too_small" };
+  if (!input.skipSizeCheck && Math.min(width, height) < MIN_SHORT_SIDE) {
     return { ok: false, reason: "too_small" };
   }
   // Two portrait cards stacked (front over back) are much taller than one card.

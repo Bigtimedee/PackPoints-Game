@@ -5117,6 +5117,13 @@ export const adminSetReleaseCards = pgTable("admin_set_release_cards", {
   nameBox: jsonb("name_box"),
   maskFilename: text("mask_filename"),
   insertedByJob: boolean("inserted_by_job").notNull().default(false),
+  /** Playable flags captured before publish changes the row. Rollback restores this object. */
+  priorFlags: jsonb("prior_flags").$type<{
+    isPlayable: boolean;
+    blockedReason: string | null;
+    quarantineStatus: string;
+    proposedUnplayable: boolean;
+  } | null>(),
   attempt: integer("attempt").notNull().default(0),
   updatedAt: timestamptz("updated_at").notNull().defaultNow(),
 }, (table) => [

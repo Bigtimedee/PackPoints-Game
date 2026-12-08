@@ -11,11 +11,12 @@ import { validRequestId } from "../services/setLifecycleCore";
 import { MASKED_CARDS_DIR } from "../masking/maskPlanStore";
 import { eligibleCountsForSetIds } from "../services/playableSetEligibility";
 import { publicMaskDenyReason, invalidatePublicMaskSetCache } from "../services/publicMaskGate";
+import { clearMaskFailureSidecar, writeMaskFailureSidecar } from "../masking/maskReadySidecar";
 import { invalidateReleasedCoverCache } from "../services/setCovers";
 import { refreshHeldSets } from "../config/heldSets";
 import { resolveReleaseSet, startReleaseJob } from "../services/setRelease/job";
 import { publishReleaseJob, type PublishPorts } from "../services/setRelease/publish";
-import { productionReleaseDeps } from "../services/setRelease/runtime";
+import { productionReleaseDeps, releaseDealableIds } from "../services/setRelease/runtime";
 
 const actor = (req: Request) => (req.user as { claims?: { sub?: string } } | undefined)?.claims?.sub
   || (req.session as { localUserId?: string } | undefined)?.localUserId
@@ -36,6 +37,9 @@ function productionPorts(): PublishPorts {
       invalidateReleasedCoverCache(setId);
       await refreshHeldSets();
     },
+    dealableIds: releaseDealableIds,
+    writeRefusal: (cardId, reason) => writeMaskFailureSidecar(cardId, reason),
+    clearRefusal: (cardId) => clearMaskFailureSidecar(cardId),
   };
 }
 
