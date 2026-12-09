@@ -1335,6 +1335,7 @@ Generate unique values with `openssl rand -hex 32`. Set in Railway â†’ Service â
 ### Payments (Required for store/marketplace functionality)
 | Variable | Purpose |
 |----------|---------|
+| `STRIPE_BANK_PAYOUTS_ENABLED` | Bank payouts and the switch that turns off automatic eBay cashback. Unset or any value other than `true` leaves payouts at 404 and leaves eBay cashback automatic. | unset |
 | `STRIPE_PUBLISHABLE_KEY` | Stripe public key (client-side) |
 | `INTERNAL_API_KEY` | Internal API authentication for wallet operations |
 | `OUTBOUND_SECRET` | HMAC signing for affiliate outbound links |

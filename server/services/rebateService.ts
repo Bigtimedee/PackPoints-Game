@@ -1014,6 +1014,10 @@ export async function processEpnPostback(query: {
       !existing.itemId || canonicalEbayItem(existing.itemId) !== matchedItemId) {
     throw new Error("EPN transaction replay does not match original evidence");
   }
+  const { bankPayoutsEnabled } = await import("./bankPayouts");
+  if (bankPayoutsEnabled()) {
+    return { ok: true, grants: [] };
+  }
   const grants = await rebateService.grantFromEpnPostback({
     customId: click.customId!, attributedPurchaseId: existing.id, userId: click.userId,
     listingId: click.listingId, outboundClickId: click.id, salePriceCents,
