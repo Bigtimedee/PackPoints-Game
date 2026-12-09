@@ -15,6 +15,7 @@ import { TOPPS_1991_PROFILE_ID, TOPPS_1991_SET_ID } from "../masking/topps1991Ge
 import { FLEER_1988_PROFILE_ID, FLEER_1988_SET_ID } from "../masking/fleer1988Geometry";
 import { FLEER_1990_PROFILE_ID, FLEER_1990_SET_ID } from "../masking/fleer1990Geometry";
 import { FLEER_1991_PROFILE_ID, FLEER_1991_SET_ID } from "../masking/fleer1991Geometry";
+import { DONRUSS_1986_PROFILE_ID, DONRUSS_1986_SET_ID } from "../masking/donruss1986Geometry";
 import { getMaskProfile, profileIsRegistered } from "../masking/maskProfiles";
 import { expansionSetIsCleared } from "../services/baseballExpansion/perCardRelease";
 import { missingExpansionTargets } from "../services/baseballExpansion/registry";
@@ -157,6 +158,7 @@ describe("16 missing sets stay held and unreachable", () => {
         [FLEER_1988_SET_ID, FLEER_1988_PROFILE_ID],
         [FLEER_1990_SET_ID, FLEER_1990_PROFILE_ID],
         [FLEER_1991_SET_ID, FLEER_1991_PROFILE_ID],
+        [DONRUSS_1986_SET_ID, DONRUSS_1986_PROFILE_ID],
       ]);
       if (profiled.has(target.id)) {
         expect(holdReasonForIdentity(identity)).toBe(AWAITING_DESIGN_CLEARANCE_REASON);
