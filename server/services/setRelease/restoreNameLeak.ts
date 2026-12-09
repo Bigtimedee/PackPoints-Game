@@ -194,9 +194,11 @@ export async function restoreFalseNameLeaks(): Promise<{ checked: number; restor
   const candidates = await listNameLeakCandidates();
   const decision = await selectNameLeakRestores(candidates, inspectBakedCard);
   if (decision.restore.length > 0) await applyNameLeakRestores(decision.restore);
-  return {
+  const result = {
     checked: candidates.length,
     restored: decision.restore.map((card) => card.cardId),
     kept: decision.keep.map((card) => card.cardId),
   };
+  console.log(`[MaskCheck] name-leak checked=${result.checked} restored=${result.restored.length} kept=${result.kept.length}`);
+  return result;
 }
