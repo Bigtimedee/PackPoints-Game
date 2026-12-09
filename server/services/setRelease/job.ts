@@ -12,6 +12,7 @@ import { judgeMaskedLeak } from "./leakCheck";
 import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_REGIONS } from "../../masking/donruss1988Geometry";
 import { TOPPS_1991_PROFILE_ID, TOPPS_1991_REGIONS } from "../../masking/topps1991Geometry";
 import { FLEER_1988_PROFILE_ID, FLEER_1988_REGIONS } from "../../masking/fleer1988Geometry";
+import { FLEER_1990_PROFILE_ID, FLEER_1990_REGIONS } from "../../masking/fleer1990Geometry";
 import { isDefaultBottomPlaque } from "../../masking/maskProfiles";
 import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab, platesCoveringNameBox, regionsCoverNameBox, sameMaskRegions, type NameOcrBox } from "./nameRegion";
 import { ocrNamePlate } from "./plateOcr";
@@ -293,7 +294,9 @@ async function processCard(jobId: string, set: ReleaseSetTarget, item: ReleaseCh
         ? TOPPS_1991_REGIONS.map((region) => ({ ...region }))
         : profile.id === FLEER_1988_PROFILE_ID
           ? FLEER_1988_REGIONS.map((region) => ({ ...region }))
-          : null;
+          : profile.id === FLEER_1990_PROFILE_ID
+            ? FLEER_1990_REGIONS.map((region) => ({ ...region }))
+            : null;
     let boxes = facts.boxes;
     if (confirming && !boxes.some((box) => nameTokenHits(item.player, box.text))) {
       for (const region of confirming) {

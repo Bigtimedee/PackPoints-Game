@@ -13,6 +13,7 @@ import { AWAITING_DESIGN_CLEARANCE_REASON, CLEARED_SET_IDS, holdReasonForIdentit
 import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
 import { TOPPS_1991_PROFILE_ID, TOPPS_1991_SET_ID } from "../masking/topps1991Geometry";
 import { FLEER_1988_PROFILE_ID, FLEER_1988_SET_ID } from "../masking/fleer1988Geometry";
+import { FLEER_1990_PROFILE_ID, FLEER_1990_SET_ID } from "../masking/fleer1990Geometry";
 import { getMaskProfile, profileIsRegistered } from "../masking/maskProfiles";
 import { expansionSetIsCleared } from "../services/baseballExpansion/perCardRelease";
 import { missingExpansionTargets } from "../services/baseballExpansion/registry";
@@ -149,14 +150,15 @@ describe("16 missing sets stay held and unreachable", () => {
       expect(isHeldSet(target.id)).toBe(true);
       const profile = getMaskProfile(target.identity.setName, target.id);
       expect(profile.id).not.toBe("1989-upper-deck");
-      if (target.id === DONRUSS_1988_SET_ID || target.id === TOPPS_1991_SET_ID || target.id === FLEER_1988_SET_ID) {
+      const profiled = new Map<string, string>([
+        [DONRUSS_1988_SET_ID, DONRUSS_1988_PROFILE_ID],
+        [TOPPS_1991_SET_ID, TOPPS_1991_PROFILE_ID],
+        [FLEER_1988_SET_ID, FLEER_1988_PROFILE_ID],
+        [FLEER_1990_SET_ID, FLEER_1990_PROFILE_ID],
+      ]);
+      if (profiled.has(target.id)) {
         expect(holdReasonForIdentity(identity)).toBe(AWAITING_DESIGN_CLEARANCE_REASON);
-        const expected = target.id === DONRUSS_1988_SET_ID
-          ? DONRUSS_1988_PROFILE_ID
-          : target.id === TOPPS_1991_SET_ID
-            ? TOPPS_1991_PROFILE_ID
-            : FLEER_1988_PROFILE_ID;
-        expect(profile.id).toBe(expected);
+        expect(profile.id).toBe(profiled.get(target.id));
         expect(profile.matched).toBe(true);
         expect(profileIsRegistered(profile, target.id)).toBe(true);
       } else {

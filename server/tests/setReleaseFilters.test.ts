@@ -6,6 +6,7 @@ import { resolveNameMaskPlan } from "../masking/nameLocalization";
 import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_REGIONS, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
 import { TOPPS_1991_PROFILE_ID, TOPPS_1991_REGIONS, TOPPS_1991_SET_ID } from "../masking/topps1991Geometry";
 import { FLEER_1988_PROFILE_ID, FLEER_1988_REGIONS, FLEER_1988_SET_ID } from "../masking/fleer1988Geometry";
+import { FLEER_1990_PROFILE_ID, FLEER_1990_REGIONS, FLEER_1990_SET_ID } from "../masking/fleer1990Geometry";
 import { maskBandFailure } from "../masking/maskBandLimit";
 import { DONRUSS_1987_PROFILE_ID, getMaskProfile, isDefaultBottomPlaque } from "../masking/maskProfiles";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
@@ -287,6 +288,43 @@ describe("name region", () => {
     expect(missed.regions).toEqual([]);
     const fleerBox = { xPct: 10, yPct: 8, wPct: 30, hPct: 4 };
     expect(platesCoveringNameBox([...FLEER_1988_REGIONS], fleerBox)).toEqual([FLEER_1988_REGIONS[0]]);
+  });
+  it("paints only the 1990 Fleer plate that holds the surname", () => {
+    const profile = getMaskProfile("1990 Fleer Baseball", FLEER_1990_SET_ID);
+    expect(profile.id).toBe(FLEER_1990_PROFILE_ID);
+    expect(profile.regions).toEqual(FLEER_1990_REGIONS);
+    expect(maskBandFailure(profile.regions)).toBeNull();
+    const bottom = resolveNameMaskPlan({
+      playerName: "Ken Griffey",
+      setHint: "1990 Fleer Baseball",
+      gameSetId: FLEER_1990_SET_ID,
+      words: [{ text: "GRIFFEY", x: 140, y: 630, w: 160, h: 36 }],
+      imageWidth: 520,
+      imageHeight: 720,
+    });
+    expect(bottom.namePlateUnresolved).toBe(false);
+    expect(bottom.regions).toEqual([FLEER_1990_REGIONS[0]]);
+    expect(maskBandFailure(bottom.regions)).toBeNull();
+    const side = resolveNameMaskPlan({
+      playerName: "Chuck McElroy",
+      setHint: "1990 Fleer Baseball",
+      gameSetId: FLEER_1990_SET_ID,
+      words: [{ text: "MCELROY", x: 24, y: 180, w: 28, h: 220 }],
+      imageWidth: 520,
+      imageHeight: 885,
+    });
+    expect(side.namePlateUnresolved).toBe(false);
+    expect(side.regions).toEqual([FLEER_1990_REGIONS[1]]);
+    const missed = resolveNameMaskPlan({
+      playerName: "Ken Griffey",
+      setHint: "1990 Fleer Baseball",
+      gameSetId: FLEER_1990_SET_ID,
+      words: [{ text: "GRIFFEY", x: 180, y: 300, w: 160, h: 36 }],
+      imageWidth: 520,
+      imageHeight: 720,
+    });
+    expect(missed.namePlateUnresolved).toBe(true);
+    expect(missed.regions).toEqual([]);
   });
 });
 

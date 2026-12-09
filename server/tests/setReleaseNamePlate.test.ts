@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { DONRUSS_1988_REGIONS, DONRUSS_1988_SET_ID } from "../masking/donruss1988Geometry";
 import { TOPPS_1991_REGIONS, TOPPS_1991_SET_ID } from "../masking/topps1991Geometry";
 import { FLEER_1988_REGIONS, FLEER_1988_SET_ID } from "../masking/fleer1988Geometry";
+import { FLEER_1990_REGIONS, FLEER_1990_SET_ID } from "../masking/fleer1990Geometry";
 import { maskBandFailure } from "../masking/maskBandLimit";
 import { maskCardImage } from "../masking/maskCardImage";
 import { recognizeNameWords } from "../masking/ocrRuntime";
@@ -23,7 +24,6 @@ import { AWAITING_DESIGN_CLEARANCE_REASON, heldRecordAfterPublish } from "../con
 const fixtureDir = new URL("./fixtures/release-name/1988-donruss/", import.meta.url);
 
 const skippedSets: Array<[string, string]> = [
-  ["1990 Fleer", "no checklist scan in the repo and no stored image for 7bb0e667-46ce-5cfe-a76c-a51044756725"],
   ["1991 Fleer", "no checklist scan in the repo and no stored image for 49e656e0-3762-5113-82b5-1480f1c77541"],
   ["1986 Donruss", "no checklist scan in the repo and no stored image for c54ed617-573d-5d95-9355-2feea73a7435"],
   ["1990 Donruss", "no checklist scan in the repo and no stored image for 64130c7a-6b1a-533c-9575-1089f7adfdce"],
@@ -178,9 +178,41 @@ describe("release name plate harness", () => {
     }
   }, 120_000);
 
+  it("covers the 1990 Fleer surname on the measured bottom banner", async () => {
+    const dir = new URL("./fixtures/release-name/1990-fleer/", import.meta.url);
+    const manifest = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")) as Array<{ file: string; player: string; number: string; width: number; height: number }>;
+    const plate = FLEER_1990_REGIONS.map((region) => ({ ...region }));
+    const painted: Record<string, typeof plate> = {
+      "griffey.jpg": [plate[0]!],
+      "boggs.jpg": [plate[0]!],
+      "griffey-allstars.jpg": [plate[0]!],
+    };
+    expect(maskBandFailure(plate)).toBeNull();
+    for (const sample of manifest) {
+      const bytes = readFileSync(new URL(sample.file, dir));
+      const baked = await maskCardImage(bytes, sample.player, "1990 Fleer Baseball", {
+        gameSetId: FLEER_1990_SET_ID,
+        imageRotation: 0,
+      });
+      const expected = painted[sample.file];
+      if (!expected) {
+        expect(baked.coverageOk, sample.file).toBe(false);
+        expect(baked.coverageReason, sample.file).toBe("name_plate_unresolved");
+        expect(baked.regions, sample.file).toEqual([]);
+        continue;
+      }
+      expect(baked.coverageOk, `${sample.number} ${sample.player} ${baked.coverageReason}`).toBe(true);
+      expect(maskBandFailure(baked.regions), sample.player).toBeNull();
+      expect(baked.regions, sample.file).toEqual(expected);
+      expect(baked.regions.some((region) => region.wPct < 90), sample.file).toBe(false);
+      const meta = await sharp(baked.maskedBuffer).metadata();
+      const masked = await recognizeNameWords(baked.maskedBuffer, meta.width || sample.width);
+      expect(masked.words.filter((word) => nameTokenHits(sample.player, word.text)), sample.player).toEqual([]);
+    }
+  }, 120_000);
+
   it("skips not-live sets that have no measured scan", () => {
     expect(skippedSets.map(([set]) => set)).toEqual([
-      "1990 Fleer",
       "1991 Fleer",
       "1986 Donruss",
       "1990 Donruss",
