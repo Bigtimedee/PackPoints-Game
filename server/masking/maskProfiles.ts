@@ -10,6 +10,7 @@ import { FLEER_1988_PROFILE_ID, FLEER_1988_REGIONS, FLEER_1988_SET_ID } from "./
 import { FLEER_1990_PROFILE_ID, FLEER_1990_REGIONS, FLEER_1990_SET_ID } from "./fleer1990Geometry";
 import { FLEER_1991_PROFILE_ID, FLEER_1991_REGIONS, FLEER_1991_SET_ID } from "./fleer1991Geometry";
 import { DONRUSS_1986_PROFILE_ID, DONRUSS_1986_REGIONS, DONRUSS_1986_SET_ID } from "./donruss1986Geometry";
+import { DONRUSS_1990_PROFILE_ID, DONRUSS_1990_REGIONS, DONRUSS_1990_SET_ID } from "./donruss1990Geometry";
 
 export type NameAnchor = "top" | "bottom" | "both";
 
@@ -84,6 +85,7 @@ export const MASK_LAYOUT_SET_IDS = {
   donrussBaseball1987: "3ff8de8d-d6f3-4e3a-bd46-1eadb0c787e4",
   donrussBaseball1988: DONRUSS_1988_SET_ID,
   donrussBaseball1986: DONRUSS_1986_SET_ID,
+  donrussBaseball1990: DONRUSS_1990_SET_ID,
   toppsBaseball1991: TOPPS_1991_SET_ID,
   fleerBaseball1988: FLEER_1988_SET_ID,
   fleerBaseball1990: FLEER_1990_SET_ID,
@@ -256,6 +258,14 @@ const donrussBaseball1986 = profile(DONRUSS_1986_PROFILE_ID, "both", [...DONRUSS
   fixedNameBand: true,
 });
 
+/** See donruss1990Geometry.ts. Header script plus the Diamond Kings plaque. Exact, not refit. */
+const donrussBaseball1990 = profile(DONRUSS_1990_PROFILE_ID, "both", [...DONRUSS_1990_REGIONS], {
+  topBandPct: 0.18,
+  bottomBandPct: 0.15,
+  sidewaysFallbackDeg: 0,
+  fixedNameBand: true,
+});
+
 /** See fleer1991Geometry.ts. Top name, Pro-Visions bottom plaque, and both side strips. Exact, not refit. */
 const fleerBaseball1991 = profile(FLEER_1991_PROFILE_ID, "both", [...FLEER_1991_REGIONS], {
   topBandPct: 0.18,
@@ -325,6 +335,7 @@ const sportProfiles: Record<string, MaskProfile> = {
   "baseball|1987|donruss": donrussBaseball1987,
   "baseball|1988|donruss": donrussBaseball1988,
   "baseball|1986|donruss": donrussBaseball1986,
+  "baseball|1990|donruss": donrussBaseball1990,
   "baseball|1991|topps": toppsBaseball1991,
   "baseball|1988|fleer": fleerBaseball1988,
   "baseball|1990|fleer": fleerBaseball1990,
@@ -347,6 +358,7 @@ const setIdProfiles: Record<string, MaskProfile> = {
   [MASK_LAYOUT_SET_IDS.donrussBaseball1987]: donrussBaseball1987,
   [MASK_LAYOUT_SET_IDS.donrussBaseball1988]: donrussBaseball1988,
   [MASK_LAYOUT_SET_IDS.donrussBaseball1986]: donrussBaseball1986,
+  [MASK_LAYOUT_SET_IDS.donrussBaseball1990]: donrussBaseball1990,
   [MASK_LAYOUT_SET_IDS.toppsBaseball1991]: toppsBaseball1991,
   [MASK_LAYOUT_SET_IDS.fleerBaseball1988]: fleerBaseball1988,
   [MASK_LAYOUT_SET_IDS.fleerBaseball1990]: fleerBaseball1990,

@@ -1,0 +1,56 @@
+[
+  {
+    "file": "base-griffey.jpg",
+    "player": "Ken Griffey Jr.",
+    "number": "365",
+    "width": 520,
+    "height": 717,
+    "cardId": "1636050196376x163205900832079870",
+    "description": "Ken Griffey Jr. 1990 Donruss Baseball"
+  },
+  {
+    "file": "base-bonds.jpg",
+    "player": "Barry Bonds",
+    "number": "126",
+    "width": 520,
+    "height": 742,
+    "cardId": "1616258579809x920041002447667200",
+    "description": "Barry Bonds 1990 Donruss Baseball"
+  },
+  {
+    "file": "dk-griffey.jpg",
+    "player": "Ken Griffey Jr.",
+    "number": "4",
+    "width": 520,
+    "height": 713,
+    "cardId": "1668543948970x165844975517614100",
+    "description": "Ken Griffey Jr. 1990 Donruss Diamond Kings Baseball"
+  },
+  {
+    "file": "kings-ryan.jpg",
+    "player": "Nolan Ryan",
+    "number": "665",
+    "width": 835,
+    "height": 1128,
+    "cardId": "1668543831755x872130879811481300",
+    "description": "Nolan Ryan 1990 Donruss King of Kings Baseball"
+  },
+  {
+    "file": "mvp-jackson.jpg",
+    "player": "Bo Jackson",
+    "number": "BC-1",
+    "width": 520,
+    "height": 714,
+    "cardId": "1666306240276x657229508003758100",
+    "description": "Bo Jackson 1990 Donruss MVP Baseball"
+  },
+  {
+    "file": "grand-mcgwire.jpg",
+    "player": "Mark McGwire",
+    "number": "4",
+    "width": 520,
+    "height": 735,
+    "cardId": "1765039938156x966976544828293100",
+    "description": "Mark McGwire 1990 Donruss Grand Slammers Baseball"
+  }
+]
