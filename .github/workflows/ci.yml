@@ -122,7 +122,6 @@ jobs:
       SECRET_SALT: ci-smoke-daily5-salt
       STRIPE_SECRET_KEY: sk_test_ci_smoke
       STRIPE_WEBHOOK_SECRET: whsec_ci_smoke
-      PACKPTS_VOLUME_ROOT: ${{ runner.temp }}/packpts-volume
     steps:
       - uses: actions/checkout@v4
 
@@ -147,6 +146,7 @@ jobs:
         env:
           NODE_ENV: production
           PORT: "5099"
+          PACKPTS_VOLUME_ROOT: ${{ runner.temp }}/packpts-volume
         run: |
           mkdir -p "$PACKPTS_VOLUME_ROOT"
           node dist/index.cjs > "$RUNNER_TEMP/seo-playwright.log" 2>&1 &
