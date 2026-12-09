@@ -319,10 +319,11 @@ export async function logPinnedCoversAtBoot(): Promise<void> {
 
 async function readyCoverCardIds(setIds: string[]): Promise<Map<string, string[]>> {
   const reports = await resolvePinnedCoverReports(setIds);
+  const { adminReleaseCoverIdsBySet } = await import("./setRelease/gate");
+  const released = await adminReleaseCoverIdsBySet(setIds);
   const out = new Map<string, string[]>();
   for (const setId of setIds) {
-    const { adminReleaseCoverIds } = await import("./setRelease/gate");
-    const releasedCovers = await adminReleaseCoverIds(setId);
+    const releasedCovers = released.get(setId);
     if (releasedCovers && releasedCovers.length > 0) {
       out.set(setId, releasedCovers.slice(0, SET_COVER_SLOT_COUNT));
       continue;
