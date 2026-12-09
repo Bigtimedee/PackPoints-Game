@@ -14,6 +14,7 @@ import { cardNotBlockedSql, type BlocklistSqlOpts } from "../lib/cardBlocklist";
 import { maskRefusalStillClearSql, refusedAtCurrentMask } from "../masking/maskDealRefusal";
 import { subsetStillUnverified } from "../masking/subsetQuarantine";
 
+import { dealWitnessSql } from "../masking/dealWitness";
 import { donrussMaskReadySql } from "../masking/donrussReadiness";
 
 import { topps1988MaskReadySql } from "../masking/topps1988Readiness";
@@ -48,6 +49,7 @@ export function eligibleDealFilter(alias: CardAlias, opts?: BlocklistSqlOpts, ig
   return sql`
     ${sql.raw(`${a}.is_playable`)} = true
     AND ${maskNameStillCovered(alias)}
+    AND ${dealWitnessSql(alias)}
     AND ${ignoreLifecycle ? sql`true` : managedSetCardReadySql(alias)}
     AND ${donrussMaskReadySql(alias)}
     AND (${sql.raw(`${a}.content_verified`)} IS NULL OR ${sql.raw(`${a}.content_verified`)} = true)
