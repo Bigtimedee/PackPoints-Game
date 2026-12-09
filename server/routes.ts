@@ -9041,6 +9041,9 @@ export async function registerRoutes(
   });
 
   // Admin: Data Governance report — PII audit, clean/raw split, quality (Prompt 8)
+  const { registerAdminDataRoomRoutes } = await import("./routes/adminDataRoom");
+  registerAdminDataRoomRoutes(app);
+
   app.get("/api/admin/analytics/governance", isAuthenticated, requireAdmin, async (_req, res) => {
     try {
       const { getGovernanceReport } = await import("./services/analytics/governance");
