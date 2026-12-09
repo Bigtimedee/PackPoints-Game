@@ -15,6 +15,7 @@ import { FLEER_1990_PROFILE_ID, FLEER_1990_SET_ID } from "../masking/fleer1990Ge
 import { FLEER_1991_PROFILE_ID, FLEER_1991_SET_ID } from "../masking/fleer1991Geometry";
 import { DONRUSS_1986_PROFILE_ID, DONRUSS_1986_SET_ID } from "../masking/donruss1986Geometry";
 import { DONRUSS_1990_PROFILE_ID, DONRUSS_1990_SET_ID } from "../masking/donruss1990Geometry";
+import { DONRUSS_1991_PROFILE_ID, DONRUSS_1991_SET_ID } from "../masking/donruss1991Geometry";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS, TOPPS_1988_SET_ID } from "../masking/topps1988Geometry";
 import { getMaskProfile, profileIsRegistered } from "../masking/maskProfiles";
 import { replaceLifecycleRegistry } from "../services/setLifecycleRegistry";
@@ -126,6 +127,10 @@ describe("21 baseball targets", () => {
         expect(profileIsRegistered(profile, target.id)).toBe(true);
       } else if (target.id === DONRUSS_1990_SET_ID) {
         expect(profile.id).toBe(DONRUSS_1990_PROFILE_ID);
+        expect(profile.matched).toBe(true);
+        expect(profileIsRegistered(profile, target.id)).toBe(true);
+      } else if (target.id === DONRUSS_1991_SET_ID) {
+        expect(profile.id).toBe(DONRUSS_1991_PROFILE_ID);
         expect(profile.matched).toBe(true);
         expect(profileIsRegistered(profile, target.id)).toBe(true);
       } else {
