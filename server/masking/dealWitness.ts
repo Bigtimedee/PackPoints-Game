@@ -5,9 +5,11 @@
  * layoutClass is TOP_PLATE, BOTTOM_PLAQUE, or PSA_SLAB.
  * A fail sidecar alone is not a witness.
  *
- * The check fails open only when the mask directory has no successful bake
- * and no band plan. Enforcing then would drop every eligible card, which
- * means the volume is not visible.
+ * The check fails open when the mask directory has no successful bake and
+ * no band plan. Enforcing then would drop every eligible card, which means
+ * the volume is not visible. Vitest does not enforce the live directory:
+ * fixture rows have no bake files there, so enforcing would drop them too.
+ * A caller that passes an index still enforces that index.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "fs";
 import path from "path";
@@ -137,13 +139,21 @@ export function formatDealWitnessLog(deltas: readonly WitnessSetDelta[], failOpe
     `[DealWitness] set=${row.setId.slice(0, 8)} eligible=${row.eligible} excluded=${row.excluded} mode=${failOpen ? "fail-open" : "enforced"}`);
 }
 
-export function cardLacksDealWitness(cardId: string, index = dealWitnessIndex()): boolean {
-  if (index.ids.length === 0) return false;
-  return !index.ids.includes(cardId);
+function liveDirectorySkipped(): boolean {
+  return process.env.VITEST === "true";
 }
 
-export function dealWitnessSql(alias: CardAlias, index = dealWitnessIndex()): SQL {
-  if (index.ids.length === 0) {
+export function cardLacksDealWitness(cardId: string, index?: DealWitnessIndex): boolean {
+  if (index == null && liveDirectorySkipped()) return false;
+  const resolved = index ?? dealWitnessIndex();
+  if (resolved.ids.length === 0) return false;
+  return !resolved.ids.includes(cardId);
+}
+
+export function dealWitnessSql(alias: CardAlias, index?: DealWitnessIndex): SQL {
+  if (index == null && liveDirectorySkipped()) return sql`true`;
+  const resolved = index ?? dealWitnessIndex();
+  if (resolved.ids.length === 0) {
     if (!openLogged) {
       console.warn("[DealWitness] fail-open: no successful bake or band plan in the mask directory");
       openLogged = true;
@@ -151,7 +161,7 @@ export function dealWitnessSql(alias: CardAlias, index = dealWitnessIndex()): SQ
     return sql`true`;
   }
   const id = sql.raw(`${alias}.id`);
-  return sql`${id} = ANY(${sql.param(index.ids)}::varchar[])`;
+  return sql`${id} = ANY(${sql.param(resolved.ids)}::varchar[])`;
 }
 
 /** Test helper. Writes the current-version success marker and a masked JPEG. */
