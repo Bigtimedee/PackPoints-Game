@@ -1,5 +1,6 @@
 /** Donruss must never be offered or dealt on the promise of a future bake. */
 import { existsSync, readFileSync, readdirSync } from "fs";
+import { access, readFile, readdir } from "fs/promises";
 import path from "path";
 import { sql, type SQL } from "drizzle-orm";
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
@@ -10,15 +11,70 @@ import { maskReadySidecarDir } from "./maskReadySidecar";
 const DONRUSS_READY_TTL_MS = 30_000;
 let donrussReadyCache: { dir: string; at: number; ids: string[] } | null = null;
 
-/** One pass over the mask directory. Tests always rescan; a request must not. */
+let donrussRefresh: Promise<string[]> | null = null;
+
+/**
+ * Tests always rescan. A request only reads the memory list. A stale list is
+ * returned while one async pass replaces it, so the event loop is not stuck
+ * in readFileSync across the mask directory.
+ */
 export function readyDonrussCardIds(dir = maskReadySidecarDir()): string[] {
+  if (process.env.VITEST === "true") return scanReadyDonrussCardIds(dir);
   const now = Date.now();
-  if (process.env.VITEST !== "true" && donrussReadyCache && donrussReadyCache.dir === dir && now - donrussReadyCache.at < DONRUSS_READY_TTL_MS) {
-    return donrussReadyCache.ids;
+  const hit = donrussReadyCache && donrussReadyCache.dir === dir ? donrussReadyCache : null;
+  if (hit && now - hit.at < DONRUSS_READY_TTL_MS) return hit.ids;
+  void refreshReadyDonrussCardIds(dir);
+  return hit ? hit.ids : [];
+}
+
+/** Async directory pass. Yields between batches so a refresh cannot freeze the process. */
+export function refreshReadyDonrussCardIds(dir = maskReadySidecarDir()): Promise<string[]> {
+  if (donrussRefresh) return donrussRefresh;
+  donrussRefresh = scanReadyDonrussCardIdsAsync(dir).then((ids) => {
+    donrussReadyCache = { dir, at: Date.now(), ids };
+    return ids;
+  }).finally(() => { donrussRefresh = null; });
+  return donrussRefresh;
+}
+
+async function scanReadyDonrussCardIdsAsync(dir: string): Promise<string[]> {
+  let names: string[] = [];
+  try { names = await readdir(dir); } catch { return []; }
+  const suffix = `_${CURRENT_MASK_VERSION}.ok`;
+  const candidates = names.filter((name) => name.endsWith(suffix)).map((name) => name.slice(0, -suffix.length)).filter((id) => /^[a-zA-Z0-9-]+$/.test(id));
+  const ids: string[] = [];
+  for (let i = 0; i < candidates.length; i += 16) {
+    const found = await Promise.all(candidates.slice(i, i + 16).map((id) => donrussPlanOk(dir, id)));
+    for (const id of found) if (id) ids.push(id);
   }
-  const ids = scanReadyDonrussCardIds(dir);
-  if (process.env.VITEST !== "true") donrussReadyCache = { dir, at: now, ids };
   return ids;
+}
+
+async function donrussPlanOk(dir: string, id: string): Promise<string | null> {
+  const stem = path.join(dir, `${id}_${CURRENT_MASK_VERSION}`);
+  try {
+    await readFile(`${stem}.fail`);
+    return null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") return null;
+  }
+  let jpeg = false;
+  for (const rotation of ["", "_r90", "_r180", "_r270"]) {
+    try {
+      await access(path.join(dir, `${id}_${CURRENT_MASK_VERSION}${rotation}.jpg`));
+      jpeg = true;
+      break;
+    } catch { /* missing */ }
+  }
+  if (!jpeg) return null;
+  try {
+    const plan = JSON.parse(await readFile(`${stem}.json`, "utf8"));
+    const [band] = plan.regions ?? [];
+    const ok = plan.maskVersion === CURRENT_MASK_VERSION && plan.layoutClass === "BOTTOM_PLAQUE"
+      && plan.regions.length === 1 && band.xPct === 0 && band.yPct === 84
+      && band.wPct === 100 && band.hPct === 16 && band.type === "blur";
+    return ok ? id : null;
+  } catch { return null; }
 }
 
 function scanReadyDonrussCardIds(dir: string): string[] {

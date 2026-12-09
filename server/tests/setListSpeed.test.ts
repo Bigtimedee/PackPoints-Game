@@ -5,6 +5,8 @@
  */
 import { readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
+import { PUBLIC_SET_CATALOG_LIMIT } from "../lib/publicSetCatalog";
+import { parseSetsListQuery } from "../services/publicSets";
 import { membershipAfterDrop } from "../services/setRelease/manifestLiveCount";
 import { membershipSha } from "../services/setRelease/publish";
 
@@ -20,11 +22,15 @@ describe("set list count", () => {
     const sets = readFileSync(new URL("../services/publicSets.ts", import.meta.url), "utf8");
     const list = sets.slice(sets.indexOf("async function loadIntegratedPublicSets"), sets.indexOf("export async function handlePublicSetsIndex"));
     expect(sets).toContain("publicListCache");
+    expect(sets).toContain("publicListInflight");
+    expect(sets).toContain("startPublicSetListWarmer");
+    expect(parseSetsListQuery({}).limit).toBe(PUBLIC_SET_CATALOG_LIMIT);
     expect(list).toContain("playCountsBySetId");
     expect(list).not.toContain("userSetPlayCountSql");
     const donruss = readFileSync(new URL("../masking/donrussReadiness.ts", import.meta.url), "utf8");
     expect(donruss).toContain("DONRUSS_READY_TTL_MS");
-    expect(donruss).toContain('process.env.VITEST !== "true"');
+    expect(donruss).toContain('process.env.VITEST === "true"');
+    expect(donruss).toContain("refreshReadyDonrussCardIds");
     const covers = readFileSync(new URL("../services/setCovers.ts", import.meta.url), "utf8");
     const ready = covers.slice(covers.indexOf("async function readyCoverCardIds"), covers.indexOf("export interface CoverCandidate"));
     expect(ready).toContain("adminReleaseCoverIdsBySet");

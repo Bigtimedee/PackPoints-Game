@@ -8,7 +8,7 @@ import { toPublicMaskPlan } from "@shared/maskPlan";
 import { createHash, createHmac, randomBytes, randomInt } from "crypto";
 import { getPackptsDayKey } from "@shared/packptsDay";
 import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from "fs";
-import { readFile } from "fs/promises";
+import { readFile, readdir } from "fs/promises";
 import path from "path";
 import type { Request, Response } from "express";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
@@ -81,18 +81,28 @@ export function clearReadyCoverIndexForTests(): void {
   readyIndex = null;
 }
 
+let readyIndexRefresh: Promise<void> | null = null;
+
 export function readyMaskedCardIds(dir = maskReadySidecarDir()): Set<string> {
+  if (process.env.VITEST === "true") return scanReadyMaskedCardIds(dir);
   const now = Date.now();
-  if (readyIndex && readyIndex.dir === dir && now - readyIndex.at < READY_INDEX_TTL_MS) {
-    return readyIndex.ids;
-  }
+  const hit = readyIndex && readyIndex.dir === dir ? readyIndex : null;
+  if (hit && now - hit.at < READY_INDEX_TTL_MS) return hit.ids;
+  void refreshReadyMaskedCardIds(dir);
+  return hit ? hit.ids : new Set();
+}
+
+/** Async rebuild. The request path keeps the previous set instead of readdirSync. */
+export function refreshReadyMaskedCardIds(dir = maskReadySidecarDir()): Promise<void> {
+  if (readyIndexRefresh) return readyIndexRefresh;
+  readyIndexRefresh = scanReadyMaskedCardIdsAsync(dir).finally(() => { readyIndexRefresh = null; });
+  return readyIndexRefresh;
+}
+
+function scanReadyMaskedCardIds(dir: string): Set<string> {
   const ids = new Set<string>();
   let names: string[] = [];
-  try {
-    names = readdirSync(dir);
-  } catch {
-    names = [];
-  }
+  try { names = readdirSync(dir); } catch { names = []; }
   const suffix = `_${CURRENT_MASK_VERSION}.ok`;
   for (const name of names) {
     if (!name.endsWith(suffix)) continue;
@@ -101,8 +111,23 @@ export function readyMaskedCardIds(dir = maskReadySidecarDir()): Set<string> {
     if (!resolveReadyWarmMaskedFile(dir, cardId)) continue;
     ids.add(cardId);
   }
-  readyIndex = { dir, at: now, ids };
+  readyIndex = { dir, at: Date.now(), ids };
   return ids;
+}
+
+async function scanReadyMaskedCardIdsAsync(dir: string): Promise<void> {
+  let names: string[] = [];
+  try { names = await readdir(dir); } catch { names = []; }
+  const suffix = `_${CURRENT_MASK_VERSION}.ok`;
+  const candidates = names.filter((name) => name.endsWith(suffix)).map((name) => name.slice(0, -suffix.length)).filter((id) => id && !id.includes("..") && !id.includes("/") && !id.includes("\\"));
+  const ids = new Set<string>();
+  for (let i = 0; i < candidates.length; i += 8) {
+    for (const cardId of candidates.slice(i, i + 8)) {
+      if (resolveReadyWarmMaskedFile(dir, cardId)) ids.add(cardId);
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  readyIndex = { dir, at: Date.now(), ids };
 }
 
 type CoverRow = {
@@ -664,6 +689,11 @@ async function coverFileBytes(file: string): Promise<Buffer> {
 // so the mask band stays exactly where the bake put it.
 const COVER_VARIANT_MAX = 2000;
 const coverVariants = new Map<string, Promise<Buffer>>();
+/** Width-limited WebP for a cover body, including expansion bytes that are not a sidecar file. */
+export function encodeCoverVariant(buf: Buffer, width: number): Promise<Buffer> {
+  return sharp(buf).resize({ width, withoutEnlargement: true }).webp({ quality: 74, effort: 2 }).toBuffer();
+}
+
 export function coverVariantBytes(file: string, mtimeMs: number, width: number, source: () => Promise<Buffer>): Promise<Buffer> {
   const key = `${file}|${mtimeMs}|${width}`;
   const hit = coverVariants.get(key);
@@ -672,9 +702,7 @@ export function coverVariantBytes(file: string, mtimeMs: number, width: number, 
     coverVariants.set(key, hit);
     return hit;
   }
-  const made = source().then((buf) =>
-    sharp(buf).resize({ width, withoutEnlargement: true }).webp({ quality: 74, effort: 4 }).toBuffer(),
-  );
+  const made = source().then((buf) => encodeCoverVariant(buf, width));
   coverVariants.set(key, made);
   made.catch(() => coverVariants.delete(key));
   while (coverVariants.size > COVER_VARIANT_MAX) {
@@ -867,6 +895,15 @@ export async function handlePublicSetCover(req: Request, res: Response): Promise
     }
 
     if (!file && releasedBytes) {
+      if (webp) {
+        try {
+          const stamp = createHash("sha256").update(releasedBytes).digest("hex").slice(0, 16);
+          const out = await coverVariantBytes(`released:${cardId}:${stamp}`, 0, width!, async () => releasedBytes);
+          res.setHeader("Content-Length", String(out.length));
+          res.end(out);
+          return;
+        } catch { /* full jpeg below */ }
+      }
       if (webp) setCoverHeaders(res, baseEtag, cardId, { versioned: false });
       res.setHeader("Content-Type", "image/jpeg");
       res.setHeader("Content-Length", String(releasedBytes.length));

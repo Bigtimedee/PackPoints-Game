@@ -62,10 +62,10 @@ export interface PublicSetListRow {
 }
 
 export function parseSetsListQuery(query: { limit?: unknown; offset?: unknown }): { limit: number; offset: number } {
-  const limit = Math.min(Number(query.limit) || 20, PUBLIC_SET_CATALOG_LIMIT);
+  const limit = Math.min(Number(query.limit) || PUBLIC_SET_CATALOG_LIMIT, PUBLIC_SET_CATALOG_LIMIT);
   const offset = Number(query.offset) || 0;
   return {
-    limit: limit < 1 ? 20 : limit,
+    limit: limit < 1 ? PUBLIC_SET_CATALOG_LIMIT : limit,
     offset: offset < 0 ? 0 : offset,
   };
 }
@@ -76,25 +76,64 @@ export async function listPublicSetCatalog(): Promise<PublicSetListRow[]> {
 }
 
 /**
- * Cover resolution re-reads every mask plan. The eligible-count cache does not
- * cover that, so back-to-back /api/sets calls stayed at 2–5s. Keep one page.
+ * A stale page is served immediately. One refresh runs in the background.
+ * Publish and quarantine clear the page and start that refresh, so the next
+ * miss waits on the single in-flight load instead of a second 5s scan.
  */
 const PUBLIC_LIST_TTL_MS = 15_000;
 const publicListCache = new Map<string, { at: number; rows: PublicSetListRow[] }>();
+const publicListInflight = new Map<string, Promise<PublicSetListRow[]>>();
+let publicListGeneration = 0;
+
+function publicListKey(opts: { limit: number; offset: number }): string {
+  return `${opts.limit}:${opts.offset}`;
+}
+
+function refreshPublicSetList(opts: { limit: number; offset: number }): Promise<PublicSetListRow[]> {
+  const key = publicListKey(opts);
+  const existing = publicListInflight.get(key);
+  if (existing) return existing;
+  const generation = publicListGeneration;
+  const job = loadIntegratedPublicSets(opts).then((rows) => {
+    if (generation === publicListGeneration) publicListCache.set(key, { at: Date.now(), rows });
+    return rows;
+  }).finally(() => {
+    if (publicListInflight.get(key) === job) publicListInflight.delete(key);
+  });
+  publicListInflight.set(key, job);
+  return job;
+}
 
 export function invalidatePublicSetListCache(): void {
+  publicListGeneration += 1;
   publicListCache.clear();
+  publicListInflight.clear();
+  if (process.env.VITEST === "true") return;
+  void refreshPublicSetList({ limit: PUBLIC_SET_CATALOG_LIMIT, offset: 0 });
 }
 
 export async function listIntegratedPublicSets(opts: { limit: number; offset: number }): Promise<PublicSetListRow[]> {
-  const key = `${opts.limit}:${opts.offset}`;
-  if (process.env.VITEST !== "true") {
-    const hit = publicListCache.get(key);
-    if (hit && Date.now() - hit.at < PUBLIC_LIST_TTL_MS) return hit.rows;
+  if (process.env.VITEST === "true") return loadIntegratedPublicSets(opts);
+  const hit = publicListCache.get(publicListKey(opts));
+  if (hit && Date.now() - hit.at < PUBLIC_LIST_TTL_MS) return hit.rows;
+  if (hit) {
+    void refreshPublicSetList(opts);
+    return hit.rows;
   }
-  const rows = await loadIntegratedPublicSets(opts);
-  if (process.env.VITEST !== "true") publicListCache.set(key, { at: Date.now(), rows });
-  return rows;
+  return refreshPublicSetList(opts);
+}
+
+/** Boot and a timer keep the catalog page warm so a visitor never runs the cold build. */
+export function startPublicSetListWarmer(intervalMs = 10_000): void {
+  const warm = async () => {
+    const { refreshReadyDonrussCardIds } = await import("../masking/donrussReadiness");
+    const { refreshReadyMaskedCardIds } = await import("./setCovers");
+    await refreshReadyDonrussCardIds().catch(() => {});
+    await refreshReadyMaskedCardIds().catch(() => {});
+    await listIntegratedPublicSets({ limit: PUBLIC_SET_CATALOG_LIMIT, offset: 0 });
+  };
+  void warm();
+  setInterval(() => { void warm(); }, intervalMs).unref();
 }
 
 async function loadIntegratedPublicSets(opts: { limit: number; offset: number }): Promise<PublicSetListRow[]> {
