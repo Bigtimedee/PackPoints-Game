@@ -270,6 +270,13 @@ export function startWarmSidecarBackfill(): void {
     } catch (err) {
       console.error("[Startup] FATAL: warm sidecar backfill crashed:", err instanceof Error ? err.message : err);
     } finally {
+      try {
+        const { removeRefusedManifestMembers } = await import("../services/setRelease/manifestLiveCount");
+        const removed = await removeRefusedManifestMembers();
+        if (removed > 0) console.log(`[MaskCheck] manifest members removed=${removed}`);
+      } catch (err) {
+        console.error("[MaskCheck] manifest recount failed", err instanceof Error ? err.message : err);
+      }
       await logEligibleSetCounts().catch((err) => {
         console.error("[MaskCheck] eligible count log failed", err instanceof Error ? err.message : err);
       });

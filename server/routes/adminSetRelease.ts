@@ -9,7 +9,7 @@ import { isAuthenticated } from "../auth";
 import { requireAdmin } from "../auth/requireAdmin";
 import { validRequestId } from "../services/setLifecycleCore";
 import { MASKED_CARDS_DIR } from "../masking/maskPlanStore";
-import { eligibleCountsForSetIds } from "../services/playableSetEligibility";
+import { eligibleCountsForSetIds, invalidateEligibleCountCache } from "../services/playableSetEligibility";
 import { publicMaskDenyReason, invalidatePublicMaskSetCache } from "../services/publicMaskGate";
 import { clearMaskFailureSidecar, writeMaskFailureSidecar } from "../masking/maskReadySidecar";
 import { invalidateReleasedCoverCache } from "../services/setCovers";
@@ -35,6 +35,7 @@ function productionPorts(): PublishPorts {
     afterChange: async (setId) => {
       invalidatePublicMaskSetCache(setId);
       invalidateReleasedCoverCache(setId);
+      invalidateEligibleCountCache(setId);
       await refreshHeldSets();
     },
     dealableIds: releaseDealableIds,

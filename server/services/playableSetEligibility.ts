@@ -73,10 +73,24 @@ export function eligibleDealFilter(alias: CardAlias, opts?: BlocklistSqlOpts, ig
 }
 
 /**
+ * Active admin-release members, matched to the card's own set inside the
+ * subquery. No outer `game_set_id` reference: a correlated `arm.set_id =`
+ * re-scanned that set's members once per card (about 1,600 loops and 32k
+ * buffer reads on the live shelf, ~24s when those pages were not cached).
+ *
  * A discovery cohort may be dealt only from its active release manifest.
  * Live sets have no cohort, so this clause does not change them.
  * An expansion card that is not on that manifest stays out of solo, deal, and cover picks.
  */
+function releasedAdminMemberIds(): SQL {
+  return sql`(
+    SELECT arm.card_id
+    FROM admin_set_release_members arm
+    INNER JOIN admin_set_release_manifests am ON am.id = arm.manifest_id AND am.revoked_at IS NULL
+    INNER JOIN playable_cards released_card ON released_card.id = arm.card_id AND released_card.game_set_id = arm.set_id
+  )`;
+}
+
 export function expansionReleaseDealSql(alias: CardAlias): SQL {
   const id = sql.raw(`${alias}.id`);
   const setId = sql.raw(`${alias}.game_set_id`);
@@ -89,12 +103,7 @@ export function expansionReleaseDealSql(alias: CardAlias): SQL {
       INNER JOIN discovery_cohort_members dm ON dm.member_key = rm.member_key
       WHERE dm.playable_card_id IS NOT NULL
     )
-    OR ${id} IN (
-      SELECT arm.card_id
-      FROM admin_set_release_members arm
-      INNER JOIN admin_set_release_manifests am ON am.id = arm.manifest_id AND am.revoked_at IS NULL
-      WHERE arm.set_id = ${setId}
-    )
+    OR ${id} IN ${releasedAdminMemberIds()}
   )`;
 }
 
@@ -110,12 +119,7 @@ export function adminReleaseDealSql(alias: CardAlias): SQL {
       SELECT 1 FROM admin_set_release_manifests m
       WHERE m.set_id = ${setId} AND m.revoked_at IS NULL
     )
-    OR ${id} IN (
-      SELECT arm.card_id
-      FROM admin_set_release_members arm
-      INNER JOIN admin_set_release_manifests am ON am.id = arm.manifest_id AND am.revoked_at IS NULL
-      WHERE arm.set_id = ${setId}
-    )
+    OR ${id} IN ${releasedAdminMemberIds()}
   )`;
 }
 
@@ -139,11 +143,28 @@ export function eligiblePlayableCardCountSql(): SQL<number> {
  * count per set row, which made /api/sets and /api/playable-sets about 8x
  * slower in production once the card review guard was on.
  * Every requested id is present in the result, 0 when nothing is eligible.
+ * A 15s cache serves the next shelf read. Tests always read the database.
  */
+const ELIGIBLE_COUNT_TTL_MS = 15_000;
+const eligibleCountCache = new Map<string, { at: number; count: number }>();
+
+export function invalidateEligibleCountCache(setId?: string): void {
+  if (!setId) eligibleCountCache.clear();
+  else eligibleCountCache.delete(setId);
+}
+
 export async function eligibleCountsForSetIds(setIds: string[]): Promise<Map<string, number>> {
   const out = new Map<string, number>();
-  for (const id of setIds) out.set(id, 0);
-  if (setIds.length === 0) return out;
+  const now = Date.now();
+  const useCache = process.env.VITEST !== "true";
+  const missing: string[] = [];
+  for (const id of setIds) {
+    const hit = useCache ? eligibleCountCache.get(id) : undefined;
+    if (hit && now - hit.at < ELIGIBLE_COUNT_TTL_MS) out.set(id, hit.count);
+    else missing.push(id);
+  }
+  if (missing.length === 0) return out;
+  for (const id of missing) out.set(id, 0);
   const rows = await db
     .select({
       setId: playableCards.gameSetId,
@@ -152,12 +173,15 @@ export async function eligibleCountsForSetIds(setIds: string[]): Promise<Map<str
     .from(playableCards)
     .innerJoin(gameSets, eq(gameSets.id, playableCards.gameSetId))
     .where(and(
-      inArray(playableCards.gameSetId, setIds),
+      inArray(playableCards.gameSetId, missing),
       eligibleDealFilter("playable_cards"),
       sql`LOWER(playable_cards.category) = LOWER(game_sets.sport)`,
     ))
     .groupBy(playableCards.gameSetId);
   for (const row of rows) out.set(row.setId, Number(row.count) || 0);
+  if (useCache) {
+    for (const id of missing) eligibleCountCache.set(id, { at: now, count: out.get(id) ?? 0 });
+  }
   return out;
 }
 

@@ -1003,6 +1003,8 @@ export async function quarantineUncoveredName(cardId: string, reason: string): P
         updatedAt: new Date(),
       })
       .where(eq(playableCards.id, cardId));
+    const { removeRefusedManifestMembers } = await import("../services/setRelease/manifestLiveCount");
+    await removeRefusedManifestMembers([cardId]);
   } catch (error) {
     console.error(`[MaskingService] Failed to quarantine uncovered name for ${cardId}:`, error);
   }

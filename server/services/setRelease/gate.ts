@@ -3,7 +3,7 @@
  * Sets with no manifest keep their previous rules.
  * 1991 Upper Deck never clears a hold from this table.
  */
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { adminSetReleaseCards, adminSetReleaseManifests, adminSetReleaseMembers } from "@shared/schema";
 import { db } from "../../db";
 import { isDaily5ExpansionExcluded } from "../baseballExpansion/registry";
@@ -30,6 +30,33 @@ export async function adminReleaseClearsHold(setId: string): Promise<boolean> {
   }
 }
 
+function coverIdList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((id): id is string => typeof id === "string" && id.length > 0);
+}
+
+/** One read for the whole shelf. A set with no active manifest is absent. */
+export async function adminReleaseCoverIdsBySet(setIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (setIds.length === 0) return out;
+  try {
+    const rows = await db.select({
+      setId: adminSetReleaseManifests.setId,
+      coverCardIds: adminSetReleaseManifests.coverCardIds,
+    }).from(adminSetReleaseManifests).where(and(
+      inArray(adminSetReleaseManifests.setId, setIds),
+      isNull(adminSetReleaseManifests.revokedAt),
+    ));
+    for (const row of rows) {
+      const ids = coverIdList(row.coverCardIds);
+      if (ids.length > 0) out.set(row.setId, ids);
+    }
+  } catch {
+    return out;
+  }
+  return out;
+}
+
 export async function adminReleaseCoverIds(setId: string): Promise<string[] | null> {
   try {
     const [row] = await db.select({ coverCardIds: adminSetReleaseManifests.coverCardIds }).from(adminSetReleaseManifests).where(and(
@@ -37,7 +64,7 @@ export async function adminReleaseCoverIds(setId: string): Promise<string[] | nu
       isNull(adminSetReleaseManifests.revokedAt),
     )).limit(1);
     if (!row) return null;
-    const ids = Array.isArray(row.coverCardIds) ? row.coverCardIds.filter((id): id is string => typeof id === "string" && id.length > 0) : [];
+    const ids = coverIdList(row.coverCardIds);
     return ids.length > 0 ? ids : null;
   } catch {
     return null;

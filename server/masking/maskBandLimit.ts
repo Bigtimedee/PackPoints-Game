@@ -209,6 +209,8 @@ export function persistMaskBand(cardId: string, reason: MaskBandReason): Promise
           updatedAt: new Date(),
         })
         .where(and(eq(playableCards.id, cardId), eq(playableCards.isPlayable, true)));
+      const { removeRefusedManifestMembers } = await import("../services/setRelease/manifestLiveCount");
+      await removeRefusedManifestMembers([cardId]);
     } catch (error) {
       persistJobs.delete(cardId);
       console.error(`[MaskBand] Failed to record ${reason} for ${cardId}:`, error);
