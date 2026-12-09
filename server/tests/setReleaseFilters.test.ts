@@ -12,6 +12,7 @@ import { DONRUSS_1986_PROFILE_ID, DONRUSS_1986_REGIONS, DONRUSS_1986_SET_ID } fr
 import { DONRUSS_1990_PROFILE_ID, DONRUSS_1990_REGIONS, DONRUSS_1990_SET_ID } from "../masking/donruss1990Geometry";
 import { DONRUSS_1991_PROFILE_ID, DONRUSS_1991_REGIONS, DONRUSS_1991_SET_ID } from "../masking/donruss1991Geometry";
 import { UPPER_DECK_1989_PROFILE_ID, UPPER_DECK_1989_REGIONS, UPPER_DECK_1989_SET_ID } from "../masking/upperDeck1989Geometry";
+import { UPPER_DECK_1990_PROFILE_ID, UPPER_DECK_1990_REGIONS, UPPER_DECK_1990_SET_ID } from "../masking/upperDeck1990Geometry";
 import { maskBandFailure } from "../masking/maskBandLimit";
 import { DONRUSS_1987_PROFILE_ID, getMaskProfile, isDefaultBottomPlaque } from "../masking/maskProfiles";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
@@ -509,6 +510,31 @@ describe("name region", () => {
     const named = getMaskProfile("1989 Upper Deck");
     expect(named.id).toBe("1989-upper-deck");
     expect(named.regions[0]?.yPct).toBe(80);
+  });
+  it("paints the 1990 Upper Deck footer", () => {
+    const profile = getMaskProfile("1990 Upper Deck Baseball", UPPER_DECK_1990_SET_ID);
+    expect(profile.id).toBe(UPPER_DECK_1990_PROFILE_ID);
+    expect(profile.regions).toEqual(UPPER_DECK_1990_REGIONS);
+    expect(maskBandFailure(profile.regions)).toBeNull();
+    const footer = resolveNameMaskPlan({
+      playerName: "Nolan Ryan",
+      setHint: "1990 Upper Deck Baseball",
+      gameSetId: UPPER_DECK_1990_SET_ID,
+      words: [{ text: "RYAN", x: 40, y: 670, w: 200, h: 28 }],
+      imageWidth: 520,
+      imageHeight: 720,
+    });
+    expect(footer.namePlateUnresolved).toBe(false);
+    expect(footer.regions).toEqual(UPPER_DECK_1990_REGIONS.map((region) => ({ ...region })));
+    const off = resolveNameMaskPlan({
+      playerName: "Nolan Ryan",
+      setHint: "1990 Upper Deck Baseball",
+      gameSetId: UPPER_DECK_1990_SET_ID,
+      words: [{ text: "RYAN", x: 160, y: 200, w: 180, h: 40 }],
+      imageWidth: 520,
+      imageHeight: 720,
+    });
+    expect(off.namePlateUnresolved).toBe(true);
   });
 });
 
