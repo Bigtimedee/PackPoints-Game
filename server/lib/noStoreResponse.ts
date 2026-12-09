@@ -1,13 +1,13 @@
 /**
  * Responses that must not be reused from a browser cache, a 304, or the
- * Railway edge. `private` and `no-store` are the directives the edge treats
- * as uncacheable. Conditional validators are stripped so Express cannot
+ * Railway edge. `private`, `no-store`, and `s-maxage=0` are the directives a
+ * shared cache treats as uncacheable. Conditional validators are stripped so Express cannot
  * answer If-None-Match / If-Modified-Since with an empty 304.
  */
 
 import type { Request, Response } from "express";
 
-export const NO_STORE_CACHE_CONTROL = "private, no-store, no-cache, must-revalidate";
+export const NO_STORE_CACHE_CONTROL = "private, no-store, no-cache, must-revalidate, s-maxage=0";
 export const ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable";
 /** express.static default when maxAge is 0. Revalidates with ETag / Last-Modified. */
 export const REVALIDATE_CACHE_CONTROL = "public, max-age=0";

@@ -9,12 +9,14 @@ import { renderSeoHtml, resolveSeoPage, type SeoDeps, type SeoSet } from "./seoP
 
 let setsCache: { at: number; sets: SeoSet[] } | null = null;
 const SETS_TTL_MS = 5 * 60 * 1000;
+let setsDocumentGeneration = 0;
 
 async function listSeoSets(): Promise<SeoSet[]> {
   if (setsCache && Date.now() - setsCache.at < SETS_TTL_MS) return setsCache.sets;
+  const generation = setsDocumentGeneration;
   const { listPublicSetCatalog } = await import("../services/publicSets");
   const sets = seoSetsFromCatalog(await listPublicSetCatalog());
-  setsCache = { at: Date.now(), sets };
+  if (generation === setsDocumentGeneration) setsCache = { at: Date.now(), sets };
   return sets;
 }
 
@@ -26,17 +28,38 @@ async function listSeoSets(): Promise<SeoSet[]> {
 let setsPayloadCache: { at: number; payload: { sets: any[]; coversDisabled?: boolean } } | null = null;
 const SETS_PAYLOAD_TTL_MS = 30_000;
 let setsPayloadInflight: Promise<{ sets: any[]; coversDisabled?: boolean }> | null = null;
+
+function trackSetsPayload(job: Promise<{ sets: any[]; coversDisabled?: boolean }>): Promise<{ sets: any[]; coversDisabled?: boolean }> {
+  const tracked = job.finally(() => {
+    if (setsPayloadInflight === tracked) setsPayloadInflight = null;
+  });
+  setsPayloadInflight = tracked;
+  return tracked;
+}
+
 /** Stale-while-revalidate: a cached payload is served at once and refreshed in the background. */
 async function setsIndexPayload(): Promise<{ sets: any[]; coversDisabled?: boolean }> {
   if (setsPayloadCache) {
     if (Date.now() - setsPayloadCache.at >= SETS_PAYLOAD_TTL_MS && !setsPayloadInflight) {
-      setsPayloadInflight = loadSetsIndexPayload().finally(() => { setsPayloadInflight = null; });
-      setsPayloadInflight.catch(() => {});
+      trackSetsPayload(loadSetsIndexPayload(setsDocumentGeneration)).catch(() => {});
     }
     return setsPayloadCache.payload;
   }
-  if (!setsPayloadInflight) setsPayloadInflight = loadSetsIndexPayload().finally(() => { setsPayloadInflight = null; });
-  return setsPayloadInflight;
+  if (!setsPayloadInflight) trackSetsPayload(loadSetsIndexPayload(setsDocumentGeneration));
+  return setsPayloadInflight!;
+}
+
+/**
+ * Publish and quarantine drop the inlined /sets document. The next request
+ * waits on a fresh list instead of painting the previous set count.
+ */
+export function invalidateSetsIndexDocument(): void {
+  setsDocumentGeneration += 1;
+  setsCache = null;
+  setsPayloadCache = null;
+  setsPayloadInflight = null;
+  if (process.env.VITEST === "true") return;
+  trackSetsPayload(loadSetsIndexPayload(setsDocumentGeneration)).catch(() => {});
 }
 
 /** Warm the /sets payload after boot so the first visitor is not the one who pays for it. */
@@ -44,13 +67,13 @@ export function warmSetsIndexPayload(): void {
   void setsIndexPayload().catch(() => {});
 }
 
-async function loadSetsIndexPayload(): Promise<{ sets: any[]; coversDisabled?: boolean }> {
+async function loadSetsIndexPayload(generation = setsDocumentGeneration): Promise<{ sets: any[]; coversDisabled?: boolean }> {
   const [{ listPublicSetCatalog }, { setsCoversDisabled }] = await Promise.all([
     import("../services/publicSets"), import("./setsCoversDisabled"),
   ]);
   const sets = await listPublicSetCatalog();
   const payload = setsCoversDisabled() ? { sets, coversDisabled: true } : { sets };
-  setsPayloadCache = { at: Date.now(), payload };
+  if (generation === setsDocumentGeneration) setsPayloadCache = { at: Date.now(), payload };
   return payload;
 }
 

@@ -108,6 +108,7 @@ export function invalidatePublicSetListCache(): void {
   publicListGeneration += 1;
   publicListCache.clear();
   publicListInflight.clear();
+  void import("../lib/spaIndexHtml").then((mod) => mod.invalidateSetsIndexDocument()).catch(() => {});
   if (process.env.VITEST === "true") return;
   void refreshPublicSetList({ limit: PUBLIC_SET_CATALOG_LIMIT, offset: 0 });
 }
