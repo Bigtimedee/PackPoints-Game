@@ -31,8 +31,8 @@ if ("serviceWorker" in navigator) {
 }
 
 // build: 2026-04-15
-// The server HTML paints first. #seo-content is outside #root, so this render
-// does not delete it. app-ready covers it with the shell on the next frame.
+// The server HTML paints first. #seo-content is outside #root. The route removes
+// it after its own first paint. app-ready covers the shell until then.
 function mountApp() {
   document.body.classList.add("app-ready");
   createRoot(document.getElementById("root")!).render(<App />);

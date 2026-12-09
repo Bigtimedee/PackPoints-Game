@@ -92,6 +92,40 @@ jobs:
           npx tsx scripts/render-seo-pages.ts "$RUNNER_TEMP/seo-html"
           python3 scripts/seo-name-leak-check --kit "$RUNNER_TEMP/seo-html" --pool-dir "$RUNNER_TEMP/seo-pool"
 
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Crawler shell is gone after load
+        env:
+          NODE_ENV: production
+          PORT: "5099"
+          BASE_URL: http://127.0.0.1:5099
+          CI: "true"
+          IP_HASH_SALT: ci-smoke-ip-hash-salt
+          DEVICE_HASH_SALT: ci-smoke-device-hash-salt
+          FOUNDERS_PASS_PEPPER: ci-smoke-founders-pepper
+          JWT_SECRET: ci-smoke-jwt-secret-not-a-real-key
+          SECRET_SALT: ci-smoke-daily5-salt
+          STRIPE_SECRET_KEY: sk_test_ci_smoke
+          STRIPE_WEBHOOK_SECRET: whsec_ci_smoke
+          PACKPTS_VOLUME_ROOT: ${{ runner.temp }}/packpts-volume
+        run: |
+          node dist/index.cjs > "$RUNNER_TEMP/seo-playwright.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/seo-playwright.pid"
+          cleanup() { kill "$(cat "$RUNNER_TEMP/seo-playwright.pid")" 2>/dev/null || true; }
+          trap cleanup EXIT
+          ok=0
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+            if curl -sf -m 2 "http://127.0.0.1:5099/api/version" >/dev/null; then ok=1; break; fi
+            sleep 1
+          done
+          if [ "$ok" != 1 ]; then
+            echo "production bundle did not answer /api/version"
+            cat "$RUNNER_TEMP/seo-playwright.log"
+            exit 1
+          fi
+          npx playwright test --config=playwright.seo.config.ts
+
   e2e-stub:
     name: E2E (Playwright) — pending wiring
     runs-on: ubuntu-latest

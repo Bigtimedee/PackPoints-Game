@@ -101,6 +101,17 @@ function MakeRoute() {
   return <Make />;
 }
 
+/** The crawler main stays in the first HTML response. Drop it after the route commits, one frame later, so the LCP image can paint first. */
+function DropCrawlerHtml() {
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      document.getElementById("seo-content")?.remove();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return null;
+}
+
 function Router() {
   return (
     <Suspense fallback={<BrandedLoadingScreen />}>
@@ -386,6 +397,7 @@ function Router() {
       <Route path="/review/tiktok-sandbox" component={TiktokSandbox} />
       <Route component={NotFound} />
     </Switch>
+    <DropCrawlerHtml />
     </Suspense>
   );
 }

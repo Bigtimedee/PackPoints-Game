@@ -64,7 +64,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <!-- Above-the-fold paint before the built stylesheet arrives. The full sheet stays render-blocking so cover layout does not jump. #seo-content stays in the document (outside #root) and the shell covers it after the first paint. -->
+    <!-- Above-the-fold paint before the built stylesheet arrives. The full sheet stays render-blocking so cover layout does not jump. #seo-content is the crawler copy: only the LCP image and h1 can paint, clipped to the viewport. The app removes the node after the first route renders. -->
     <style id="critical-css">
       @font-face {
         font-family: Inter;
@@ -75,7 +75,30 @@
       }
       html, body { margin: 0; background: #101318; color: #f0f2f5; }
       body { font-family: Inter, system-ui, sans-serif; position: relative; }
-      #seo-content { position: absolute; inset: 0; z-index: 0; }
+      #seo-content {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 0;
+        max-height: 100vh;
+        max-height: 100dvh;
+        overflow: hidden;
+        pointer-events: none;
+        background: #101318;
+      }
+      /* Crawlable, not visible. Not display:none, so the text stays in the HTML. */
+      #seo-content > :not(h1):not(.seo-lcp) {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        padding: 0 !important;
+        margin: -1px !important;
+        overflow: hidden !important;
+        clip: rect(0, 0, 0, 0) !important;
+        white-space: nowrap !important;
+        border: 0 !important;
+      }
       #root { min-height: 100dvh; position: relative; z-index: 1; background: transparent; pointer-events: none; }
       body.app-ready #root { background: #101318; pointer-events: auto; }
     </style>

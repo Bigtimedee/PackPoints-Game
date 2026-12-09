@@ -36,9 +36,10 @@ function coverPreloadTag(attrs: { src: string; srcset: string; sizes: string }):
   return `<link rel="preload" as="image" href="${attrs.src}" imagesrcset="${attrs.srcset}" imagesizes="${attrs.sizes}" fetchpriority="high" crossorigin="anonymous" referrerpolicy="no-referrer" />`;
 }
 
-function coverImgTag(attrs: { src: string; srcset: string; sizes: string }, opts: { priority: boolean; alt: string; style: string }): string {
+function coverImgTag(attrs: { src: string; srcset: string; sizes: string }, opts: { priority: boolean; alt: string; style: string; lcp?: boolean }): string {
   const priority = opts.priority ? ' fetchpriority="high"' : ' fetchpriority="low" loading="lazy"';
-  return `<img src="${attrs.src}" srcset="${attrs.srcset}" sizes="${attrs.sizes}" width="250" height="350" alt="${opts.alt}" crossorigin="anonymous" referrerpolicy="no-referrer" decoding="async"${priority} style="${opts.style}" />`;
+  const cls = opts.lcp ? ' class="seo-lcp"' : "";
+  return `<img${cls} src="${attrs.src}" srcset="${attrs.srcset}" sizes="${attrs.sizes}" width="250" height="350" alt="${opts.alt}" crossorigin="anonymous" referrerpolicy="no-referrer" decoding="async"${priority} style="${opts.style}" />`;
 }
 
 /**
@@ -53,10 +54,13 @@ export function firstRowCoverStrip(sets: SeoSet[]): string {
   const alt = `Masked ${esc(first.setName)} card`;
   const imgs = urls.map((u, i) => coverImgTag(coverLcpAttrs(u, coverSlotVersion(first, i)), {
     priority: i === 0,
+    lcp: i === 0,
     alt,
     style: "flex:0 0 32%;width:32%;max-width:160px;height:auto;margin-right:-12%;border-radius:3px",
-  })).join("");
-  return `<div aria-hidden="true" style="display:flex;overflow:hidden;padding:8px 0">${imgs}</div>`;
+  }));
+  const rest = imgs.slice(1).join("");
+  // The LCP image is a direct child so the clip rule can leave it visible. The other slots stay in the HTML.
+  return `${imgs[0]}${rest ? `<div aria-hidden="true" style="display:flex;overflow:hidden;padding:8px 0">${rest}</div>` : ""}`;
 }
 
 /** Same URL, CORS mode, and referrer policy as the homepage GameCard <img>. No srcset: the card has none. */
@@ -66,7 +70,7 @@ export function homeHeroCoverPreload(): string {
 
 /** The homepage LCP <img>. src is the preload href. The card does not use srcset. */
 export function homeHeroCoverImg(): string {
-  return `<img src="${HOME_HERO_COVER_PATH}" alt="" width="250" height="350" fetchpriority="high" decoding="async" crossorigin="anonymous" referrerpolicy="no-referrer" style="width:min(92vw,420px);height:auto;aspect-ratio:2.5/3.5;display:block" />`;
+  return `<img class="seo-lcp" src="${HOME_HERO_COVER_PATH}" alt="" width="250" height="350" fetchpriority="high" decoding="async" crossorigin="anonymous" referrerpolicy="no-referrer" style="width:min(92vw,420px);height:auto;aspect-ratio:2.5/3.5;display:block" />`;
 }
 
 /** One high-priority preload for a set's first masked cover. Extra slots stay off this list so they do not compete with LCP. */
@@ -83,6 +87,7 @@ export function firstCoverImg(set: Pick<SeoSet, "coverUrls" | "coverVersions" | 
   const alt = set?.setName ? `Masked ${esc(set.setName)} card` : "";
   return coverImgTag(coverLcpAttrs(url, coverSlotVersion(set, 0)), {
     priority: true,
+    lcp: true,
     alt,
     style: "width:min(70vw,280px);height:auto;display:block",
   });
