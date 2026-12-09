@@ -52,5 +52,32 @@
     "height": 735,
     "cardId": "1765039938156x966976544828293100",
     "description": "Mark McGwire 1990 Donruss Grand Slammers Baseball"
+  },
+  {
+    "file": "sandberg.jpg",
+    "player": "Ryne Sandberg",
+    "number": "105",
+    "width": 520,
+    "height": 734,
+    "cardId": "e7df90f5-2839-4b00-8b02-bd0e1835be29",
+    "description": "Ryne Sandberg 1990 Donruss Baseball"
+  },
+  {
+    "file": "molitor.jpg",
+    "player": "Paul Molitor",
+    "number": "103",
+    "width": 520,
+    "height": 725,
+    "cardId": "cb2ac547-234a-4062-90f7-bec1797f2057",
+    "description": "Paul Molitor 1990 Donruss Baseball"
+  },
+  {
+    "file": "abbott.jpg",
+    "player": "Jim Abbott",
+    "number": "108",
+    "width": 520,
+    "height": 718,
+    "cardId": "b849dd42-9b7f-41bc-ab82-194905ad7a44",
+    "description": "Jim Abbott 1990 Donruss Baseball"
   }
 ]

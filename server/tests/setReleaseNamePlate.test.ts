@@ -17,6 +17,7 @@ import { FLEER_1991_REGIONS, FLEER_1991_SET_ID } from "../masking/fleer1991Geome
 import { DONRUSS_1986_REGIONS, DONRUSS_1986_SET_ID } from "../masking/donruss1986Geometry";
 import { DONRUSS_1990_REGIONS, DONRUSS_1990_SET_ID } from "../masking/donruss1990Geometry";
 import { DONRUSS_1991_REGIONS, DONRUSS_1991_SET_ID } from "../masking/donruss1991Geometry";
+import { donruss1990HeaderScript } from "../masking/donruss1990Header";
 import { maskBandFailure } from "../masking/maskBandLimit";
 import { maskCardImage } from "../masking/maskCardImage";
 import { recognizeNameWords } from "../masking/ocrRuntime";
@@ -277,11 +278,26 @@ describe("release name plate harness", () => {
     }
   }, 180_000);
 
+  it("sees the red 1990 header script and not a Diamond Kings banner", async () => {
+    const dir = new URL("./fixtures/release-name/1990-donruss/", import.meta.url);
+    expect(await donruss1990HeaderScript(readFileSync(new URL("sandberg.jpg", dir)))).toBe(true);
+    expect(await donruss1990HeaderScript(readFileSync(new URL("molitor.jpg", dir)))).toBe(true);
+    expect(await donruss1990HeaderScript(readFileSync(new URL("abbott.jpg", dir)))).toBe(true);
+    expect(await donruss1990HeaderScript(readFileSync(new URL("dk-griffey.jpg", dir)))).toBe(false);
+    expect(await donruss1990HeaderScript(readFileSync(new URL("kings-ryan.jpg", dir)))).toBe(false);
+  });
+
   it("covers the 1990 Donruss surname on the measured plates", async () => {
     const dir = new URL("./fixtures/release-name/1990-donruss/", import.meta.url);
     const manifest = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")) as Array<{ file: string; player: string; number: string; width: number; height: number }>;
     const plate = DONRUSS_1990_REGIONS.map((region) => ({ ...region }));
     const painted: Record<string, typeof plate> = {
+      "base-griffey.jpg": [plate[0]!],
+      "base-bonds.jpg": [plate[0]!],
+      "grand-mcgwire.jpg": [plate[0]!],
+      "sandberg.jpg": [plate[0]!],
+      "molitor.jpg": [plate[0]!],
+      "abbott.jpg": [plate[0]!],
       "kings-ryan.jpg": [plate[1]!],
     };
     expect(maskBandFailure(plate)).toBeNull();
@@ -301,7 +317,8 @@ describe("release name plate harness", () => {
       expect(baked.coverageOk, `${sample.number} ${sample.player} ${baked.coverageReason}`).toBe(true);
       expect(maskBandFailure(baked.regions), sample.player).toBeNull();
       expect(baked.regions, sample.file).toEqual(expected);
-      expect(baked.regions.some((region) => region.yPct === 0), sample.file).toBe(false);
+      const otherEdge = expected[0]?.yPct === 0 ? 85 : 0;
+      expect(baked.regions.some((region) => region.yPct === otherEdge), sample.file).toBe(false);
       const meta = await sharp(baked.maskedBuffer).metadata();
       const masked = await recognizeNameWords(baked.maskedBuffer, meta.width || sample.width);
       expect(masked.words.filter((word) => nameTokenHits(sample.player, word.text)), sample.player).toEqual([]);

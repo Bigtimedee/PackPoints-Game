@@ -49,4 +49,29 @@ describe("/sets inline payload", () => {
     const list = readFileSync(new URL("../services/publicSets.ts", import.meta.url), "utf8");
     expect(list).toContain("invalidateSetsIndexDocument");
   });
+
+  it("drops the inlined list before the publish invalidation returns", async () => {
+    const { decorateSpaIndexPage, invalidateSetsIndexDocument, setsIndexPayloadIsCached } = await import("../lib/spaIndexHtml");
+    const { invalidatePublicSetListCache } = await vi.importActual<typeof import("../services/publicSets")>("../services/publicSets");
+    const shell = '<html><head><title>x</title></head><body><div id="root"><!--seo-content--></div></body></html>';
+    const count = async () => {
+      const { html } = await decorateSpaIndexPage(shell, "/sets");
+      const m = /<script type="application\/json" id="pp-sets-data">([\s\S]*?)<\/script>/.exec(html);
+      return JSON.parse(m![1]).sets.length as number;
+    };
+    catalog.sets = catalog.sets.slice(0, 1);
+    invalidateSetsIndexDocument();
+    expect(await count()).toBe(1);
+    expect(setsIndexPayloadIsCached()).toBe(true);
+    catalog.sets = [...catalog.sets, { ...catalog.sets[0], id: "e4f4a86e-3908-5e93-af8f-fd8462c25d97", setName: "1991 Donruss Baseball", cardCount: 206 }];
+    expect(await count()).toBe(1);
+    const list = readFileSync(new URL("../services/publicSets.ts", import.meta.url), "utf8");
+    const fn = list.slice(list.indexOf("export function invalidatePublicSetListCache"), list.indexOf("export function warmPublicSetList"));
+    expect(fn).toContain("invalidateSetsIndexDocument()");
+    expect(fn).not.toContain("import(");
+    expect(fn).not.toContain(".then(");
+    invalidatePublicSetListCache();
+    expect(setsIndexPayloadIsCached()).toBe(false);
+    expect(await count()).toBe(2);
+  });
 });
