@@ -2,7 +2,7 @@
  * Admin acquirer summary. Every number is a count or sum from an existing
  * table. A metric that cannot be computed is null plus a reason.
  */
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { db } from "../db";
 import { currentHeldSetIds } from "../config/heldSets";
 import { PUBLIC_SET_MIN_ELIGIBLE_CARDS, eligibleDealFilter, eligiblePlayableCardCountSql } from "./playableSetEligibility";
@@ -53,8 +53,8 @@ export const ACQUIRER_DEFINITIONS: Record<string, string> = {
   gamesPerActivePlayer: "Completed games in the last 30 days divided by MAU. Null when MAU is 0.",
   retention: "Signups in the last 8 UTC weeks. D1/D7/D30 is a completed game on the UTC date that is that many days after the signup date. A week cell is null when no signup in that week has reached the day yet. Guests are not in the cohort.",
   daily5: "Rows with completed_at set in daily_challenge_entries and anon_daily_runs, grouped by daily_challenges.date, last 30 dates. A date with zero completions is omitted.",
-  pointsEarned: "SUM(points_awards.final_pts).",
-  pointsRedeemed: "SUM(redemption_credit.packpts_spent) where status is GRANTED. Ledger SPEND that never wrote a redemption_credit row is not included.",
+  pointsEarned: "SUM(ledger_entries.amount) where entry_type is EARN, for users who are not staff, bots, or test accounts. The quiz award and walletService.earn write this row, including an earn-path refund. PURCHASE_CREDIT is not included.",
+  pointsRedeemed: "SUM(redemption_credit.packpts_spent) where status is GRANTED, for the same non-staff users. Ledger SPEND that never wrote a redemption_credit row is not included.",
   catalog: "Playable cards use eligibleDealFilter. Sets live are active non-user sets outside the current hold list with at least the public minimum of eligible cards.",
 };
 
@@ -89,6 +89,15 @@ export function retentionWeeksFromRows(rows: RetentionRow[]): RetentionWeek[] {
     d7: retentionCell(Number(row.d7_eligible) || 0, Number(row.d7_retained) || 0, 7),
     d30: retentionCell(Number(row.d30_eligible) || 0, Number(row.d30_retained) || 0, 30),
   }));
+}
+
+/** Ledger row written by the quiz award and by walletService.earn. */
+export const EARNED_POINTS_ENTRY_TYPE = "EARN";
+
+/** game_sets.id is varchar. A JS array must be one varchar[] param, not a param list. */
+export function liveSetHoldFilter(held: readonly string[]): SQL {
+  if (held.length === 0) return sql`true`;
+  return sql`NOT (id = ANY(${sql.param([...held])}::varchar[]))`;
 }
 
 export function collectGaps(summary: Omit<AcquirerSummary, "gaps">): MetricGap[] {
@@ -243,15 +252,31 @@ async function loadFresh(now: Date): Promise<AcquirerSummary> {
     safe("points", async () => {
       const result = await db.execute<{ earned: number; redeemed: number }>(sql`
         SELECT
-          COALESCE((SELECT SUM(final_pts) FROM points_awards), 0)::int AS earned,
-          COALESCE((SELECT SUM(packpts_spent) FROM redemption_credit WHERE status = 'GRANTED'), 0)::int AS redeemed
+          COALESCE((
+            SELECT SUM(le.amount)
+            FROM ledger_entries le
+            JOIN wallets w ON w.id = le.wallet_id
+            JOIN users u ON u.id = w.user_id
+            WHERE le.entry_type = ${EARNED_POINTS_ENTRY_TYPE}
+              AND COALESCE(u.is_admin, false) = false
+              AND COALESCE(u.is_bot, false) = false
+              AND COALESCE(u.is_test_account, false) = false
+          ), 0)::int AS earned,
+          COALESCE((
+            SELECT SUM(rc.packpts_spent)
+            FROM redemption_credit rc
+            JOIN users u ON u.id = rc.user_id
+            WHERE rc.status = 'GRANTED'
+              AND COALESCE(u.is_admin, false) = false
+              AND COALESCE(u.is_bot, false) = false
+              AND COALESCE(u.is_test_account, false) = false
+          ), 0)::int AS redeemed
       `);
       const row = rowsOf<{ earned: number; redeemed: number }>(result)[0];
       return { earned: Number(row?.earned ?? 0), redeemed: Number(row?.redeemed ?? 0), reason: null };
     }),
     safe("catalog", async () => {
-      const held = [...currentHeldSetIds()];
-      const notHeld = held.length === 0 ? sql`true` : sql`NOT (id = ANY(${held}))`;
+      const notHeld = liveSetHoldFilter([...currentHeldSetIds()]);
       const cardsResult = await db.execute<{ n: number }>(sql`
         SELECT COUNT(*)::int AS n
         FROM playable_cards pc
