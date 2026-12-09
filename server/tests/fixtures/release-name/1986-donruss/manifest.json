@@ -1,0 +1,56 @@
+[
+  {
+    "file": "sax.jpg",
+    "player": "Steve Sax",
+    "number": "540",
+    "width": 520,
+    "height": 885,
+    "cardId": "1631843319766x324248796098862700",
+    "description": "Steve Sax 1986 Donruss Baseball"
+  },
+  {
+    "file": "daniels.jpg",
+    "player": "Kal Daniels",
+    "number": "27",
+    "width": 520,
+    "height": 885,
+    "cardId": "1631843193290x616637678616606600",
+    "description": "Kal Daniels 1986 Donruss Baseball"
+  },
+  {
+    "file": "gibson.jpg",
+    "player": "Kirk Gibson",
+    "number": "1",
+    "width": 520,
+    "height": 718,
+    "cardId": "1631843187118x488312446533191000",
+    "description": "Kirk Gibson 1986 Donruss Diamond King Baseball"
+  },
+  {
+    "file": "rose-kings.jpg",
+    "player": "Pete Rose",
+    "number": "653",
+    "width": 520,
+    "height": 885,
+    "cardId": "1631843243229x735464152415312900",
+    "description": "Pete Rose 1986 Donruss King of Kings Baseball"
+  },
+  {
+    "file": "rose-ty.jpg",
+    "player": "Pete Rose",
+    "number": "644",
+    "width": 520,
+    "height": 711,
+    "cardId": "1631843284835x365135473877906400",
+    "description": "Pete Rose 1986 Donruss Baseball Ty Breaking"
+  },
+  {
+    "file": "aaron.jpg",
+    "player": "Hank Aaron",
+    "number": "602",
+    "width": 520,
+    "height": 719,
+    "cardId": "1631843211452x583683994023959800",
+    "description": "Hank Aaron 1986 Donruss Puzzle Baseball"
+  }
+]

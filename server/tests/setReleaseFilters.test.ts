@@ -8,6 +8,7 @@ import { TOPPS_1991_PROFILE_ID, TOPPS_1991_REGIONS, TOPPS_1991_SET_ID } from "..
 import { FLEER_1988_PROFILE_ID, FLEER_1988_REGIONS, FLEER_1988_SET_ID } from "../masking/fleer1988Geometry";
 import { FLEER_1990_PROFILE_ID, FLEER_1990_REGIONS, FLEER_1990_SET_ID } from "../masking/fleer1990Geometry";
 import { FLEER_1991_PROFILE_ID, FLEER_1991_REGIONS, FLEER_1991_SET_ID } from "../masking/fleer1991Geometry";
+import { DONRUSS_1986_PROFILE_ID, DONRUSS_1986_REGIONS, DONRUSS_1986_SET_ID } from "../masking/donruss1986Geometry";
 import { maskBandFailure } from "../masking/maskBandLimit";
 import { DONRUSS_1987_PROFILE_ID, getMaskProfile, isDefaultBottomPlaque } from "../masking/maskProfiles";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
@@ -381,6 +382,44 @@ describe("name region", () => {
       words: [{ text: "CANSECO", x: 180, y: 300, w: 180, h: 40 }],
       imageWidth: 520,
       imageHeight: 726,
+    });
+    expect(missed.namePlateUnresolved).toBe(true);
+    expect(missed.regions).toEqual([]);
+  });
+  it("paints only the 1986 Donruss plate that holds the surname", () => {
+    const profile = getMaskProfile("1986 Donruss Baseball", DONRUSS_1986_SET_ID);
+    expect(profile.id).toBe(DONRUSS_1986_PROFILE_ID);
+    expect(profile.regions).toEqual(DONRUSS_1986_REGIONS);
+    expect(maskBandFailure(profile.regions)).toBeNull();
+    const bottom = resolveNameMaskPlan({
+      playerName: "Steve Sax",
+      setHint: "1986 Donruss Baseball",
+      gameSetId: DONRUSS_1986_SET_ID,
+      words: [{ text: "SAX", x: 80, y: 760, w: 280, h: 40 }],
+      imageWidth: 520,
+      imageHeight: 885,
+    });
+    expect(bottom.namePlateUnresolved).toBe(false);
+    expect(bottom.regions).toEqual([DONRUSS_1986_REGIONS[1]]);
+    expect(bottom.regions.some((region) => region.yPct === 0)).toBe(false);
+    const top = resolveNameMaskPlan({
+      playerName: "Hank Aaron",
+      setHint: "1986 Donruss Baseball",
+      gameSetId: DONRUSS_1986_SET_ID,
+      words: [{ text: "AARON", x: 40, y: 40, w: 440, h: 160 }],
+      imageWidth: 520,
+      imageHeight: 720,
+    });
+    expect(top.namePlateUnresolved).toBe(false);
+    expect(top.regions).toEqual([DONRUSS_1986_REGIONS[0]]);
+    expect(maskBandFailure(top.regions)).toBeNull();
+    const missed = resolveNameMaskPlan({
+      playerName: "Steve Sax",
+      setHint: "1986 Donruss Baseball",
+      gameSetId: DONRUSS_1986_SET_ID,
+      words: [{ text: "SAX", x: 160, y: 300, w: 180, h: 40 }],
+      imageWidth: 520,
+      imageHeight: 885,
     });
     expect(missed.namePlateUnresolved).toBe(true);
     expect(missed.regions).toEqual([]);
