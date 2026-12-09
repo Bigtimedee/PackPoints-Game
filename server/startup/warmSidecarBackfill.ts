@@ -262,12 +262,9 @@ export function startWarmSidecarBackfill(): void {
       } finally {
         resolveSidecarReady();
       }
-      await runNameVisibilityBackfill();
       const { restoreFalseNameLeaks } = await import("../services/setRelease/restoreNameLeak");
-      const restored = await restoreFalseNameLeaks();
-      if (restored.restored.length > 0) {
-        console.log(`[MaskCheck] name-leak restored=${restored.restored.length} kept=${restored.kept.length}`);
-      }
+      await restoreFalseNameLeaks();
+      await runNameVisibilityBackfill();
       const { logAndBakeUnverifiedSubsets } = await import("../masking/subsetQuarantine");
       await logAndBakeUnverifiedSubsets();
       const { swapFailedCardsOnTodayChallenge } = await import("../services/daily5FailedCardSwap");

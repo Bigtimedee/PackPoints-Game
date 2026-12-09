@@ -1,3 +1,4 @@
+import { readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
 import { manifestAfterNameLeakRestore, nameLeakRestoreAction, selectNameLeakRestores } from "../services/setRelease/restoreNameLeak";
 
@@ -50,5 +51,17 @@ describe("false name-leak restore", () => {
     });
     expect(full.covers).toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
     expect(full.memberCount).toBe(9);
+  });
+
+  it("runs the restore before the full masked-file scan and always logs the counts", () => {
+    const boot = readFileSync(new URL("../startup/warmSidecarBackfill.ts", import.meta.url), "utf8");
+    const body = boot.slice(boot.indexOf("export function startWarmSidecarBackfill"));
+    const restoreAt = body.indexOf("restoreFalseNameLeaks()");
+    const scanAt = body.indexOf("runNameVisibilityBackfill()");
+    expect(restoreAt).toBeGreaterThan(0);
+    expect(scanAt).toBeGreaterThan(restoreAt);
+    const fn = readFileSync(new URL("../services/setRelease/restoreNameLeak.ts", import.meta.url), "utf8");
+    expect(fn).toContain("[MaskCheck] name-leak checked=");
+    expect(fn).toContain("restored=${result.restored.length} kept=${result.kept.length}");
   });
 });
