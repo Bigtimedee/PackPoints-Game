@@ -17,6 +17,7 @@ import { FLEER_1991_REGIONS, FLEER_1991_SET_ID } from "../masking/fleer1991Geome
 import { DONRUSS_1986_REGIONS, DONRUSS_1986_SET_ID } from "../masking/donruss1986Geometry";
 import { DONRUSS_1990_REGIONS, DONRUSS_1990_SET_ID } from "../masking/donruss1990Geometry";
 import { DONRUSS_1991_REGIONS, DONRUSS_1991_SET_ID } from "../masking/donruss1991Geometry";
+import { UPPER_DECK_1989_REGIONS, UPPER_DECK_1989_SET_ID } from "../masking/upperDeck1989Geometry";
 import { donruss1990HeaderScript } from "../masking/donruss1990Header";
 import { maskBandFailure } from "../masking/maskBandLimit";
 import { maskCardImage } from "../masking/maskCardImage";
@@ -29,7 +30,6 @@ import { AWAITING_DESIGN_CLEARANCE_REASON, heldRecordAfterPublish } from "../con
 const fixtureDir = new URL("./fixtures/release-name/1988-donruss/", import.meta.url);
 
 const skippedSets: Array<[string, string]> = [
-  ["1989 Upper Deck", "no checklist scan in the repo and no stored image for eb88c57e-cbd5-5d4b-a223-37b8fa8f99c2"],
   ["1990 Upper Deck", "no checklist scan in the repo and no stored image for 72dc22b4-38e0-5f7a-8295-a7f5488a5e81"],
   ["1987 Fleer", "sourcing undecided"],
   ["1991 Upper Deck", "stays excluded and is not prepared"],
@@ -325,6 +325,26 @@ describe("release name plate harness", () => {
     }
   }, 180_000);
 
+  it("covers the 1989 Upper Deck surname on the measured footer", async () => {
+    const dir = new URL("./fixtures/release-name/1989-upper-deck/", import.meta.url);
+    const manifest = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")) as Array<{ file: string; player: string; number: string; width: number; height: number }>;
+    const plate = UPPER_DECK_1989_REGIONS.map((region) => ({ ...region }));
+    expect(maskBandFailure(plate)).toBeNull();
+    for (const sample of manifest) {
+      const bytes = readFileSync(new URL(sample.file, dir));
+      const baked = await maskCardImage(bytes, sample.player, "1989 Upper Deck Baseball", {
+        gameSetId: UPPER_DECK_1989_SET_ID,
+        imageRotation: 0,
+      });
+      expect(baked.coverageOk, `${sample.number} ${sample.player} ${baked.coverageReason}`).toBe(true);
+      expect(maskBandFailure(baked.regions), sample.player).toBeNull();
+      expect(baked.regions, sample.file).toEqual(plate);
+      const meta = await sharp(baked.maskedBuffer).metadata();
+      const masked = await recognizeNameWords(baked.maskedBuffer, meta.width || sample.width);
+      expect(masked.words.filter((word) => nameTokenHits(sample.player, word.text)), sample.player).toEqual([]);
+    }
+  }, 180_000);
+
   it("covers the 1991 Donruss surname on the measured bar", async () => {
     const dir = new URL("./fixtures/release-name/1991-donruss/", import.meta.url);
     const manifest = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")) as Array<{ file: string; player: string; number: string; width: number; height: number }>;
@@ -347,7 +367,6 @@ describe("release name plate harness", () => {
 
   it("skips not-live sets that have no measured scan", () => {
     expect(skippedSets.map(([set]) => set)).toEqual([
-      "1989 Upper Deck",
       "1990 Upper Deck",
       "1987 Fleer",
       "1991 Upper Deck",

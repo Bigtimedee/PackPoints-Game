@@ -12,6 +12,7 @@ import { FLEER_1991_PROFILE_ID, FLEER_1991_REGIONS, FLEER_1991_SET_ID } from "./
 import { DONRUSS_1986_PROFILE_ID, DONRUSS_1986_REGIONS, DONRUSS_1986_SET_ID } from "./donruss1986Geometry";
 import { DONRUSS_1990_PROFILE_ID, DONRUSS_1990_REGIONS, DONRUSS_1990_SET_ID } from "./donruss1990Geometry";
 import { DONRUSS_1991_PROFILE_ID, DONRUSS_1991_REGIONS, DONRUSS_1991_SET_ID } from "./donruss1991Geometry";
+import { UPPER_DECK_1989_PROFILE_ID, UPPER_DECK_1989_REGIONS, UPPER_DECK_1989_SET_ID } from "./upperDeck1989Geometry";
 
 export type NameAnchor = "top" | "bottom" | "both";
 
@@ -88,6 +89,7 @@ export const MASK_LAYOUT_SET_IDS = {
   donrussBaseball1986: DONRUSS_1986_SET_ID,
   donrussBaseball1990: DONRUSS_1990_SET_ID,
   donrussBaseball1991: DONRUSS_1991_SET_ID,
+  upperDeckBaseball1989: UPPER_DECK_1989_SET_ID,
   toppsBaseball1991: TOPPS_1991_SET_ID,
   fleerBaseball1988: FLEER_1988_SET_ID,
   fleerBaseball1990: FLEER_1990_SET_ID,
@@ -276,6 +278,14 @@ const donrussBaseball1991 = profile(DONRUSS_1991_PROFILE_ID, "bottom", [...DONRU
   fixedNameBand: true,
 });
 
+/** See upperDeck1989Geometry.ts. Footer name under the photo. Exact, not refit. */
+const upperDeckBaseball1989 = profile(UPPER_DECK_1989_PROFILE_ID, "bottom", [...UPPER_DECK_1989_REGIONS], {
+  topBandPct: 0,
+  bottomBandPct: 0.08,
+  sidewaysFallbackDeg: 0,
+  fixedNameBand: true,
+});
+
 /** See fleer1991Geometry.ts. Top name, Pro-Visions bottom plaque, and both side strips. Exact, not refit. */
 const fleerBaseball1991 = profile(FLEER_1991_PROFILE_ID, "both", [...FLEER_1991_REGIONS], {
   topBandPct: 0.18,
@@ -371,6 +381,7 @@ const setIdProfiles: Record<string, MaskProfile> = {
   [MASK_LAYOUT_SET_IDS.donrussBaseball1986]: donrussBaseball1986,
   [MASK_LAYOUT_SET_IDS.donrussBaseball1990]: donrussBaseball1990,
   [MASK_LAYOUT_SET_IDS.donrussBaseball1991]: donrussBaseball1991,
+  [MASK_LAYOUT_SET_IDS.upperDeckBaseball1989]: upperDeckBaseball1989,
   [MASK_LAYOUT_SET_IDS.toppsBaseball1991]: toppsBaseball1991,
   [MASK_LAYOUT_SET_IDS.fleerBaseball1988]: fleerBaseball1988,
   [MASK_LAYOUT_SET_IDS.fleerBaseball1990]: fleerBaseball1990,

@@ -1,0 +1,58 @@
+[
+  {
+    "file": "griffey.jpg",
+    "player": "Ken Griffey Jr.",
+    "number": "1",
+    "width": 520,
+    "height": 699
+  },
+  {
+    "file": "smoltz.jpg",
+    "player": "John Smoltz",
+    "number": "17",
+    "width": 520,
+    "height": 719
+  },
+  {
+    "file": "johnson.jpg",
+    "player": "Randy Johnson",
+    "number": "25",
+    "width": 520,
+    "height": 715
+  },
+  {
+    "file": "mattingly.jpg",
+    "player": "Don Mattingly",
+    "number": "200",
+    "width": 520,
+    "height": 708
+  },
+  {
+    "file": "murphy.jpg",
+    "player": "Dale Murphy",
+    "number": "357",
+    "width": 520,
+    "height": 725
+  },
+  {
+    "file": "walton.jpg",
+    "player": "Jerome Walton",
+    "number": "765",
+    "width": 520,
+    "height": 717
+  },
+  {
+    "file": "ryan.jpg",
+    "player": "Nolan Ryan",
+    "number": "774",
+    "width": 520,
+    "height": 718
+  },
+  {
+    "file": "canseco.jpg",
+    "player": "Jose Canseco",
+    "number": "659",
+    "width": 520,
+    "height": 885
+  }
+]

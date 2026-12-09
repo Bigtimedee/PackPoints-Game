@@ -16,6 +16,7 @@ import { FLEER_1991_PROFILE_ID, FLEER_1991_SET_ID } from "../masking/fleer1991Ge
 import { DONRUSS_1986_PROFILE_ID, DONRUSS_1986_SET_ID } from "../masking/donruss1986Geometry";
 import { DONRUSS_1990_PROFILE_ID, DONRUSS_1990_SET_ID } from "../masking/donruss1990Geometry";
 import { DONRUSS_1991_PROFILE_ID, DONRUSS_1991_SET_ID } from "../masking/donruss1991Geometry";
+import { UPPER_DECK_1989_PROFILE_ID, UPPER_DECK_1989_SET_ID } from "../masking/upperDeck1989Geometry";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS, TOPPS_1988_SET_ID } from "../masking/topps1988Geometry";
 import { getMaskProfile, profileIsRegistered } from "../masking/maskProfiles";
 import { replaceLifecycleRegistry } from "../services/setLifecycleRegistry";
@@ -133,6 +134,10 @@ describe("21 baseball targets", () => {
         expect(profile.id).toBe(DONRUSS_1991_PROFILE_ID);
         expect(profile.matched).toBe(true);
         expect(profileIsRegistered(profile, target.id)).toBe(true);
+      } else if (target.id === UPPER_DECK_1989_SET_ID) {
+        expect(profile.id).toBe(UPPER_DECK_1989_PROFILE_ID);
+        expect(profile.matched).toBe(true);
+        expect(profileIsRegistered(profile, target.id)).toBe(true);
       } else {
         expect(profile.matched).toBe(false);
         expect(profile.id).toBe("default");
@@ -150,13 +155,16 @@ describe("21 baseball targets", () => {
     const named = getMaskProfile("1989 Upper Deck");
     expect(named.id).toBe("1989-upper-deck");
     const exact = getMaskProfile("1989 Upper Deck Baseball", id);
-    expect(exact.matched).toBe(false);
-    expect(exact.id).toBe("default");
-    expect(profileIsRegistered(exact, id)).toBe(false);
+    expect(exact.id).toBe(UPPER_DECK_1989_PROFILE_ID);
+    expect(exact.matched).toBe(true);
+    expect(exact.regions[0]?.yPct).toBe(92);
+    expect(named.regions[0]?.yPct).toBe(80);
+    const later = "72dc22b4-38e0-5f7a-8295-a7f5488a5e81";
+    expect(getMaskProfile("1990 Upper Deck Baseball", later).id).toBe("default");
     const measured = { ...named, id: "measured-ud" };
-    replaceLifecycleRegistry([{ setId: id, identity: "baseball|1989|upper deck|1989 upper deck baseball", revision: "r", profile: measured, published: false }]);
+    replaceLifecycleRegistry([{ setId: later, identity: "baseball|1990|upper deck|1990 upper deck baseball", revision: "r", profile: measured, published: false }]);
     try {
-      expect(getMaskProfile("1989 Upper Deck Baseball", id).id).toBe("measured-ud");
+      expect(getMaskProfile("1990 Upper Deck Baseball", later).id).toBe("measured-ud");
     } finally {
       replaceLifecycleRegistry([]);
     }
