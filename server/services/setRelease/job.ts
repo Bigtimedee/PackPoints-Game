@@ -17,6 +17,7 @@ import { FLEER_1991_PROFILE_ID, FLEER_1991_REGIONS } from "../../masking/fleer19
 import { DONRUSS_1986_PROFILE_ID, DONRUSS_1986_REGIONS } from "../../masking/donruss1986Geometry";
 import { DONRUSS_1990_PROFILE_ID, DONRUSS_1990_REGIONS } from "../../masking/donruss1990Geometry";
 import { DONRUSS_1991_PROFILE_ID, DONRUSS_1991_REGIONS } from "../../masking/donruss1991Geometry";
+import { donruss1990HeaderScript } from "../../masking/donruss1990Header";
 import { isDefaultBottomPlaque } from "../../masking/maskProfiles";
 import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab, platesCoveringNameBox, regionsCoverNameBox, sameMaskRegions, type NameOcrBox } from "./nameRegion";
 import { ocrNamePlate } from "./plateOcr";
@@ -328,7 +329,7 @@ async function processCard(jobId: string, set: ReleaseSetTarget, item: ReleaseCh
         }
       }
     }
-    const detected = detectNameMask({
+    let detected = detectNameMask({
       boxes,
       imageWidth: facts.width,
       imageHeight: facts.height,
@@ -339,6 +340,16 @@ async function processCard(jobId: string, set: ReleaseSetTarget, item: ReleaseCh
       dedicatedRegions: confirming ? null : dedicated,
       confirmingRegions: confirming,
     });
+    if (!detected.ok && profile.id === DONRUSS_1990_PROFILE_ID && await donruss1990HeaderScript(bytes)) {
+      const top = DONRUSS_1990_REGIONS[0];
+      if (top) {
+        detected = {
+          ok: true,
+          regions: [{ ...top }],
+          nameBox: { xPct: top.xPct, yPct: top.yPct, wPct: top.wPct, hPct: top.hPct },
+        };
+      }
+    }
     if (!detected.ok) {
       await markCard(jobId, item.key, "held", { reason: detected.reason, cardId, sourceSha, insertedByJob: inserted });
       return;

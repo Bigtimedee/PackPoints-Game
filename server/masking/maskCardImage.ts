@@ -1,5 +1,7 @@
 import sharp from "sharp";
 import { TOPPS_1988_PROFILE_ID } from "./topps1988Geometry";
+import { DONRUSS_1990_PROFILE_ID, DONRUSS_1990_REGIONS } from "./donruss1990Geometry";
+import { donruss1990HeaderScript, donruss1990HeaderScriptRemains } from "./donruss1990Header";
 import { maskReviewedTopps1988 } from "./topps1988Mask";
 import { CURRENT_MASK_VERSION, getMaskProfile, passesSourceAspectGate } from "./maskProfiles";
 import {
@@ -320,6 +322,28 @@ export async function maskCardImage(
     bottomTextPlate,
     fixedRegions,
   });
+  // White script on the red 1990 header is not read by Tesseract. The pixels
+  // identify that header, and only that measured plate is painted. A surname
+  // box anywhere else still refuses the card above.
+  const headerScriptLayout = profile.id === DONRUSS_1990_PROFILE_ID
+    && plan.namePlateUnresolved
+    && plan.matchedTokens.length === 0
+    && !slabLayout
+    && !upright.orientationAmbiguous
+    && await donruss1990HeaderScript(upright.buffer);
+  if (headerScriptLayout) {
+    const top = DONRUSS_1990_REGIONS[0];
+    if (top) {
+      plan = {
+        ...plan,
+        regions: [{ ...top }],
+        namePlateUnresolved: false,
+        layoutDisagreed: false,
+        source: "profile",
+        plateTrace: { ...plan.plateTrace, decision: "header_script_layout" },
+      };
+    }
+  }
 
   // Fixed top-plate profiles only (trustProfileBand). Every other profile
   // skips this block and bakes exactly as before.
@@ -417,6 +441,9 @@ export async function maskCardImage(
   }
   if (plan.namePlateUnresolved) {
     coverage = { ok: false, reason: "name_plate_unresolved" };
+  }
+  if (headerScriptLayout && await donruss1990HeaderScriptRemains(maskedBuffer)) {
+    coverage = { ok: false, reason: "name_text_visible" };
   }
   if (profile.baseSourceSize) {
     const raw = await sharp(rawImageBuffer).metadata();
