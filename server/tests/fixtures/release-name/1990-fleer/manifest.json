@@ -1,0 +1,42 @@
+[
+  {
+    "file": "blankenship.jpg",
+    "player": "Lance Blankenship",
+    "number": "1",
+    "width": 520,
+    "height": 885,
+    "cardId": "1682875293834x338465551983575040"
+  },
+  {
+    "file": "griffey.jpg",
+    "player": "Ken Griffey Jr.",
+    "number": "513",
+    "width": 520,
+    "height": 720,
+    "cardId": "1651539011114x518210654154522600"
+  },
+  {
+    "file": "boggs.jpg",
+    "player": "Wade Boggs",
+    "number": "5",
+    "width": 520,
+    "height": 718,
+    "cardId": "1665709417449x439788346638336000"
+  },
+  {
+    "file": "griffey-allstars.jpg",
+    "player": "Ken Griffey Jr.",
+    "number": "14",
+    "width": 520,
+    "height": 725,
+    "cardId": "1761588677767x419954479039250400"
+  },
+  {
+    "file": "prospects.jpg",
+    "player": "Chuck McElroy",
+    "number": "650",
+    "width": 520,
+    "height": 885,
+    "cardId": "1682570154375x747588926035460100"
+  }
+]
