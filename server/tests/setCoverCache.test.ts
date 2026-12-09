@@ -13,7 +13,7 @@ describe("set cover hot path", () => {
     expect(warmAt).toBeGreaterThan(closedAt);
     expect(handler).toContain("publicExpansionImage");
     expect(handler).toContain("res.end(releasedBytes)");
-    expect(handler).toContain("encodeCoverVariant(releasedBytes, width!)");
+    expect(handler).toContain("coverVariantBytes(`released:${cardId}:${stamp}`");
     expect(handler).not.toMatch(/renderMask|bakeMask|sharp\(/);
   });
 

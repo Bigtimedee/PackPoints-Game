@@ -49,7 +49,7 @@ describe("public set catalog", () => {
     expect(PUBLIC_SET_CATALOG_LIMIT).toBe(50);
     const setsSrc = read("server/services/publicSets.ts");
     expect(setsSrc).toContain("return listIntegratedPublicSets({ limit: PUBLIC_SET_CATALOG_LIMIT, offset: 0 })");
-    expect(setsSrc).toContain("Math.min(Number(query.limit) || 20, PUBLIC_SET_CATALOG_LIMIT)");
+    expect(setsSrc).toContain("Math.min(Number(query.limit) || PUBLIC_SET_CATALOG_LIMIT, PUBLIC_SET_CATALOG_LIMIT)");
     const spa = read("server/lib/spaIndexHtml.ts");
     expect(spa).toContain("seoSetsFromCatalog(await listPublicSetCatalog())");
     expect(spa).toContain("const sets = await listPublicSetCatalog()");

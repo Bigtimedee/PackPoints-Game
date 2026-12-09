@@ -24,6 +24,13 @@ describe("/sets cover variants", () => {
     expect(sizedMeta.format).toBe("webp");
     expect(sizedMeta.width).toBe(240);
     expect(sized.length).toBeLessThan(jpeg.length);
+    let encodes = 0;
+    const source = async () => { encodes += 1; return jpeg; };
+    const first = coverVariantBytes("released:card:stamp", 0, 240, source);
+    const second = coverVariantBytes("released:card:stamp", 0, 240, source);
+    expect(second).toBe(first);
+    await first;
+    expect(encodes).toBe(1);
   });
 
   it("variant URLs carry only the slot, width and a hash version", () => {

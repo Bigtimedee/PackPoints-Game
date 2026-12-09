@@ -897,7 +897,8 @@ export async function handlePublicSetCover(req: Request, res: Response): Promise
     if (!file && releasedBytes) {
       if (webp) {
         try {
-          const out = await encodeCoverVariant(releasedBytes, width!);
+          const stamp = createHash("sha256").update(releasedBytes).digest("hex").slice(0, 16);
+          const out = await coverVariantBytes(`released:${cardId}:${stamp}`, 0, width!, async () => releasedBytes);
           res.setHeader("Content-Length", String(out.length));
           res.end(out);
           return;
