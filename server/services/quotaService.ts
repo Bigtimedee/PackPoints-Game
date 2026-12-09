@@ -100,8 +100,10 @@ class QuotaService {
     }
 
     const dailyUsed = await this.getTotalDailyMatches(userId);
-    
-    if (config.dailyMatchLimit !== null && dailyUsed >= config.dailyMatchLimit) {
+    const user = await storage.getUser(userId);
+    // Staff QA publishes a set and then plays it. The free daily cap is for
+    // everyone else; an admin account is not held at 5 matches.
+    if (user?.isAdmin !== true && config.dailyMatchLimit !== null && dailyUsed >= config.dailyMatchLimit) {
       return {
         allowed: false,
         tier,
