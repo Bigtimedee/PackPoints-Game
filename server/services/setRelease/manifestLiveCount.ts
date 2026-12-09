@@ -72,8 +72,7 @@ export async function removeRefusedManifestMembers(onlyCardIds?: readonly string
     byManifest.set(row.manifestId, list);
   }
   const { invalidateEligibleCountCache } = await import("../playableSetEligibility");
-  const { invalidatePublicSetListCache } = await import("../publicSets");
-  invalidatePublicSetListCache();
+  const { invalidatePublicSetListCache, warmPublicSetList } = await import("../publicSets");
   for (const manifest of manifests) {
     const next = membershipAfterDrop(
       byManifest.get(manifest.id) ?? [],
@@ -87,5 +86,7 @@ export async function removeRefusedManifestMembers(onlyCardIds?: readonly string
     }).where(sql`${adminSetReleaseManifests.id} = ${manifest.id}`);
     invalidateEligibleCountCache(manifest.setId);
   }
+  invalidatePublicSetListCache();
+  warmPublicSetList();
   return removed.length;
 }

@@ -22,6 +22,7 @@ import {
 import { currentHeldSetIds, ensureHeldSets, isHeldSet } from "../config/heldSets";
 import { releasedExpansionIdForSlug } from "./baseballExpansion/daily5Enrollment";
 import { PUBLIC_SET_CATALOG_LIMIT } from "../lib/publicSetCatalog";
+import { invalidateSetsIndexDocument, warmSetsIndexPayload } from "../lib/spaIndexHtml";
 import { setsCoversDisabled } from "../lib/setsCoversDisabled";
 import { applySetDisplayTitle, applySetYear } from "@shared/setDisplayOverride";
 import { readyMaskedCovers } from "./setCovers";
@@ -77,8 +78,9 @@ export async function listPublicSetCatalog(): Promise<PublicSetListRow[]> {
 
 /**
  * A stale page is served immediately. One refresh runs in the background.
- * Publish and quarantine clear the page and start that refresh, so the next
- * miss waits on the single in-flight load instead of a second 5s scan.
+ * Publish and quarantine clear the page before the call returns. The refill
+ * starts only after that clear, so a list loaded during the hold refresh
+ * cannot be the one the next reload paints.
  */
 const PUBLIC_LIST_TTL_MS = 15_000;
 const publicListCache = new Map<string, { at: number; rows: PublicSetListRow[] }>();
@@ -108,9 +110,20 @@ export function invalidatePublicSetListCache(): void {
   publicListGeneration += 1;
   publicListCache.clear();
   publicListInflight.clear();
-  void import("../lib/spaIndexHtml").then((mod) => mod.invalidateSetsIndexDocument()).catch(() => {});
+  // Synchronous. A dynamic import left the previous inlined list in place for
+  // one request, and the shelf paints that JSON with no fetch.
+  invalidateSetsIndexDocument();
+}
+
+/** Start the catalog refill only after the hold list matches the publish. */
+export function warmPublicSetList(): void {
   if (process.env.VITEST === "true") return;
+  publicListGeneration += 1;
+  publicListCache.clear();
+  publicListInflight.clear();
+  invalidateSetsIndexDocument();
   void refreshPublicSetList({ limit: PUBLIC_SET_CATALOG_LIMIT, offset: 0 });
+  warmSetsIndexPayload();
 }
 
 export async function listIntegratedPublicSets(opts: { limit: number; offset: number }): Promise<PublicSetListRow[]> {

@@ -58,8 +58,11 @@ export function invalidateSetsIndexDocument(): void {
   setsCache = null;
   setsPayloadCache = null;
   setsPayloadInflight = null;
-  if (process.env.VITEST === "true") return;
-  trackSetsPayload(loadSetsIndexPayload(setsDocumentGeneration)).catch(() => {});
+}
+
+/** True while a reload would still inline the previous /sets list. */
+export function setsIndexPayloadIsCached(): boolean {
+  return setsPayloadCache != null;
 }
 
 /** Warm the /sets payload after boot so the first visitor is not the one who pays for it. */
