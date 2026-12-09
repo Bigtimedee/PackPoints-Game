@@ -132,8 +132,18 @@ export function visiblePlayerNameOutsideMask(input: {
   for (const token of tokens) {
     if (tokenMatchesPlayerName(input.playerName, token)) return true;
   }
+  const surname = normalizeNameLetters(playerSurname(input.playerName));
   for (let i = 0; i < tokens.length - 1; i++) {
-    if (tokenMatchesPlayerName(input.playerName, tokens[i] + tokens[i + 1])) return true;
+    const left = tokens[i];
+    const right = tokens[i + 1];
+    const joined = left + right;
+    if (!tokenMatchesPlayerName(input.playerName, joined)) continue;
+    // Either box already reads the name, the two boxes spell the whole
+    // surname, or both are pieces of it (CAN + SEC). A logo word glued to
+    // junk (AMERICAN read as WERICAN beside SED) is not a piece of Canseco.
+    if (tokenMatchesPlayerName(input.playerName, left) || tokenMatchesPlayerName(input.playerName, right)) return true;
+    if (surname && joined.includes(surname)) return true;
+    if (surname && surname.includes(left) && surname.includes(right)) return true;
   }
   return false;
 }
