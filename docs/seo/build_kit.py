@@ -27,7 +27,7 @@ Start with the Daily 5: the same five cards for everyone, new every day, so you 
 
 Your points do real work. They are redeemable for eBay rebates now, so the time you spend sharpening your eye can help you add the next card to your own collection.
 
-Every card in PackPTS comes from a real, licensed set, scanned and checked by our team. Players never create cards, and every mask is reviewed by hand so the game stays fair for everyone.
+Every card in PackPTS comes from a real, licensed set, scanned and checked by our team. Players never create cards, and every masked card is checked before it goes live so the game stays fair for everyone.
 
 Free to play in your browser, no download needed. Deal yourself in.""",
  faq=[HOWQ,FREEQ,("What is the Daily 5?","The Daily 5 is five cards, the same for every player, refreshed once a day. It is the quickest way to play and compare scores."),POINTSQ,CARDSQ],
@@ -121,7 +121,7 @@ How we handle cards. Every set is scanned and reviewed by our team before it goe
 Fair play matters to us. Answer choices stay fixed for each card, and nothing in our pages gives away a card in play.
 
 Questions, ideas or a set you want to see? Email us at support@packpts.com. We read every message.""",
- faq=[("Who makes PackPTS?","PackPTS is built by a small team of collectors led by founder Dave Maloney."),CARDSQ,("How do you keep the game fair?","Every mask is reviewed by hand, answer choices stay fixed for each card, and our pages never reveal cards in play."),("How can I contact you?","Email support@packpts.com."),FREEQ],
+ faq=[("Who makes PackPTS?","PackPTS is built by a small team of collectors led by founder Dave Maloney."),CARDSQ,("How do you keep the game fair?","Every masked card is checked before it goes live, answer choices stay fixed for each card, and our pages never reveal cards in play."),("How can I contact you?","Email support@packpts.com."),FREEQ],
  links=[("Play the Daily 5","/daily"),("Browse sets","/sets"),("How to play","/how-to-play"),("How points work","/points")],
  crumbs=[("Home","/"),("About","/about")], extra=[ORG])
 
@@ -160,7 +160,7 @@ for s in sets:
       h1=f"{disp}: Name the Player Game",
       answer=f"Play {disp} on PackPTS: we deal a real {disp} card with the name masked, and you pick the player from four choices. Free, no download.",
       facts={"year":s["year"],"brand":s["brand"],"sport":sport,"playableCards":cnt,"era":era,"designNotes":design},
-      body=f"""Pull up a chair, collector. {disp} is dealt and waiting.\n\n{design} If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.\n\nEvery round deals one real card from our pool of {cnt} {disp} cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.\n\nEvery card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.""",
+      body=f"""Pull up a chair, collector. {disp} is dealt and waiting.\n\n{design} If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.\n\nEvery round deals one real card from our pool of {cnt} {disp} cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.\n\nEvery card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.""",
       faq=qs,links=[("Play this set",f"/game/solo?setId={s['id']}"),("All sets","/sets"),("Daily 5","/daily"),("How to play","/how-to-play")],
       crumbs=[("Home","/"),("Sets","/sets"),(disp,path)],
       coverImages=[{"src":u,"alt":f"Masked {disp} card"} for u in s.get("coverCardUrls",[])])

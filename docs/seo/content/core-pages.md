@@ -14,7 +14,7 @@ Start with the Daily 5: the same five cards for everyone, new every day, so you 
 
 Your points do real work. They are redeemable for eBay rebates now, so the time you spend sharpening your eye can help you add the next card to your own collection.
 
-Every card in PackPTS comes from a real, licensed set, scanned and checked by our team. Players never create cards, and every mask is reviewed by hand so the game stays fair for everyone.
+Every card in PackPTS comes from a real, licensed set, scanned and checked by our team. Players never create cards, and every masked card is checked before it goes live so the game stays fair for everyone.
 
 Free to play in your browser, no download needed. Deal yourself in.
 
@@ -244,7 +244,7 @@ PackPTS is built by a small team of collectors led by founder Dave Maloney.
 Every card is a real, licensed trading card from a classic or modern set that our team scans, checks and masks by hand. Players never create cards.
 
 **How do you keep the game fair?**
-Every mask is reviewed by hand, answer choices stay fixed for each card, and our pages never reveal cards in play.
+Every masked card is checked before it goes live, answer choices stay fixed for each card, and our pages never reveal cards in play.
 
 **How can I contact you?**
 Email support@packpts.com.

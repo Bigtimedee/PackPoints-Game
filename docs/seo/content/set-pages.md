@@ -12,7 +12,7 @@ Bold dark top band carrying the team name over clean pale frames, one of the mos
 
 Every round deals one real card from our pool of 407 1986 Topps Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
 
-Every card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.
+Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
 ## Set facts
 - year: 1986
@@ -60,7 +60,7 @@ Glossy full bleed photography edge to edge, the look that made Upper Deck the pr
 
 Every round deals one real card from our pool of 70 1995 Upper Deck Basketball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
 
-Every card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.
+Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
 ## Set facts
 - year: 1995
@@ -108,7 +108,7 @@ Crisp bright frames with a bright team banner, a simple design that defined a hu
 
 Every round deals one real card from our pool of 490 1988 Topps Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
 
-Every card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.
+Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
 ## Set facts
 - year: 1988
@@ -156,7 +156,7 @@ Striking dark ebony frames that reveal every bit of wear, which makes a sharp co
 
 Every round deals one real card from our pool of 261 1987 Donruss Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
 
-Every card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.
+Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
 ## Set facts
 - year: 1987
@@ -204,7 +204,7 @@ The second year of NBA Hoops, with bright frames and action photos from the leag
 
 Every round deals one real card from our pool of 113 1990 Hoops Basketball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
 
-Every card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.
+Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
 ## Set facts
 - year: 1990
@@ -252,7 +252,7 @@ A multi brand release that gathers many classic Panini designs into one set, so 
 
 Every round deals one real card from our pool of 397 2022 Panini Chronicles Football cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
 
-Every card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.
+Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
 ## Set facts
 - year: 2022
@@ -300,7 +300,7 @@ Clean bright frames with team colors, from the classic Topps football run of the
 
 Every round deals one real card from our pool of 39 1987 Topps Football cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
 
-Every card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.
+Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
 ## Set facts
 - year: 1987
@@ -348,7 +348,7 @@ Bright frames with colorful striping, a favorite of late eighties hoops collecto
 
 Every round deals one real card from our pool of 58 1989 Fleer Basketball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
 
-Every card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.
+Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
 ## Set facts
 - year: 1989
@@ -396,7 +396,7 @@ Glossy nineties photography with a modern feel, from the era when football cards
 
 Every round deals one real card from our pool of 306 1994 Topps Football cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
 
-Every card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.
+Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
 ## Set facts
 - year: 1994
@@ -444,7 +444,7 @@ Topps Chrome's signature chromium finish with a bright, glossy shine and sharp m
 
 Every round deals one real card from our pool of 690 2024-25 Topps Chrome Basketball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
 
-Every card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.
+Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
 ## Set facts
 - year: 2024-25
@@ -492,7 +492,7 @@ Bright frames with a curved color ribbon along the bottom, one of the most famil
 
 Every round deals one real card from our pool of 297 1989 Topps Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
 
-Every card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.
+Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
 ## Set facts
 - year: 1989
@@ -540,7 +540,7 @@ The famous wood grain frames, a nod to the classic 1962 design and an all time c
 
 Every round deals one real card from our pool of 502 1987 Topps Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
 
-Every card is scanned and checked by our team, and every mask is reviewed by hand. Players never create cards.
+Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
 ## Set facts
 - year: 1987
