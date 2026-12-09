@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
-import { coverVariantBytes } from "../services/setCovers";
+import { coverVariantBytes, encodeCoverVariant } from "../services/setCovers";
 import { setCoverSrcSet, setCoverVariantUrl, setCoverVersionFromEtag, SET_COVER_WIDTHS } from "@shared/setCoverUrl";
 import { readFileSync } from "fs";
 import path from "path";
@@ -19,6 +19,11 @@ describe("/sets cover variants", () => {
     expect(meta.width).toBe(240);
     expect(meta.height).toBe(336);
     expect(out.length).toBeLessThan(jpeg.length);
+    const sized = await encodeCoverVariant(jpeg, 240);
+    const sizedMeta = await sharp(sized).metadata();
+    expect(sizedMeta.format).toBe("webp");
+    expect(sizedMeta.width).toBe(240);
+    expect(sized.length).toBeLessThan(jpeg.length);
   });
 
   it("variant URLs carry only the slot, width and a hash version", () => {
