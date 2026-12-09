@@ -15,6 +15,7 @@ import { FLEER_1988_REGIONS, FLEER_1988_SET_ID } from "../masking/fleer1988Geome
 import { FLEER_1990_REGIONS, FLEER_1990_SET_ID } from "../masking/fleer1990Geometry";
 import { FLEER_1991_REGIONS, FLEER_1991_SET_ID } from "../masking/fleer1991Geometry";
 import { DONRUSS_1986_REGIONS, DONRUSS_1986_SET_ID } from "../masking/donruss1986Geometry";
+import { DONRUSS_1990_REGIONS, DONRUSS_1990_SET_ID } from "../masking/donruss1990Geometry";
 import { maskBandFailure } from "../masking/maskBandLimit";
 import { maskCardImage } from "../masking/maskCardImage";
 import { recognizeNameWords } from "../masking/ocrRuntime";
@@ -26,7 +27,6 @@ import { AWAITING_DESIGN_CLEARANCE_REASON, heldRecordAfterPublish } from "../con
 const fixtureDir = new URL("./fixtures/release-name/1988-donruss/", import.meta.url);
 
 const skippedSets: Array<[string, string]> = [
-  ["1990 Donruss", "no checklist scan in the repo and no stored image for 64130c7a-6b1a-533c-9575-1089f7adfdce"],
   ["1991 Donruss", "no checklist scan in the repo and no stored image for e4f4a86e-3908-5e93-af8f-fd8462c25d97"],
   ["1989 Upper Deck", "no checklist scan in the repo and no stored image for eb88c57e-cbd5-5d4b-a223-37b8fa8f99c2"],
   ["1990 Upper Deck", "no checklist scan in the repo and no stored image for 72dc22b4-38e0-5f7a-8295-a7f5488a5e81"],
@@ -277,9 +277,39 @@ describe("release name plate harness", () => {
     }
   }, 180_000);
 
+  it("covers the 1990 Donruss surname on the measured plates", async () => {
+    const dir = new URL("./fixtures/release-name/1990-donruss/", import.meta.url);
+    const manifest = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8")) as Array<{ file: string; player: string; number: string; width: number; height: number }>;
+    const plate = DONRUSS_1990_REGIONS.map((region) => ({ ...region }));
+    const painted: Record<string, typeof plate> = {
+      "kings-ryan.jpg": [plate[1]!],
+    };
+    expect(maskBandFailure(plate)).toBeNull();
+    for (const sample of manifest) {
+      const bytes = readFileSync(new URL(sample.file, dir));
+      const baked = await maskCardImage(bytes, sample.player, "1990 Donruss Baseball", {
+        gameSetId: DONRUSS_1990_SET_ID,
+        imageRotation: 0,
+      });
+      const expected = painted[sample.file];
+      if (!expected) {
+        expect(baked.coverageOk, sample.file).toBe(false);
+        expect(baked.coverageReason, sample.file).toBe("name_plate_unresolved");
+        expect(baked.regions, sample.file).toEqual([]);
+        continue;
+      }
+      expect(baked.coverageOk, `${sample.number} ${sample.player} ${baked.coverageReason}`).toBe(true);
+      expect(maskBandFailure(baked.regions), sample.player).toBeNull();
+      expect(baked.regions, sample.file).toEqual(expected);
+      expect(baked.regions.some((region) => region.yPct === 0), sample.file).toBe(false);
+      const meta = await sharp(baked.maskedBuffer).metadata();
+      const masked = await recognizeNameWords(baked.maskedBuffer, meta.width || sample.width);
+      expect(masked.words.filter((word) => nameTokenHits(sample.player, word.text)), sample.player).toEqual([]);
+    }
+  }, 180_000);
+
   it("skips not-live sets that have no measured scan", () => {
     expect(skippedSets.map(([set]) => set)).toEqual([
-      "1990 Donruss",
       "1991 Donruss",
       "1989 Upper Deck",
       "1990 Upper Deck",

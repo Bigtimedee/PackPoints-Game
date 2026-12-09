@@ -9,6 +9,7 @@ import { FLEER_1988_PROFILE_ID, FLEER_1988_REGIONS, FLEER_1988_SET_ID } from "..
 import { FLEER_1990_PROFILE_ID, FLEER_1990_REGIONS, FLEER_1990_SET_ID } from "../masking/fleer1990Geometry";
 import { FLEER_1991_PROFILE_ID, FLEER_1991_REGIONS, FLEER_1991_SET_ID } from "../masking/fleer1991Geometry";
 import { DONRUSS_1986_PROFILE_ID, DONRUSS_1986_REGIONS, DONRUSS_1986_SET_ID } from "../masking/donruss1986Geometry";
+import { DONRUSS_1990_PROFILE_ID, DONRUSS_1990_REGIONS, DONRUSS_1990_SET_ID } from "../masking/donruss1990Geometry";
 import { maskBandFailure } from "../masking/maskBandLimit";
 import { DONRUSS_1987_PROFILE_ID, getMaskProfile, isDefaultBottomPlaque } from "../masking/maskProfiles";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
@@ -420,6 +421,44 @@ describe("name region", () => {
       words: [{ text: "SAX", x: 160, y: 300, w: 180, h: 40 }],
       imageWidth: 520,
       imageHeight: 885,
+    });
+    expect(missed.namePlateUnresolved).toBe(true);
+    expect(missed.regions).toEqual([]);
+  });
+  it("paints only the 1990 Donruss plate that holds the surname", () => {
+    const profile = getMaskProfile("1990 Donruss Baseball", DONRUSS_1990_SET_ID);
+    expect(profile.id).toBe(DONRUSS_1990_PROFILE_ID);
+    expect(profile.regions).toEqual(DONRUSS_1990_REGIONS);
+    expect(maskBandFailure(profile.regions)).toBeNull();
+    const top = resolveNameMaskPlan({
+      playerName: "Ken Griffey Jr.",
+      setHint: "1990 Donruss Baseball",
+      gameSetId: DONRUSS_1990_SET_ID,
+      words: [{ text: "GRIFFEY", x: 80, y: 50, w: 280, h: 50 }],
+      imageWidth: 520,
+      imageHeight: 720,
+    });
+    expect(top.namePlateUnresolved).toBe(false);
+    expect(top.regions).toEqual([DONRUSS_1990_REGIONS[0]]);
+    expect(top.regions.some((region) => region.yPct === 85)).toBe(false);
+    const bottom = resolveNameMaskPlan({
+      playerName: "Bo Jackson",
+      setHint: "1990 Donruss Baseball",
+      gameSetId: DONRUSS_1990_SET_ID,
+      words: [{ text: "JACKSON", x: 80, y: 640, w: 300, h: 36 }],
+      imageWidth: 520,
+      imageHeight: 720,
+    });
+    expect(bottom.namePlateUnresolved).toBe(false);
+    expect(bottom.regions).toEqual([DONRUSS_1990_REGIONS[1]]);
+    expect(maskBandFailure(bottom.regions)).toBeNull();
+    const missed = resolveNameMaskPlan({
+      playerName: "Ken Griffey Jr.",
+      setHint: "1990 Donruss Baseball",
+      gameSetId: DONRUSS_1990_SET_ID,
+      words: [{ text: "GRIFFEY", x: 160, y: 300, w: 180, h: 40 }],
+      imageWidth: 520,
+      imageHeight: 720,
     });
     expect(missed.namePlateUnresolved).toBe(true);
     expect(missed.regions).toEqual([]);
