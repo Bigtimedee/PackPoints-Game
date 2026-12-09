@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { initialReleaseView, publishLabel, publishPollResult, readStoredReleaseRequest, reduceRelease, releaseSetIdFromChoice, requestIdForImport, restoreLatestReleaseJob, shouldClearReleaseRequest } from "@/lib/setReleaseFlow";
+import { importPrepareControl, initialReleaseView, publishLabel, publishPollResult, readStoredReleaseRequest, reduceRelease, releaseSetIdFromChoice, requestIdForImport, restoreLatestReleaseJob, shouldClearReleaseRequest } from "@/lib/setReleaseFlow";
 
 type CatalogOption = { id: string; label: string; year: number; brand: string; partlyLive: boolean };
 type RegistryOption = { slug: string; id: string; label: string; role: string; blocked: boolean };
@@ -100,7 +100,7 @@ export function AdminSetRelease() {
 
   useEffect(() => {
     const data = job.data;
-    if (!data) return;
+    if (!data || !jobId || data.id !== jobId) return;
     if (view.phase === "publishing") {
       const follow = publishPollResult(data.publish);
       if (follow.action === "published") dispatch({ type: "published", verification: follow.verification });
@@ -118,15 +118,17 @@ export function AdminSetRelease() {
     if (shouldClearReleaseRequest(data.status)) {
       try { localStorage.removeItem(storageKey); } catch { /* the finished job stays on screen */ }
     }
-  }, [job.data, view.phase]);
+  }, [job.data, jobId, view.phase]);
 
   async function importSet() {
-    if (!choice || (view.phase !== "choose" && view.phase !== "refused" && view.phase !== "mismatch" && view.phase !== "published")) return;
+    if (!importPrepareControl(view.phase, Boolean(choice)).enabled) return;
     holdLatest.current = true;
     const selectedChoice = choice;
     const stored = (() => { try { return readStoredReleaseRequest(localStorage.getItem(storageKey)); } catch { return null; } })();
-    const id = requestIdForImport(stored, choice, job.data?.status ?? null) ?? crypto.randomUUID();
+    const knownStatus = view.phase === "preview" ? "complete" : view.phase === "refused" ? "refused" : job.data?.status ?? null;
+    const id = requestIdForImport(stored, choice, knownStatus) ?? crypto.randomUUID();
     try { localStorage.setItem(storageKey, JSON.stringify({ requestId: id, choice })); } catch { /* a reload during the run can still be resumed by the server */ }
+    setJobId(null);
     dispatch({ type: "import" });
     const body = choice.startsWith("registry:")
       ? { requestId: id, registrySlug: choice.slice("registry:".length) }
@@ -164,6 +166,7 @@ export function AdminSetRelease() {
   }
 
   const catalog = options.data?.catalog ?? [];
+  const prepare = importPrepareControl(view.phase, Boolean(choice));
   const busy = view.phase === "preparing" || view.phase === "publishing";
   return <Card className="mt-6" data-testid="admin-set-release">
     <CardHeader><CardTitle>Release a set</CardTitle></CardHeader>
@@ -181,7 +184,7 @@ export function AdminSetRelease() {
         </select>
       </label>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={!choice || (view.phase !== "choose" && view.phase !== "refused" && view.phase !== "mismatch" && view.phase !== "published")} onClick={() => void importSet()} data-testid="button-import-prepare-set">Import & prepare set</Button>
+        <Button type="button" disabled={!prepare.enabled} onClick={() => void importSet()} data-testid="button-import-prepare-set">{prepare.label}</Button>
         <Button type="button" variant="outline" disabled={view.phase !== "preview" || view.passCount < 1 || busy} onClick={() => void publish()} data-testid="button-publish-passing-cards">{publishLabel(view.passCount)}</Button>
       </div>
       {options.isError ? <p role="alert">The set list could not be loaded. Refresh and try again.</p> : null}
