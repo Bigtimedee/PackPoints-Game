@@ -1,0 +1,51 @@
+[
+  {
+    "file": "vaughn.jpg",
+    "player": "Greg Vaughn",
+    "number": "25",
+    "width": 520,
+    "height": 715
+  },
+  {
+    "file": "mcdonald-sr.jpg",
+    "player": "Ben McDonald",
+    "number": "54",
+    "width": 520,
+    "height": 722
+  },
+  {
+    "file": "mcdonald-orioles.jpg",
+    "player": "Ben McDonald",
+    "number": "54b",
+    "width": 520,
+    "height": 707
+  },
+  {
+    "file": "griffey.jpg",
+    "player": "Ken Griffey Jr.",
+    "number": "156",
+    "width": 520,
+    "height": 716
+  },
+  {
+    "file": "bream.jpg",
+    "player": "Sid Bream",
+    "number": "250",
+    "width": 520,
+    "height": 719
+  },
+  {
+    "file": "obrien.jpg",
+    "player": "Charlie O'Brien",
+    "number": "650",
+    "width": 520,
+    "height": 706
+  },
+  {
+    "file": "ryan.jpg",
+    "player": "Nolan Ryan",
+    "number": "734",
+    "width": 520,
+    "height": 716
+  }
+]
