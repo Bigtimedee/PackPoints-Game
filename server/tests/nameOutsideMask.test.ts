@@ -130,6 +130,31 @@ describe("surname matching", () => {
     expect(split).toBe(true);
   });
 
+  it("does not invent a surname by gluing a logo word to junk, and still joins a real split", () => {
+    const logo = visiblePlayerNameOutsideMask({
+      playerName: "Jose Canseco",
+      words: [
+        { text: "WERICAN", x: 30, y: 400, w: 120, h: 28 },
+        { text: "SED", x: 160, y: 402, w: 40, h: 28 },
+      ],
+      regions: [TOP_BAND],
+      imageWidth: 400,
+      imageHeight: 560,
+    });
+    expect(logo).toBe(false);
+    const split = visiblePlayerNameOutsideMask({
+      playerName: "Jose Canseco",
+      words: [
+        { text: "CAN", x: 40, y: 420, w: 50, h: 28 },
+        { text: "SEC", x: 96, y: 420, w: 50, h: 28 },
+      ],
+      regions: [TOP_BAND],
+      imageWidth: 400,
+      imageHeight: 560,
+    });
+    expect(split).toBe(true);
+  });
+
   it("counts name_visible_outside_mask in the sweep report", () => {
     const [report] = reportMaskSweep([{
       setId: "set-1",
