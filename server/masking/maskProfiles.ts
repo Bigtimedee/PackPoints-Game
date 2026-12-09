@@ -8,6 +8,7 @@ import { DONRUSS_1988_PROFILE_ID, DONRUSS_1988_REGIONS, DONRUSS_1988_SET_ID } fr
 import { TOPPS_1991_PROFILE_ID, TOPPS_1991_REGIONS, TOPPS_1991_SET_ID } from "./topps1991Geometry";
 import { FLEER_1988_PROFILE_ID, FLEER_1988_REGIONS, FLEER_1988_SET_ID } from "./fleer1988Geometry";
 import { FLEER_1990_PROFILE_ID, FLEER_1990_REGIONS, FLEER_1990_SET_ID } from "./fleer1990Geometry";
+import { FLEER_1991_PROFILE_ID, FLEER_1991_REGIONS, FLEER_1991_SET_ID } from "./fleer1991Geometry";
 
 export type NameAnchor = "top" | "bottom" | "both";
 
@@ -84,6 +85,7 @@ export const MASK_LAYOUT_SET_IDS = {
   toppsBaseball1991: TOPPS_1991_SET_ID,
   fleerBaseball1988: FLEER_1988_SET_ID,
   fleerBaseball1990: FLEER_1990_SET_ID,
+  fleerBaseball1991: FLEER_1991_SET_ID,
   upperDeckBasketball1995: "3235b4fd-858a-424b-b9df-6f0f2d070d1b",
   toppsBaseball1986: "2b77043a-6583-4d79-b59d-d2ab20291a17",
 } as const;
@@ -244,6 +246,14 @@ const fleerBaseball1990 = profile(FLEER_1990_PROFILE_ID, "bottom", [...FLEER_199
   fixedNameBand: true,
 });
 
+/** See fleer1991Geometry.ts. Top name, Pro-Visions bottom plaque, and both side strips. Exact, not refit. */
+const fleerBaseball1991 = profile(FLEER_1991_PROFILE_ID, "both", [...FLEER_1991_REGIONS], {
+  topBandPct: 0.18,
+  bottomBandPct: 0.15,
+  sidewaysFallbackDeg: 0,
+  fixedNameBand: true,
+});
+
 /**
  * 1995-96 Upper Deck Basketball: foil name across the bottom (~86-91%), team and
  * position line ~93%. Design profile 2026-10-10. Opaque, exact fixed band (#210):
@@ -307,6 +317,7 @@ const sportProfiles: Record<string, MaskProfile> = {
   "baseball|1991|topps": toppsBaseball1991,
   "baseball|1988|fleer": fleerBaseball1988,
   "baseball|1990|fleer": fleerBaseball1990,
+  "baseball|1991|fleer": fleerBaseball1991,
   "basketball|1995|upper deck": upperDeckBasketball1995,
   "baseball|1986|topps": toppsBaseball1986,
 };
@@ -327,6 +338,7 @@ const setIdProfiles: Record<string, MaskProfile> = {
   [MASK_LAYOUT_SET_IDS.toppsBaseball1991]: toppsBaseball1991,
   [MASK_LAYOUT_SET_IDS.fleerBaseball1988]: fleerBaseball1988,
   [MASK_LAYOUT_SET_IDS.fleerBaseball1990]: fleerBaseball1990,
+  [MASK_LAYOUT_SET_IDS.fleerBaseball1991]: fleerBaseball1991,
   [MASK_LAYOUT_SET_IDS.upperDeckBasketball1995]: upperDeckBasketball1995,
   [MASK_LAYOUT_SET_IDS.toppsBaseball1986]: toppsBaseball1986,
 };
