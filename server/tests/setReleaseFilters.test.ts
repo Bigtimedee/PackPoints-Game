@@ -11,6 +11,7 @@ import { FLEER_1991_PROFILE_ID, FLEER_1991_REGIONS, FLEER_1991_SET_ID } from "..
 import { DONRUSS_1986_PROFILE_ID, DONRUSS_1986_REGIONS, DONRUSS_1986_SET_ID } from "../masking/donruss1986Geometry";
 import { DONRUSS_1990_PROFILE_ID, DONRUSS_1990_REGIONS, DONRUSS_1990_SET_ID } from "../masking/donruss1990Geometry";
 import { DONRUSS_1991_PROFILE_ID, DONRUSS_1991_REGIONS, DONRUSS_1991_SET_ID } from "../masking/donruss1991Geometry";
+import { UPPER_DECK_1989_PROFILE_ID, UPPER_DECK_1989_REGIONS, UPPER_DECK_1989_SET_ID } from "../masking/upperDeck1989Geometry";
 import { maskBandFailure } from "../masking/maskBandLimit";
 import { DONRUSS_1987_PROFILE_ID, getMaskProfile, isDefaultBottomPlaque } from "../masking/maskProfiles";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
@@ -489,6 +490,25 @@ describe("name region", () => {
       imageHeight: 740,
     });
     expect(missed.namePlateUnresolved).toBe(true);
+  });
+  it("paints the 1989 Upper Deck footer and not the older 20% band", () => {
+    const profile = getMaskProfile("1989 Upper Deck Baseball", UPPER_DECK_1989_SET_ID);
+    expect(profile.id).toBe(UPPER_DECK_1989_PROFILE_ID);
+    expect(profile.regions).toEqual(UPPER_DECK_1989_REGIONS);
+    expect(maskBandFailure(profile.regions)).toBeNull();
+    const footer = resolveNameMaskPlan({
+      playerName: "Nolan Ryan",
+      setHint: "1989 Upper Deck Baseball",
+      gameSetId: UPPER_DECK_1989_SET_ID,
+      words: [{ text: "RYAN", x: 180, y: 680, w: 160, h: 28 }],
+      imageWidth: 520,
+      imageHeight: 720,
+    });
+    expect(footer.namePlateUnresolved).toBe(false);
+    expect(footer.regions).toEqual(UPPER_DECK_1989_REGIONS.map((region) => ({ ...region })));
+    const named = getMaskProfile("1989 Upper Deck");
+    expect(named.id).toBe("1989-upper-deck");
+    expect(named.regions[0]?.yPct).toBe(80);
   });
 });
 

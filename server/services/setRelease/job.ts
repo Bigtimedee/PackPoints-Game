@@ -17,6 +17,7 @@ import { FLEER_1991_PROFILE_ID, FLEER_1991_REGIONS } from "../../masking/fleer19
 import { DONRUSS_1986_PROFILE_ID, DONRUSS_1986_REGIONS } from "../../masking/donruss1986Geometry";
 import { DONRUSS_1990_PROFILE_ID, DONRUSS_1990_REGIONS } from "../../masking/donruss1990Geometry";
 import { DONRUSS_1991_PROFILE_ID, DONRUSS_1991_REGIONS } from "../../masking/donruss1991Geometry";
+import { UPPER_DECK_1989_PROFILE_ID, UPPER_DECK_1989_REGIONS } from "../../masking/upperDeck1989Geometry";
 import { donruss1990HeaderScript } from "../../masking/donruss1990Header";
 import { isDefaultBottomPlaque } from "../../masking/maskProfiles";
 import { dedicatedNameRegions, detectNameMask, isFixedBottomSlab, platesCoveringNameBox, regionsCoverNameBox, sameMaskRegions, type NameOcrBox } from "./nameRegion";
@@ -316,7 +317,9 @@ async function processCard(jobId: string, set: ReleaseSetTarget, item: ReleaseCh
                   ? DONRUSS_1990_REGIONS.map((region) => ({ ...region }))
                   : profile.id === DONRUSS_1991_PROFILE_ID
                     ? DONRUSS_1991_REGIONS.map((region) => ({ ...region }))
-                    : null;
+                    : profile.id === UPPER_DECK_1989_PROFILE_ID
+                      ? UPPER_DECK_1989_REGIONS.map((region) => ({ ...region }))
+                      : null;
     let boxes = facts.boxes;
     if (confirming && !boxes.some((box) => nameTokenHits(item.player, box.text))) {
       for (const region of confirming) {
