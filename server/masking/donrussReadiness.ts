@@ -7,7 +7,21 @@ import { MASK_LAYOUT_SET_IDS } from "./maskProfiles";
 import { scheduleMissingApprovedMaskRebakes } from "./missingMaskRebake";
 import { maskReadySidecarDir } from "./maskReadySidecar";
 
+const DONRUSS_READY_TTL_MS = 30_000;
+let donrussReadyCache: { dir: string; at: number; ids: string[] } | null = null;
+
+/** One pass over the mask directory. Tests always rescan; a request must not. */
 export function readyDonrussCardIds(dir = maskReadySidecarDir()): string[] {
+  const now = Date.now();
+  if (process.env.VITEST !== "true" && donrussReadyCache && donrussReadyCache.dir === dir && now - donrussReadyCache.at < DONRUSS_READY_TTL_MS) {
+    return donrussReadyCache.ids;
+  }
+  const ids = scanReadyDonrussCardIds(dir);
+  if (process.env.VITEST !== "true") donrussReadyCache = { dir, at: now, ids };
+  return ids;
+}
+
+function scanReadyDonrussCardIds(dir: string): string[] {
   let names: string[];
   try { names = readdirSync(dir); } catch { return []; }
   const suffix = `_${CURRENT_MASK_VERSION}.ok`;

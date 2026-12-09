@@ -18,6 +18,10 @@ describe("index.html crawler shell", () => {
 
   it("removes #seo-content only after the first route commits", () => {
     expect(app).toContain('document.getElementById("seo-content")?.remove()');
+    expect(app).toContain('document.body.classList.add("app-ready")');
+    expect(app).toMatch(/requestAnimationFrame\(\(\) => \{[\s\S]*requestAnimationFrame\(\(\) => \{[\s\S]*seo-content/);
+    const main = readFileSync(new URL("../../main.tsx", import.meta.url), "utf8");
+    expect(main).not.toContain('document.body.classList.add("app-ready")');
     expect(app).toMatch(/<Suspense fallback=\{<BrandedLoadingScreen \/>\}>[\s\S]*<DropCrawlerHtml \/>[\s\S]*<\/Suspense>/);
   });
 });

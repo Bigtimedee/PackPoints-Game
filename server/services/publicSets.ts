@@ -26,6 +26,23 @@ import { setsCoversDisabled } from "../lib/setsCoversDisabled";
 import { applySetDisplayTitle, applySetYear } from "@shared/setDisplayOverride";
 import { readyMaskedCovers } from "./setCovers";
 
+/** One pass over completed sessions. A correlated count per set re-read that table for every row. */
+async function playCountsBySetId(setIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (setIds.length === 0) return out;
+  const rows = await db.execute<{ set_id: string | null; n: number }>(sql`
+    SELECT (questions->0->'card'->>'gameSetId') AS set_id, COUNT(*)::int AS n
+    FROM game_sessions
+    WHERE status = 'completed'
+      AND (questions->0->'card'->>'gameSetId') IN (${sql.join(setIds.map((id) => sql`${id}`), sql`, `)})
+    GROUP BY 1
+  `);
+  for (const row of (rows as { rows?: Array<{ set_id?: string | null; n?: number }> }).rows ?? []) {
+    if (row.set_id) out.set(row.set_id, Number(row.n) || 0);
+  }
+  return out;
+}
+
 export interface PublicSetListRow {
   id: string;
   setName: string;
@@ -58,7 +75,29 @@ export async function listPublicSetCatalog(): Promise<PublicSetListRow[]> {
   return listIntegratedPublicSets({ limit: PUBLIC_SET_CATALOG_LIMIT, offset: 0 });
 }
 
+/**
+ * Cover resolution re-reads every mask plan. The eligible-count cache does not
+ * cover that, so back-to-back /api/sets calls stayed at 2–5s. Keep one page.
+ */
+const PUBLIC_LIST_TTL_MS = 15_000;
+const publicListCache = new Map<string, { at: number; rows: PublicSetListRow[] }>();
+
+export function invalidatePublicSetListCache(): void {
+  publicListCache.clear();
+}
+
 export async function listIntegratedPublicSets(opts: { limit: number; offset: number }): Promise<PublicSetListRow[]> {
+  const key = `${opts.limit}:${opts.offset}`;
+  if (process.env.VITEST !== "true") {
+    const hit = publicListCache.get(key);
+    if (hit && Date.now() - hit.at < PUBLIC_LIST_TTL_MS) return hit.rows;
+  }
+  const rows = await loadIntegratedPublicSets(opts);
+  if (process.env.VITEST !== "true") publicListCache.set(key, { at: Date.now(), rows });
+  return rows;
+}
+
+async function loadIntegratedPublicSets(opts: { limit: number; offset: number }): Promise<PublicSetListRow[]> {
   await ensureHeldSets();
   const heldIds = currentHeldSetIds();
   const rows = await db
@@ -72,7 +111,6 @@ export async function listIntegratedPublicSets(opts: { limit: number; offset: nu
       createdAt: gameSets.createdAt,
       makerUsername: users.username,
       isUserCreated: gameSets.isUserCreated,
-      playCount: userSetPlayCountSql,
     })
     .from(gameSets)
     .leftJoin(users, eq(users.id, gameSets.createdByUserId))
@@ -82,13 +120,17 @@ export async function listIntegratedPublicSets(opts: { limit: number; offset: nu
       ...(heldIds.length > 0 ? [notInArray(gameSets.id, [...heldIds])] : []),
     ))
     .orderBy(asc(gameSets.year), asc(gameSets.setName));
-  const counts = await eligibleCountsForSetIds(rows.map((row) => row.id));
+  const setIds = rows.map((row) => row.id);
+  const [counts, plays] = await Promise.all([
+    eligibleCountsForSetIds(setIds),
+    playCountsBySetId(setIds),
+  ]);
 
   const { kept } = dedupeSetsByNameYearSport(
     rows.map((row) => ({
       ...row,
       cardCount: counts.get(row.id) ?? 0,
-      playCount: Number(row.playCount) || 0,
+      playCount: plays.get(row.id) ?? 0,
     })),
   );
 

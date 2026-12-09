@@ -56,7 +56,9 @@ export function firstRowCoverStrip(sets: SeoSet[]): string {
     priority: i === 0,
     lcp: i === 0,
     alt,
-    style: "flex:0 0 32%;width:32%;max-width:160px;height:auto;margin-right:-12%;border-radius:3px",
+    style: i === 0
+      ? "width:min(92vw,420px);height:auto;aspect-ratio:2.5/3.5;display:block;border-radius:3px"
+      : "flex:0 0 32%;width:32%;max-width:160px;height:auto;margin-right:-12%;border-radius:3px",
   }));
   const rest = imgs.slice(1).join("");
   // The LCP image is a direct child so the clip rule can leave it visible. The other slots stay in the HTML.
