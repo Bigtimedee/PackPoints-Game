@@ -72,6 +72,8 @@ export async function removeRefusedManifestMembers(onlyCardIds?: readonly string
     byManifest.set(row.manifestId, list);
   }
   const { invalidateEligibleCountCache } = await import("../playableSetEligibility");
+  const { invalidatePublicSetListCache } = await import("../publicSets");
+  invalidatePublicSetListCache();
   for (const manifest of manifests) {
     const next = membershipAfterDrop(
       byManifest.get(manifest.id) ?? [],

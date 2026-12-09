@@ -4,7 +4,7 @@ import { coverVariantBytes } from "../services/setCovers";
 import { setCoverSrcSet, setCoverVariantUrl, setCoverVersionFromEtag, SET_COVER_WIDTHS } from "@shared/setCoverUrl";
 import { readFileSync } from "fs";
 import path from "path";
-import { firstCoverImg, firstCoverPreload, firstRowCoverPreloads, homeHeroCoverImg, homeHeroCoverPreload, renderSeoHtml, resolveSeoPage } from "../lib/seoPages";
+import { firstCoverImg, firstCoverPreload, firstRowCoverPreloads, firstRowCoverStrip, homeHeroCoverImg, homeHeroCoverPreload, renderSeoHtml, resolveSeoPage } from "../lib/seoPages";
 import { HOME_HERO_COVER_PATH } from "@shared/homeHeroCover";
 
 const ID = "2b77043a-0000-4000-8000-000000000001";
@@ -40,11 +40,12 @@ describe("/sets cover variants", () => {
     expect(main).toContain(`srcset="${setCoverSrcSet(base, "abcdef012345")}"`);
     expect(main).toContain('alt="Masked 1986 Topps Baseball card"');
     expect(html).toContain("#initial-loader{display:none");
-    expect(main).toContain("flex:0 0 32%");
+    expect(main).toContain("width:min(92vw,420px)");
     expect(html.match(/rel="preload" as="image"[^>]*crossorigin="anonymous"/)).toBeTruthy();
     expect(html).not.toContain('href="/api/sets?limit=50"'); // list is inlined as JSON instead
     expect(firstRowCoverPreloads([{ ...sets[0], coverUrls: ["https://x.bubble.io/a.jpg"] }])).toEqual([]);
     const many = Array.from({ length: 8 }, (_, i) => `/api/sets/${ID}/covers/${i}`);
+    expect(firstRowCoverStrip([{ ...sets[0], coverUrls: many, coverVersions: many.map(() => "abcdef012345") }])).toContain("flex:0 0 32%");
     expect(firstRowCoverPreloads([{ ...sets[0], coverUrls: many, coverVersions: many.map(() => "abcdef012345") }])).toHaveLength(1);
     assertPreloadMatchesImg(html);
   });

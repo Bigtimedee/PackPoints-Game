@@ -17,6 +17,14 @@ describe("set list count", () => {
     expect(expansion).not.toContain("arm.set_id = ${setId}");
     expect(src).toContain("released_card.game_set_id = arm.set_id");
     expect(src).toContain("eligibleCountCache");
+    const sets = readFileSync(new URL("../services/publicSets.ts", import.meta.url), "utf8");
+    const list = sets.slice(sets.indexOf("async function loadIntegratedPublicSets"), sets.indexOf("export async function handlePublicSetsIndex"));
+    expect(sets).toContain("publicListCache");
+    expect(list).toContain("playCountsBySetId");
+    expect(list).not.toContain("userSetPlayCountSql");
+    const donruss = readFileSync(new URL("../masking/donrussReadiness.ts", import.meta.url), "utf8");
+    expect(donruss).toContain("DONRUSS_READY_TTL_MS");
+    expect(donruss).toContain('process.env.VITEST !== "true"');
     const covers = readFileSync(new URL("../services/setCovers.ts", import.meta.url), "utf8");
     const ready = covers.slice(covers.indexOf("async function readyCoverCardIds"), covers.indexOf("export interface CoverCandidate"));
     expect(ready).toContain("adminReleaseCoverIdsBySet");

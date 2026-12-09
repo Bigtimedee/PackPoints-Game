@@ -101,13 +101,20 @@ function MakeRoute() {
   return <Make />;
 }
 
-/** The crawler main stays in the first HTML response. Drop it after the route commits, one frame later, so the LCP image can paint first. */
+/** The server cover is the LCP image. Leave it visible through the first paint, then cover the shell. */
 function DropCrawlerHtml() {
   useLayoutEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      document.getElementById("seo-content")?.remove();
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        document.body.classList.add("app-ready");
+        document.getElementById("seo-content")?.remove();
+      });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
   }, []);
   return null;
 }
