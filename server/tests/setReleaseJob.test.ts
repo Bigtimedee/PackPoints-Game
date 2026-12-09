@@ -60,7 +60,7 @@ import { assessExistingReadyMask } from "../services/setRelease/readyMask";
 import { productionReleaseDeps } from "../services/setRelease/runtime";
 import { bakeMaskedCardFromUrl } from "../masking/maskingService";
 import { setMaskReadySidecarDirForTests } from "../masking/maskReadySidecar";
-import { resolveReleaseSet, runReleaseJob, startReleaseJob, type ReleaseDeps, type ReleaseChecklistCard } from "../services/setRelease/job";
+import { RELEASE_PREPARE_STALE_MS, resolveReleaseSet, runReleaseJob, startReleaseJob, type ReleaseDeps, type ReleaseChecklistCard } from "../services/setRelease/job";
 import { acceptReleasePublish, isManifestVersionConflict, publishReleaseHttpStatus, publishReleaseJob, releasePublishSnapshot } from "../services/setRelease/publish";
 import { setCardReviewGuardEnabled } from "../lib/cardReviewGuard";
 import { registerAdminSetReleaseRoutes } from "../routes/adminSetRelease";
@@ -228,6 +228,62 @@ describe("import and prepare", () => {
     expect(blocked.error).toBe("A prepare is already running for this set.");
     expect((await fixture.db!.select().from(adminSetReleaseJobs)).filter((job) => job.setId === setId)).toHaveLength(2);
     expect((await fixture.db!.select().from(adminSetReleaseJobs)).find((job) => job.id === other.jobId)?.setId).toBe(otherId);
+  });
+
+  it("returns the in-flight job for the same request id and rejects a different one", async () => {
+    const requestId = randomUUID();
+    const cards = [card("a", "Ken Griffey")];
+    let fetches = 0;
+    let release: () => void = () => {};
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    let opened: () => void = () => {};
+    const openedGate = new Promise<void>((resolve) => { opened = resolve; });
+    const first = startReleaseJob({ requestId, set: target, actor: "admin", schedule: "inline" }, deps(cards, (next) => {
+      next.fetchSource = async () => {
+        fetches += 1;
+        opened();
+        await hold;
+        return Buffer.alloc(8000, 9);
+      };
+    }));
+    await openedGate;
+    const again = await startReleaseJob({ requestId, set: target, actor: "admin", schedule: "inline" }, deps(cards, (next) => {
+      next.fetchSource = async () => { fetches += 1; return Buffer.alloc(8000, 9); };
+    }));
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    expect(again.resumed).toBe(true);
+    const blocked = await startReleaseJob({ requestId: randomUUID(), set: target, actor: "admin", schedule: "none" }, deps(cards));
+    expect(blocked.ok).toBe(false);
+    if (blocked.ok) return;
+    expect(blocked.status).toBe(409);
+    expect(blocked.code).toBe("prepare_running");
+    release();
+    const done = await first;
+    expect(done.ok).toBe(true);
+    if (!done.ok) return;
+    expect(again.jobId).toBe(done.jobId);
+    expect(fetches).toBe(1);
+    expect(await fixture.db!.select().from(adminSetReleaseJobs)).toHaveLength(1);
+  });
+
+  it("resumes a running prepare that has not updated for 10 minutes", async () => {
+    const cards = [card("a", "Ken Griffey")];
+    const first = await startReleaseJob({ requestId: randomUUID(), set: target, actor: "admin", schedule: "none" }, deps(cards));
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    await fixture.db!.update(adminSetReleaseJobs).set({
+      status: "running",
+      updatedAt: new Date(Date.now() - RELEASE_PREPARE_STALE_MS - 1000),
+    }).where(eq(adminSetReleaseJobs.id, first.jobId));
+    const again = await startReleaseJob({ requestId: randomUUID(), set: target, actor: "admin", schedule: "inline" }, deps(cards));
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    expect(again.resumed).toBe(true);
+    expect(again.jobId).toBe(first.jobId);
+    const [job] = await fixture.db!.select().from(adminSetReleaseJobs).where(eq(adminSetReleaseJobs.id, first.jobId));
+    expect(job?.status).toBe("complete");
+    expect(await fixture.db!.select().from(adminSetReleaseJobs)).toHaveLength(1);
   });
 
   it("holds a masked card whose name is still visible", async () => {

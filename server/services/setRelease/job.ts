@@ -77,6 +77,13 @@ export interface ReleaseDeps {
 }
 
 const running = new Set<string>();
+/** A running row that has not been touched this long was left by a dead process. Boot does not resume it. */
+export const RELEASE_PREPARE_STALE_MS = 10 * 60 * 1000;
+
+function releasePrepareIsStale(updatedAt: Date | string | null | undefined): boolean {
+  const at = updatedAt ? new Date(updatedAt).getTime() : 0;
+  return !Number.isFinite(at) || Date.now() - at >= RELEASE_PREPARE_STALE_MS;
+}
 
 function sha(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
@@ -543,6 +550,11 @@ export function isReleaseRequestConflict(error: unknown): boolean {
 }
 
 function adoptReleaseJob(job: { id: string; requestId: string; status: string }, input: { schedule?: "background" | "inline" | "none" }, deps: ReleaseDeps) {
+  // The in-memory set is this process. A second call while that run is in
+  // flight would only hit the guard inside runReleaseJob, so skip the call.
+  if (running.has(job.id)) {
+    return Promise.resolve({ ok: true as const, jobId: job.id, requestId: job.requestId, resumed: true, status: job.status });
+  }
   if (input.schedule === "inline") return runReleaseJob(job.id, deps).then(() => ({
     ok: true as const, jobId: job.id, requestId: job.requestId, resumed: true, status: job.status,
   }));
@@ -567,19 +579,19 @@ export async function startReleaseJob(input: {
   const [existing] = await db.select().from(adminSetReleaseJobs).where(eq(adminSetReleaseJobs.requestId, requestId)).limit(1);
   if (existing) {
     if (existing.setId !== input.set.id) return { ok: false, status: 409, error: "Request belongs to another set", code: "request_set_mismatch" };
-    if (existing.status === "running") {
-      return { ok: false, status: 409, error: "A prepare is already running for this set.", code: "prepare_running" };
-    }
-    if (existing.status === "queued") return adoptReleaseJob(existing, input, deps);
+    if (existing.status === "running" || existing.status === "queued") return adoptReleaseJob(existing, input, deps);
     // A finished job must not be replayed. The request id is unique, so the fresh run gets a new one.
     requestId = randomUUID();
   }
-  const [running] = await db.select({ id: adminSetReleaseJobs.id }).from(adminSetReleaseJobs).where(and(
+  const [live] = await db.select().from(adminSetReleaseJobs).where(and(
     eq(adminSetReleaseJobs.setId, input.set.id),
     eq(adminSetReleaseJobs.status, "running"),
-  )).limit(1);
-  if (running) {
-    return { ok: false, status: 409, error: "A prepare is already running for this set.", code: "prepare_running" };
+  )).orderBy(desc(adminSetReleaseJobs.updatedAt)).limit(1);
+  if (live) {
+    if (!releasePrepareIsStale(live.updatedAt)) {
+      return { ok: false, status: 409, error: "A prepare is already running for this set.", code: "prepare_running" };
+    }
+    return adoptReleaseJob(live, input, deps);
   }
   const [queued] = await db.select().from(adminSetReleaseJobs).where(and(
     eq(adminSetReleaseJobs.setId, input.set.id),
@@ -617,10 +629,7 @@ export async function startReleaseJob(input: {
     if (!holder || holder.setId !== input.set.id) {
       return { ok: false, status: 409, error: "Request belongs to another set", code: "request_set_mismatch" };
     }
-    if (holder.status === "running") {
-      return { ok: false, status: 409, error: "A prepare is already running for this set.", code: "prepare_running" };
-    }
-    if (holder.status === "queued") return adoptReleaseJob(holder, input, deps);
+    if (holder.status === "running" || holder.status === "queued") return adoptReleaseJob(holder, input, deps);
     return startReleaseJob({ ...input, requestId: randomUUID() }, deps);
   }
   await db.insert(adminSetReleaseCards).values(checklist.map((card) => ({
