@@ -16,6 +16,7 @@ import { clearMaskFailureSidecar, writeMaskFailureSidecar } from "../masking/mas
 import { invalidateReleasedCoverCache } from "../services/setCovers";
 import { refreshHeldSets } from "../config/heldSets";
 import { loadLatestReleaseJob, resolveReleaseSet, startReleaseJob } from "../services/setRelease/job";
+import { restoreFalseNameLeaks } from "../services/setRelease/restoreNameLeak";
 import { acceptReleasePublish, publishReleaseHttpStatus, releasePublishSnapshot, type PublishPorts } from "../services/setRelease/publish";
 import { productionReleaseDeps, releaseDealableIds } from "../services/setRelease/runtime";
 
@@ -192,6 +193,11 @@ export function registerAdminSetReleaseRoutes(app: Express): void {
     } catch {
       res.status(404).json({ error: "Prepared mask not found" });
     }
+  }));
+
+  app.post(`${base}/restore-name-leaks`, asyncRoute(async (_req, res) => {
+    const result = await restoreFalseNameLeaks();
+    res.json(result);
   }));
 
   app.post(`${base}/jobs/:jobId/publish`, asyncRoute(async (req, res) => {
