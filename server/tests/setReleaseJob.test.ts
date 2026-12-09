@@ -192,6 +192,44 @@ describe("import and prepare", () => {
     expect(boom).toBe(1);
   });
 
+  it("a second import for the same set succeeds and does not drop another set's job", async () => {
+    const otherId = randomUUID();
+    await fixture.db!.insert(gameSets).values({
+      id: otherId, sport: "baseball", brand: "Donruss", year: 1986, setName: "1986 Donruss Baseball", isActive: true, isUserCreated: false,
+    });
+    const otherTarget = { id: otherId, year: 1986, brand: "Donruss", sport: "baseball", setName: "1986 Donruss Baseball", sourceKind: "catalog" as const };
+    const other = await startReleaseJob({ requestId: randomUUID(), set: otherTarget, actor: "admin", schedule: "none" }, deps([card("other", "Nolan Ryan")]));
+    expect(other.ok).toBe(true);
+    if (!other.ok) return;
+    const requestId = randomUUID();
+    const cards = [card("a", "Ken Griffey")];
+    const [first, raced] = await Promise.all([
+      startReleaseJob({ requestId, set: target, actor: "admin", schedule: "none" }, deps(cards)),
+      startReleaseJob({ requestId, set: target, actor: "admin", schedule: "none" }, deps(cards)),
+    ]);
+    expect(first.ok).toBe(true);
+    expect(raced.ok).toBe(true);
+    if (!first.ok) return;
+    await fixture.db!.update(adminSetReleaseJobs).set({ status: "complete" }).where(eq(adminSetReleaseJobs.id, first.jobId));
+    const second = await startReleaseJob({ requestId, set: target, actor: "admin", schedule: "none" }, deps(cards));
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.resumed).toBe(false);
+    expect(second.jobId).not.toBe(first.jobId);
+    const jobs = await fixture.db!.select().from(adminSetReleaseJobs);
+    expect(jobs.filter((job) => job.setId === setId)).toHaveLength(2);
+    expect(jobs.find((job) => job.id === other.jobId)?.status).toBe("queued");
+    await fixture.db!.update(adminSetReleaseJobs).set({ status: "running" }).where(eq(adminSetReleaseJobs.id, second.jobId));
+    const blocked = await startReleaseJob({ requestId: randomUUID(), set: target, actor: "admin", schedule: "none" }, deps(cards));
+    expect(blocked.ok).toBe(false);
+    if (blocked.ok) return;
+    expect(blocked.status).toBe(409);
+    expect(blocked.code).toBe("prepare_running");
+    expect(blocked.error).toBe("A prepare is already running for this set.");
+    expect((await fixture.db!.select().from(adminSetReleaseJobs)).filter((job) => job.setId === setId)).toHaveLength(2);
+    expect((await fixture.db!.select().from(adminSetReleaseJobs)).find((job) => job.id === other.jobId)?.setId).toBe(otherId);
+  });
+
   it("holds a masked card whose name is still visible", async () => {
     const cards = [card("leak-key", "Ken Griffey")];
     const started = await startReleaseJob({ requestId: randomUUID(), set: target, actor: "admin", schedule: "inline" }, deps(cards, (next) => {
