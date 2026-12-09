@@ -587,7 +587,7 @@ describe("two-click release flow", () => {
     const panel = readFileSync(new URL("../../client/src/components/admin-set-release.tsx", import.meta.url), "utf8");
     const publish = readFileSync(new URL("../services/setRelease/publish.ts", import.meta.url), "utf8");
     expect(page).toContain("AdminSetRelease");
-    expect(panel).toContain("Import & prepare set");
+    expect(panel).toContain("importPrepareControl");
     expect(panel).toContain("publishLabel");
     expect(panel).toContain("expectedVersion");
     expect(panel).toContain("Daily 5 enrollment stays a separate control");

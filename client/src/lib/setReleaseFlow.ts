@@ -36,7 +36,7 @@ export type ReleaseEvent =
 export function reduceRelease(state: ReleaseView, event: ReleaseEvent): ReleaseView {
   if (event.type === "reset") return initialReleaseView;
   if (event.type === "import") {
-    if (state.phase !== "choose" && state.phase !== "refused" && state.phase !== "published" && state.phase !== "mismatch") return state;
+    if (state.phase !== "choose" && state.phase !== "preview" && state.phase !== "refused" && state.phase !== "published" && state.phase !== "mismatch") return state;
     return { ...initialReleaseView, phase: "preparing" };
   }
   if (event.type === "restore") {
@@ -102,6 +102,18 @@ export function publishPollResult(publish: {
 
 export function publishLabel(passCount: number): string {
   return `Publish ${passCount} passing cards`;
+}
+
+/**
+ * Import stays available on a finished unpublished prepare so a detection fix
+ * can run again. It is off only while a prepare or publish is in flight.
+ * A complete or refused job that is not published is labeled Re-prepare set.
+ */
+export function importPrepareControl(phase: ReleasePhase, hasChoice: boolean): { enabled: boolean; label: string } {
+  const reprepare = phase === "preview" || phase === "refused" || phase === "mismatch";
+  const label = reprepare ? "Re-prepare set" : "Import & prepare set";
+  if (!hasChoice || phase === "preparing" || phase === "publishing") return { enabled: false, label };
+  return { enabled: true, label };
 }
 
 export interface StoredReleaseRequest { requestId: string; choice: string }
