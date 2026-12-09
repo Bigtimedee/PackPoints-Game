@@ -511,9 +511,9 @@ describe("stage 1 stays off the publisher and on every registration path", () =>
     expect(login).not.toContain("applySignupAttribution");
     expect(login).toContain("noteGrowthActivity");
     expect(routes).toContain("noteGrowthGameCompleted");
-    const workos = await read("server/services/workosAuth.ts");
-    expect(workos).toContain('applySignupAttribution(newUser.id, stashedAttribution, "WorkOS"');
-    expect(workos).toContain("readSessionAttribution");
+    const retired = await read("server/auth/retiredProvider.ts");
+    expect(retired).not.toContain("applySignupAttribution");
+    expect(retired).toContain("status(410)");
     const apple = await read("server/routes/ios.routes.ts");
     expect(apple).toContain('"apple"');
     expect(apple).toContain("noteGrowthActivity");

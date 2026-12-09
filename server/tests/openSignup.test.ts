@@ -137,8 +137,11 @@ describe("signup surfaces stay open", () => {
     expect(storage).not.toMatch(/createLocalUser[\s\S]{0,400}status: "PENDING"/);
     expect(storage).not.toMatch(/createWorkosUser[\s\S]{0,500}status: "PENDING"/);
 
-    const workos = await read("server/services/workosAuth.ts");
-    expect(workos).toContain("tryActivateUser(");
+    const retired = await read("server/auth/retiredProvider.ts");
+    expect(retired).not.toContain("process.env.WORKOS");
+    expect(retired).toContain("/auth?tab=login");
+    const reset = await read("server/auth/passwordResetApply.ts");
+    expect(reset).toContain("insertCredential");
     const apple = await read("server/routes/ios.routes.ts");
     expect(apple).toContain('status: "ACTIVE"');
     expect(apple).toContain("tryActivateUser(");

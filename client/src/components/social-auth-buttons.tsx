@@ -1,40 +1,11 @@
-import { Button } from "@/components/ui/button";
-import { startWorkosAuth } from "@/lib/attribution";
-import { trackSignupStarted } from "@/lib/signupFunnel";
-
-type Surface = "auth" | "modal" | "plaque";
-
 /**
- * Primary Google and Apple sign-in. Both go through WorkOS. The word WorkOS
- * is not shown to users.
+ * Google and Apple sign-in went through the retired provider.
+ * Email and password, including password reset, remain.
  */
-export function SocialAuthButtons({ surface, disabled }: { surface: Surface; disabled?: boolean }) {
-  const start = (method: "google" | "apple", provider: "GoogleOAuth" | "AppleOAuth") => {
-    trackSignupStarted(method, surface);
-    void startWorkosAuth(`/api/auth/workos/start?signupSurface=${surface}&provider=${provider}`);
-  };
-
+export function SocialAuthButtons(_props: { surface: "auth" | "modal" | "plaque"; disabled?: boolean }) {
   return (
-    <div className="space-y-2">
-      <Button
-        type="button"
-        className="w-full min-h-11"
-        disabled={disabled}
-        onClick={() => start("google", "GoogleOAuth")}
-        data-testid={`button-${surface}-google`}
-      >
-        Continue with Google
-      </Button>
-      <Button
-        type="button"
-        className="w-full min-h-11"
-        disabled={disabled}
-        onClick={() => start("apple", "AppleOAuth")}
-        data-testid={`button-${surface}-apple`}
-      >
-        Continue with Apple
-      </Button>
-      <p className="text-center text-xs text-muted-foreground">or use email</p>
-    </div>
+    <p className="text-center text-sm text-muted-foreground">
+      Use email and password. If you signed in with Google or Apple, reset your password with the same email.
+    </p>
   );
 }

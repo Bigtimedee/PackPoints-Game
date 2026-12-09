@@ -289,10 +289,8 @@ describe("register and OAuth call sites", () => {
       expect(src, file).not.toContain("Continue with WorkOS");
     }
     const buttons = await read("src/components/social-auth-buttons.tsx");
-    expect(buttons).toContain("startWorkosAuth(");
-    expect(buttons).not.toMatch(/window\.location\.href\s*=\s*["']\/api\/auth\/workos\/start/);
-    expect(buttons).toContain("Continue with Google");
-    expect(buttons).toContain("Continue with Apple");
+    expect(buttons).not.toContain("startWorkosAuth(");
+    expect(buttons).toContain("reset your password");
   });
 
   it("email signup asks for email and password and offers login when the email exists", async () => {

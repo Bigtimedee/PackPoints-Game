@@ -1,6 +1,19 @@
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 
+declare module "express-session" {
+  interface SessionData {
+    localUserId?: string;
+    /** Historical session field. Not a login input. */
+    workosUserId?: string;
+    workosState?: string;
+    linkIntent?: boolean;
+    pendingLinkChallengeId?: string;
+    signupSurface?: string;
+    signupMethod?: string;
+  }
+}
+
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 1 week
 
 /**

@@ -33,7 +33,7 @@ PackPTS is a competitive trading-card recognition game. Users are shown exact di
 
 The game is not trivia. It combines trading-card nostalgia, sports knowledge, competitive real-time gameplay, a virtual-currency economy (PackPTS), a streak/reward system, and an affiliate marketplace where users can spend earned or purchased points toward real cards on eBay and Goldin Auctions.
 
-**Stack:** React 18 + Vite + TypeScript + Tailwind CSS + shadcn/ui (frontend) · Express.js + TypeScript (backend) · PostgreSQL + Drizzle ORM (database) · WebSocket via `ws` (real-time) · Stripe (payments) · WorkOS (OAuth) · CardHedge API (card catalog) · Railway (hosting).
+**Stack:** React 18 + Vite + TypeScript + Tailwind CSS + shadcn/ui (frontend) · Express.js + TypeScript (backend) · PostgreSQL + Drizzle ORM (database) · WebSocket via `ws` (real-time) · Stripe (payments) · CardHedge API (card catalog) · Railway (hosting).
 
 **Mobile shell (Nov 2026):** Every route is a `React.lazy` chunk. Production HTML preloads that chunk from the Vite manifest (`server/lib/routeModulePreload.ts`). Above-the-fold CSS is inlined and Inter is preloaded from `client/public/fonts` (no Google Fonts stylesheet). The full Tailwind sheet stays render-blocking so the /sets covers do not shift when it arrives. `/` preloads the baked 1987 Topps cover (`shared/homeHeroCover.ts`) and the home card uses that URL, not a blob. Play still prefetches masked card N+1 only and never prefetches an unmasked card before submit. Points stay hidden during play. Guest `GET /api/auth/user` is `200 null` so a logged-out visit does not log a 401. The viewport allows zoom. The mobile nav active label is `#6e9cf7` so 12px text clears 4.5:1 on `#101318`.
 
@@ -677,13 +677,7 @@ Full funnel instrumented: card_view → outbound_click → affiliate postback �
 - Canonical guard: `server/auth/middleware.ts:isAuthenticated` returns `{ message: "Unauthorized" }` on 401 (no internals)
 - Session inspector: `GET /api/auth/user` — no per-request `[Auth Debug]` logging in production (removed). It returns a user only for the same shapes `isAuthenticated` accepts (`session.localUserId`, or a Passport session whose `claims.sub` is set). `session.workosUserId` alone is the unproven link challenge and returns null, not a user. Guests still get `200` `null`.
 
-**WorkOS OAuth (SSO) — wired, package installed:**
-- `WORKOS_API_KEY` + `WORKOS_CLIENT_ID` configure OIDC flow (`@workos-inc/node`)
-- Routes: `GET /api/auth/workos/start`, `GET /api/auth/workos/callback`, `POST /api/auth/workos/logout`
-- Client trigger: `SocialAuthButtons` on `/auth` and the signup modal. "Continue with Google" and "Continue with Apple" call `startWorkosAuth` with `provider=GoogleOAuth` or `provider=AppleOAuth`. Unknown providers fall back to AuthKit. The account-link screen says Google, Apple, or sign-in, never WorkOS. Privacy policy still names WorkOS as a processor.
-- Maps to `userIdentities` table (provider: "workos", providerUserId, email); enum allowlist in `shared/schema.ts:identityProviders` = `["local", "workos"]`
-- Email collision handling via `pendingLinkChallenges` (magic link verification)
-- Sets `req.session.workosUserId`
+**Retired provider sign-in.** The app does not read `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, or `WORKOS_REDIRECT_URI`, and it does not import the provider SDK. `GET /api/auth/workos/start` redirects to `/auth?tab=login`. `GET /api/auth/workos/callback` returns 410. Google and Apple buttons no longer start that flow. An account whose only identity is a stored `users.workos_user_id` and zero `local_credentials` rows recovers by password reset on that same email: `applyVerifiedPasswordReset` inserts one local credential and does not attach a different account. The welcome bonus stays `welcome_bonus:<user id>` on email register. Historical `user_identities` rows stay.
 
 **iOS JWT Auth:**
 - `POST /api/auth/token` — exchange email/password for JWT access token (15-min) + refresh token (30-day)
@@ -1342,9 +1336,9 @@ Generate unique values with `openssl rand -hex 32`. Set in Railway → Service �
 ### Auth
 | Variable | Purpose | Default |
 |----------|---------|---------|
-| `WORKOS_API_KEY` | WorkOS OAuth API key | (optional) |
-| `WORKOS_CLIENT_ID` | WorkOS client ID | "" |
-| `WORKOS_REDIRECT_URI` | OAuth callback URL | (optional) |
+| `WORKOS_API_KEY` | Unused. Boot does not read it. | |
+| `WORKOS_CLIENT_ID` | Unused. Boot does not read it. | |
+| `WORKOS_REDIRECT_URI` | Unused. Boot does not read it. | |
 
 ### Card Data
 | Variable | Purpose | Default |

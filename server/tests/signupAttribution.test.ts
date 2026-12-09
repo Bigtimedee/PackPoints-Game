@@ -123,7 +123,7 @@ import {
   type ReferralLinkLite,
   type SignupAttribution,
 } from "../lib/signupAttribution";
-import { registerWorkosRoutes } from "../services/workosAuth";
+import { registerRetiredProviderRoutes } from "../auth/retiredProvider";
 import { registerIosRoutes } from "../routes/ios.routes";
 import referralsRouter from "../routes/referrals";
 import { signupSourceBucket, type SignupSourceRow } from "../services/signupSources";
@@ -433,7 +433,7 @@ function clearsAttrCookie(res: Response): boolean {
 describe("WorkOS: stash cookie round trip", () => {
   let h: Harness;
   beforeAll(async () => {
-    h = await startApp((app) => registerWorkosRoutes(app));
+    h = await startApp((app) => registerRetiredProviderRoutes(app));
   });
   afterAll(async () => {
     await new Promise((r) => h.server.close(r));
@@ -477,150 +477,14 @@ describe("WorkOS: stash cookie round trip", () => {
     expect(clearsAttrCookie(res)).toBe(true);
   });
 
-  async function callback(cookie: string | null) {
-    h.session.workosState = "state-1";
-    return fetch(`${h.base}/api/auth/workos/callback?code=c1&state=state-1`, {
-      redirect: "manual",
-      headers: cookie ? { Cookie: `${ATTRIBUTION_COOKIE}=${cookie}` } : {},
-    });
-  }
-
-  it("writes attribution for a newly created WorkOS user and clears the cookie", async () => {
-    links.REFW = { id: "link-w", createdByUserId: "someone-else", expiresAt: null };
-    const s = await stash({ utmSource: "creator_jane", utmMedium: "dm", utmCampaign: "launch", referredByCode: "REFW", landingPage: "/daily", referrerHost: "instagram.com" });
-    const cookie = attrCookieFrom(s)!;
-    mocks.authenticateWithCode.mockResolvedValue({ user: { id: "wos_new", email: "new@example.com", emailVerified: true } });
-    mocks.findIdentity.mockResolvedValue(null);
-    mocks.findUsersByEmail.mockResolvedValue([]);
-    mocks.getUserByUsername.mockResolvedValue(undefined);
-    mocks.createWorkosUser.mockResolvedValue({ id: "user-new-workos" });
-
-    const res = await callback(cookie);
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/auth/success?welcome=1");
-    expect(clearsAttrCookie(res)).toBe(true);
-    expect(written).toEqual([
-      {
-        userId: "user-new-workos",
-        a: attr({ utmSource: "creator_jane", utmMedium: "dm", utmCampaign: "launch", refCode: "REFW", landingPage: "/daily", referrerHost: "instagram.com" }),
-      },
-    ]);
-    expect(referralSignups).toEqual([{ linkId: "link-w", userId: "user-new-workos" }]);
-    expect(mocks.createWorkosUser).toHaveBeenCalledWith(expect.objectContaining({
-      workosUserId: "wos_new",
-      oauthProvider: "workos",
-    }), expect.objectContaining({ provider: "workos" }));
-  });
-
-  it("stores GoogleOAuth as google on a new WorkOS user", async () => {
-    mocks.authenticateWithCode.mockResolvedValue({
-      user: { id: "wos_google", email: "g@example.com", emailVerified: true },
-      authenticationMethod: "GoogleOAuth",
-    });
-    mocks.findIdentity.mockResolvedValue(null);
-    mocks.findUsersByEmail.mockResolvedValue([]);
-    mocks.getUserByUsername.mockResolvedValue(undefined);
-    mocks.createWorkosUser.mockResolvedValue({ id: "user-google" });
-    const res = await callback(null);
-    expect(res.status).toBe(302);
-    expect(mocks.createWorkosUser).toHaveBeenCalledWith(expect.objectContaining({
-      workosUserId: "wos_google",
-      oauthProvider: "google",
-    }), expect.objectContaining({ provider: "google", attribution: null }));
-  });
-
-  it("uses the session stash when the OAuth cookie is not sent", async () => {
-    await stash({
-      utmSource: "instagram",
-      utmMedium: "social",
-      utmCampaign: "261107-87topps",
-      utmContent: "ig-feed-w3-d4-hook-b",
-      landingPage: "/sets/37fd025d-2ae1-4c92-b8ad-133375d0c722",
-    });
-    mocks.authenticateWithCode.mockResolvedValue({ user: { id: "wos_session", email: "sess@example.com", emailVerified: true } });
-    mocks.findIdentity.mockResolvedValue(null);
-    mocks.findUsersByEmail.mockResolvedValue([]);
-    mocks.getUserByUsername.mockResolvedValue(undefined);
-    mocks.createWorkosUser.mockResolvedValue({ id: "user-session-oauth" });
-    const res = await callback(null);
-    expect(res.status).toBe(302);
-    expect(written).toEqual([
-      {
-        userId: "user-session-oauth",
-        a: attr({
-          utmSource: "instagram",
-          utmMedium: "social",
-          utmCampaign: "261107-87topps",
-          utmContent: "ig-feed-w3-d4-hook-b",
-          landingPage: "/sets/37fd025d-2ae1-4c92-b8ad-133375d0c722",
-        }),
-      },
-    ]);
-    expect(h.session.signupAttribution).toBeUndefined();
-  });
-
-  it("does not write for an existing WorkOS user logging in, and still clears the cookie", async () => {
-    const s = await stash({ utmSource: "creator_jane", utmMedium: "dm" });
-    const cookie = attrCookieFrom(s)!;
-    mocks.authenticateWithCode.mockResolvedValue({ user: { id: "wos_old", email: "old@example.com", emailVerified: true } });
-    mocks.findIdentity.mockResolvedValue({ userId: "user-existing" });
-    mocks.getUser.mockResolvedValue({ id: "user-existing" });
-
-    const res = await callback(cookie);
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/auth/success");
-    expect(clearsAttrCookie(res)).toBe(true);
+  it("redirects the old start URL and does not create an account from the callback", async () => {
+    const start = await fetch(`${h.base}/api/auth/workos/start`, { redirect: "manual" });
+    expect(start.status).toBe(302);
+    expect(start.headers.get("location")).toBe("/auth?tab=login");
+    const callback = await fetch(`${h.base}/api/auth/workos/callback?code=c1&state=state-1`);
+    expect(callback.status).toBe(410);
     expect(written).toEqual([]);
-    expect(referralSignups).toEqual([]);
     expect(mocks.createWorkosUser).not.toHaveBeenCalled();
-    expect(mocks.setOauthProviderIfEmpty).toHaveBeenCalledWith("user-existing", "workos");
-  });
-
-  it("stores the WorkOS provider on an existing login when the column is empty", async () => {
-    mocks.authenticateWithCode.mockResolvedValue({
-      user: { id: "wos_old", email: "old@example.com", emailVerified: true },
-      authenticationMethod: "GoogleOAuth",
-    });
-    mocks.findIdentity.mockResolvedValue({ userId: "user-existing" });
-    mocks.getUser.mockResolvedValue({ id: "user-existing" });
-    const res = await callback(null);
-    expect(res.status).toBe(302);
-    expect(mocks.setOauthProviderIfEmpty).toHaveBeenCalledWith("user-existing", "google");
-  });
-
-  it("does not overwrite a stored provider on a later login", async () => {
-    mocks.authenticateWithCode.mockResolvedValue({
-      user: { id: "wos_old", email: "old@example.com", emailVerified: true },
-      authenticationMethod: "AppleOAuth",
-    });
-    mocks.findIdentity.mockResolvedValue({ userId: "user-existing" });
-    mocks.getUser.mockResolvedValue({ id: "user-existing", oauthProvider: "google" });
-    const res = await callback(null);
-    expect(res.status).toBe(302);
-    expect(mocks.setOauthProviderIfEmpty).not.toHaveBeenCalled();
-  });
-
-  it("does not write on an email collision (existing account, link required)", async () => {
-    const s = await stash({ utmSource: "creator_jane" });
-    mocks.authenticateWithCode.mockResolvedValue({ user: { id: "wos_dup", email: "dup@example.com", emailVerified: true } });
-    mocks.findIdentity.mockResolvedValue(null);
-    mocks.findUsersByEmail.mockResolvedValue([{ id: "user-existing" }]);
-    const res = await callback(attrCookieFrom(s));
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toMatch(/^\/auth\/link-required/);
-    expect(clearsAttrCookie(res)).toBe(true);
-    expect(written).toEqual([]);
-  });
-
-  it("ignores a forged cookie on a new WorkOS user", async () => {
-    mocks.authenticateWithCode.mockResolvedValue({ user: { id: "wos_new2", email: null, emailVerified: false } });
-    mocks.findIdentity.mockResolvedValue(null);
-    mocks.getUserByUsername.mockResolvedValue(undefined);
-    mocks.createWorkosUser.mockResolvedValue({ id: "user-new-2" });
-    const forged = Buffer.from(JSON.stringify({ i: Math.floor(Date.now() / 1000), s: "forged" })).toString("base64url") + ".bad";
-    const res = await callback(forged);
-    expect(res.status).toBe(302);
-    expect(written).toEqual([]);
   });
 });
 
