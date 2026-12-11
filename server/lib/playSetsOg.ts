@@ -5,6 +5,7 @@ import {
   parsePlaySetsSurface,
   playSetsOgDescription,
   playSetsOgTitle,
+  playSetsImageDimensions,
   preferPlaySetsShareImage,
 } from "@shared/playSetsShare";
 import { injectPlaySetsOgTags, type PlaySetsOgMeta } from "./playSetsHtml";
@@ -23,10 +24,13 @@ export async function resolvePlaySetsOgMeta(url: string): Promise<PlaySetsOgMeta
 
   if (parsed.kind === "index") {
     const image = preferPlaySetsShareImage({ surface: "integrated_shelf" });
+    const size = playSetsImageDimensions(image);
     return {
       title: playSetsOgTitle({ surface: "integrated_shelf" }),
       description: playSetsOgDescription({ surface: "integrated_shelf" }),
       image: absolutePackptsUrl(image.path),
+      imageWidth: size?.width,
+      imageHeight: size?.height,
       url: `${PACKPTS_ORIGIN}/sets`,
       canonical: `${PACKPTS_ORIGIN}/sets`,
     };
@@ -52,10 +56,13 @@ export async function resolvePlaySetsOgMeta(url: string): Promise<PlaySetsOgMeta
     surface,
   });
   const path = setName ? `/sets/${slug}` : "/sets";
+  const size = playSetsImageDimensions(image);
   return {
     title: playSetsOgTitle({ surface, setName }),
     description: playSetsOgDescription({ surface, setName }),
     image: absolutePackptsUrl(image.path),
+    imageWidth: size?.width,
+    imageHeight: size?.height,
     url: `${PACKPTS_ORIGIN}${path}`,
     canonical: `${PACKPTS_ORIGIN}${path}`,
   };

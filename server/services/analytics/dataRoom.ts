@@ -38,7 +38,8 @@ export function csvFromRows(rows: ReadonlyArray<Record<string, unknown>>): strin
   const cols = Object.keys(rows[0]);
   const cell = (value: unknown) => {
     if (value == null) return "";
-    const text = value instanceof Date ? value.toISOString() : String(value);
+    let text = value instanceof Date ? value.toISOString() : String(value);
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
     return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   return [cols.join(","), ...rows.map((row) => cols.map((col) => cell(row[col])).join(","))].join("\n");
@@ -58,7 +59,6 @@ export async function getDataRoomSummary() {
       (SELECT COUNT(*) FROM card_price_history)::int AS prices
   `)).rows;
   return {
-    deployed: false,
     dataset: {
       totalEvents: Number(counts?.events) || 0,
       distinctPlayers: Number(counts?.players) || 0,

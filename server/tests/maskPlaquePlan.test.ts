@@ -7,7 +7,7 @@ import { DEFAULT_MASK_REGIONS } from "@shared/schema";
 import { toPublicMaskPlan } from "@shared/maskPlan";
 import { buildSetMaskHint, CURRENT_MASK_VERSION, inferLayoutClass } from "@shared/maskGeometry";
 import { getMaskProfile, logDealtDefaultMaskProfiles, resetDefaultProfileLogForTests, MASK_LAYOUT_SET_IDS } from "../masking/maskProfiles";
-import { resolveNameMaskPlan } from "../masking/nameLocalization";
+import { refusesUntouchedDefaultPlaque, resolveNameMaskPlan } from "../masking/nameLocalization";
 import { applyPercentRegions } from "../masking/maskCardImage";
 import { assertOpaqueIdentityCover } from "../masking/maskCoverage";
 
@@ -138,8 +138,14 @@ describe("live hints stay dealable and bake a region", () => {
       expect(plan.regions.length, row.label).toBeGreaterThan(0);
       expect(plan.layoutClass, row.label).not.toBe("UNKNOWN");
       expect(plan.layoutClass, row.label).toBe("BOTTOM_PLAQUE");
-      expect(plan.regions[0].yPct, row.label).toBe(54);
-      expect(plan.regions[0].hPct, row.label).toBe(46);
+      if (row.gameSetId === DAILY5_BASKETBALL_SET) {
+        expect(profile.matched, row.label).toBe(true);
+        expect(plan.regions[0].hPct, row.label).toBe(12);
+        expect(plan.regions[0].hPct, row.label).not.toBe(46);
+      } else {
+        expect(plan.regions[0].yPct, row.label).toBe(54);
+        expect(plan.regions[0].hPct, row.label).toBe(46);
+      }
       const painted = await applyPercentRegions(raw, plan.regions);
       const coverage = await assertOpaqueIdentityCover({
         buffer: painted,
@@ -162,12 +168,12 @@ describe("live hints stay dealable and bake a region", () => {
     resetDefaultProfileLogForTests();
     const spy = vi.spyOn(console, "log").mockImplementation(() => {});
     logDealtDefaultMaskProfiles([
-      { setHint: LIVE_HINTS[0].hint, gameSetId: DAILY5_BASKETBALL_SET },
-      { setHint: LIVE_HINTS[0].hint, gameSetId: DAILY5_BASKETBALL_SET },
+      { setHint: LIVE_HINTS[0].hint, gameSetId: "unknown-set" },
+      { setHint: LIVE_HINTS[0].hint, gameSetId: "unknown-set" },
       { setHint: "1987 Topps baseball", gameSetId: MASK_LAYOUT_SET_IDS.toppsBaseball1987 },
     ]);
     expect(spy).toHaveBeenCalledWith(
-      `[MaskProfile] default profile used set=${DAILY5_BASKETBALL_SET} count=2`,
+      `[MaskProfile] default profile used set=unknown-set count=2`,
     );
     spy.mockRestore();
     resetDefaultProfileLogForTests();
@@ -177,20 +183,29 @@ describe("live hints stay dealable and bake a region", () => {
     resetDefaultProfileLogForTests();
     const spy = vi.spyOn(console, "log").mockImplementation(() => {});
     const now = 1_700_000_000_000;
-    const card = { setHint: "unknown set", gameSetId: DAILY5_BASKETBALL_SET };
+    const card = { setHint: "unknown set", gameSetId: "unknown-set" };
     logDealtDefaultMaskProfiles([card], now);
     logDealtDefaultMaskProfiles([card, card], now + 60_000);
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith(
-      `[MaskProfile] default profile used set=${DAILY5_BASKETBALL_SET} count=1`,
+      `[MaskProfile] default profile used set=unknown-set count=1`,
     );
     logDealtDefaultMaskProfiles([card, card, card], now + 10 * 60 * 1000);
     expect(spy).toHaveBeenCalledTimes(2);
     expect(spy).toHaveBeenLastCalledWith(
-      `[MaskProfile] default profile used set=${DAILY5_BASKETBALL_SET} count=3`,
+      `[MaskProfile] default profile used set=unknown-set count=3`,
     );
     spy.mockRestore();
     resetDefaultProfileLogForTests();
+  });
+});
+
+describe("public default plaque", () => {
+  it("refuses the 46% plaque on a cleared set that has no profile", () => {
+    expect(refusesUntouchedDefaultPlaque("default", DAILY5_BASKETBALL_SET)).toBe(true);
+    expect(refusesUntouchedDefaultPlaque("2024-topps-chrome-basketball", DAILY5_BASKETBALL_SET)).toBe(false);
+    expect(refusesUntouchedDefaultPlaque("default", "not-a-public-set")).toBe(false);
+    expect(refusesUntouchedDefaultPlaque("default", null)).toBe(false);
   });
 });
 

@@ -349,6 +349,15 @@ export function isUsableShareImageUrl(url: unknown): url is string {
   );
 }
 
+/** Kit PNGs written by generatePlaySetsKit. Story crops are 1080×1920. */
+export const PLAY_SETS_KIT_OG_SIZE = { width: 1080, height: 1080 } as const;
+export const PLAY_SETS_STORY_OG_SIZE = { width: 1080, height: 1920 } as const;
+
+export function playSetsImageDimensions(choice: { kind: PlaySetsImageKind; path: string }): { width: number; height: number } | null {
+  if (choice.kind !== "kit") return null;
+  return /story/i.test(choice.path) ? { ...PLAY_SETS_STORY_OG_SIZE } : { ...PLAY_SETS_KIT_OG_SIZE };
+}
+
 export type PlaySetsImageKind = "runtime" | "kit";
 
 export interface PlaySetsImageChoice {

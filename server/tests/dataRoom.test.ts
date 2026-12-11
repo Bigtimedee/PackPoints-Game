@@ -12,6 +12,9 @@ describe("admin data room", () => {
       'player,note,empty\n"A, B","say ""hi""",',
     );
     expect(csvFromRows([])).toBe("");
+    expect(csvFromRows([{ note: "=cmd()", plus: "+1", minus: "-1", at: "@sum" }])).toBe(
+      "note,plus,minus,at\n'=cmd(),'+1,'-1,'@sum",
+    );
   });
 
   it("is admin-only and does not return error.message", () => {

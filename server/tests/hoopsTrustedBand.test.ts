@@ -5,8 +5,8 @@
  *   name_text_visible plate-row trip, only on a flagged profile.
  * - The post-mask OCR check refuses 3+ surname letters outside the band, and
  *   refuses on an OCR timeout.
- * - Every other registered profile, and the unmatched default used by
- *   2024 Basketball and 2022 Chronicles, bakes exactly as before.
+ * - Every other registered profile bakes exactly as before.
+ *   2024 Basketball and 2022 Chronicles use a short bottom name bar.
  * - The 29 Hoops cards on BLOCKED_CARD_ID_RULES stay blocked (12 from #168, 4 from Design clearance, 4 from the All-Star subset ruling, 1 Design P0 #210 Walker, 8 from Design's zoom re-review).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,7 +38,8 @@ import { AWAITING_DESIGN_CLEARANCE_REASON, holdReasonForIdentity } from "../conf
 import {
   getMaskProfile,
   HOOPS_1990_PROFILE_ID,
-  MASK_HOLD_EXEMPT_SET_IDS,
+  CHRONICLES_2022_SET_ID,
+  CHROME_2024_SET_ID,
   MASK_LAYOUT_SET_IDS,
 } from "../masking/maskProfiles";
 import { resolveNameMaskPlan, type OcrWordBox } from "../masking/nameLocalization";
@@ -70,8 +71,8 @@ const OTHER_PROFILES = [
   { label: "1989 Fleer (fleer-bball-top)", hint: buildSetMaskHint({ year: 1989, brand: "Fleer", sport: "basketball", setName: "1989 Fleer Basketball" }), id: MASK_LAYOUT_SET_IDS.fleerBasketball1989 },
   { label: "1989 Topps", hint: buildSetMaskHint({ year: 1989, brand: "Topps", sport: "baseball", setName: "1989 Topps" }), id: MASK_LAYOUT_SET_IDS.toppsBaseball1989 },
   { label: "1994 Topps Football", hint: buildSetMaskHint({ year: 1994, brand: "Topps", sport: "football", setName: "1994 Topps Football" }), id: MASK_LAYOUT_SET_IDS.toppsFootball1994 },
-  { label: "2022 Panini Chronicles", hint: buildSetMaskHint({ year: 2022, brand: "Panini", sport: "football", setName: "2022 Panini Chronicles Football" }), id: MASK_HOLD_EXEMPT_SET_IDS[0] },
-  { label: "2024 Basketball", hint: buildSetMaskHint({ year: 2025, brand: "Topps", sport: "basketball", setName: "2024 Basketball", category: "basketball" }), id: MASK_HOLD_EXEMPT_SET_IDS[1] },
+  { label: "2022 Panini Chronicles", hint: buildSetMaskHint({ year: 2022, brand: "Panini", sport: "football", setName: "2022 Panini Chronicles Football" }), id: CHRONICLES_2022_SET_ID },
+  { label: "2024 Basketball", hint: buildSetMaskHint({ year: 2025, brand: "Topps", sport: "basketball", setName: "2024 Basketball", category: "basketball" }), id: CHROME_2024_SET_ID },
 ] as const;
 
 /** Light card, mid-gray photo box. The plate detectors are mocked. */
