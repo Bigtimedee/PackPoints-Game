@@ -5,11 +5,18 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
 import {
+  cardLacksDealWitness,
   dealWitnessDeltas,
+  dealWitnessEnforced,
   dealWitnessIndex,
+  dealWitnessReportLines,
+  dealWitnessScanCountForTests,
   dealWitnessSql,
   formatDealWitnessLog,
+  noteDealWitness,
+  queueDealWitnessReport,
   resetDealWitnessCacheForTests,
+  setDealWitnessReporterForTests,
   witnessFailOpen,
   writeDealWitnessBakeForTests,
   writeDealWitnessPlanForTests,
@@ -69,5 +76,67 @@ describe("deal witness dry run", () => {
       "[DealWitness] set=cccccccc eligible=4 excluded=4 mode=fail-open",
     ]);
     expect(new PgDialect().sqlToQuery(dealWitnessSql("pc", missing)).sql).toBe("true");
+  });
+
+  it("stays log-only unless DEAL_WITNESS_ENFORCE is true, and an unbaked card is not refused", () => {
+    const previous = process.env.DEAL_WITNESS_ENFORCE;
+    const dir = mkdtempSync(path.join(tmpdir(), "deal-witness-flag-"));
+    writeDealWitnessBakeForTests(BAKED_1, dir);
+    resetDealWitnessCacheForTests();
+    const index = dealWitnessIndex(dir);
+    try {
+      delete process.env.DEAL_WITNESS_ENFORCE;
+      expect(dealWitnessEnforced()).toBe(false);
+      process.env.DEAL_WITNESS_ENFORCE = "false";
+      expect(new PgDialect().sqlToQuery(dealWitnessSql("pc", index)).sql).toBe("true");
+      expect(cardLacksDealWitness(MIX_NONE, index, dir)).toBe(false);
+      process.env.DEAL_WITNESS_ENFORCE = "true";
+      const query = new PgDialect().sqlToQuery(dealWitnessSql("pc", index));
+      expect(query.sql).toContain("ANY($1::varchar[])");
+      expect(query.params[0]).toEqual([BAKED_1]);
+      const unbaked = mkdtempSync(path.join(tmpdir(), "deal-witness-unbaked-"));
+      expect(cardLacksDealWitness("never-baked-card", index, unbaked)).toBe(false);
+      writeFileSync(path.join(dir, `${MIX_NONE}_${CURRENT_MASK_VERSION}.fail`), "name_plate_unresolved\n");
+      expect(cardLacksDealWitness(MIX_NONE, index, dir)).toBe(true);
+    } finally {
+      if (previous == null) delete process.env.DEAL_WITNESS_ENFORCE;
+      else process.env.DEAL_WITNESS_ENFORCE = previous;
+    }
+  });
+
+  it("adds a finished bake to the set without scanning the directory again", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "deal-witness-note-"));
+    writeDealWitnessBakeForTests(BAKED_1, dir);
+    resetDealWitnessCacheForTests();
+    dealWitnessIndex(dir);
+    const scans = dealWitnessScanCountForTests();
+    writeFileSync(path.join(dir, "touch.txt"), "bake\n");
+    noteDealWitness(BAKED_2, dir);
+    expect(dealWitnessIndex(dir).ids.has(BAKED_2)).toBe(true);
+    expect(dealWitnessScanCountForTests()).toBe(scans);
+  });
+
+  it("reports per-set deltas through the production log helper", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "deal-witness-log-"));
+    writeDealWitnessBakeForTests(BAKED_1, dir);
+    resetDealWitnessCacheForTests();
+    const index = dealWitnessIndex(dir);
+    const cards = [
+      { id: BAKED_1, setId: SET_BAKED },
+      { id: BAKED_2, setId: SET_BAKED },
+    ];
+    expect(dealWitnessReportLines(cards, index, false)).toEqual([
+      "[DealWitness] set=aaaaaaaa eligible=2 excluded=1 mode=log-only",
+    ]);
+    const lines: string[] = [];
+    setDealWitnessReporterForTests((seen) => {
+      lines.push(...dealWitnessReportLines(cards, seen, false));
+    });
+    queueDealWitnessReport(index);
+    queueDealWitnessReport(index);
+    expect(lines).toEqual([
+      "[DealWitness] set=aaaaaaaa eligible=2 excluded=1 mode=log-only",
+    ]);
+    setDealWitnessReporterForTests(null);
   });
 });

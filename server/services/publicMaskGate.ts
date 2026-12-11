@@ -108,6 +108,7 @@ export async function publicMaskDenyReason(
     if (!card) return "missing";
     if (await adminReleaseHidesCard(card.id, card.gameSetId)) return "refused";
     if (refusedAtCurrentMask({ id: card.id, blockedReason: card.blockedReason })) return "refused";
+    // An unbaked card is not refused here. The mask route bakes it, and that bake is the witness.
     if (cardLacksDealWitness(card.id)) return "refused";
     if (!card.gameSetId) return "missing";
     if (card.lifecycleManaged) {

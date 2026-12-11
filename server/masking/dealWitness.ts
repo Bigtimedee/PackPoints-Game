@@ -9,9 +9,14 @@
  * no band plan. Enforcing then would drop every eligible card, which means
  * the volume is not visible. Vitest does not enforce the live directory:
  * fixture rows have no bake files there, so enforcing would drop them too.
- * A caller that passes an index still enforces that index.
+ *
+ * DEAL_WITNESS_ENFORCE must be exactly "true" before a deal drops a card.
+ * Unset, the filter is log-only: it reports per-set exclusion counts and
+ * leaves the deal unchanged. The directory is scanned once. A finished bake
+ * is added to that set. An unbaked card is not a public-mask refusal, so
+ * the mask route can bake it and write the witness.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import { sql, type SQL } from "drizzle-orm";
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
@@ -28,7 +33,7 @@ type CardAlias = "pc" | "playable_cards";
 export interface DealWitnessIndex {
   /** At least one current-version ok, json, or fail file was seen. */
   sawMaskFile: boolean;
-  ids: string[];
+  ids: ReadonlySet<string>;
 }
 
 export interface WitnessCard {
@@ -42,12 +47,42 @@ export interface WitnessSetDelta {
   excluded: number;
 }
 
-let cache: { dir: string; mtimeMs: number; index: DealWitnessIndex } | null = null;
+let cache: { dir: string; index: DealWitnessIndex } | null = null;
 let openLogged = false;
+let scans = 0;
+let reportQueued = false;
+type DealWitnessReporter = (index: DealWitnessIndex) => void;
+let reporter: DealWitnessReporter | null = null;
 
 export function resetDealWitnessCacheForTests(): void {
   cache = null;
   openLogged = false;
+  reportQueued = false;
+}
+
+export function dealWitnessScanCountForTests(): number {
+  return scans;
+}
+
+export function setDealWitnessReporterForTests(fn: DealWitnessReporter | null): void {
+  reporter = fn;
+  reportQueued = false;
+}
+
+/** True only when DEAL_WITNESS_ENFORCE is exactly "true". Default is log-only. */
+export function dealWitnessEnforced(): boolean {
+  return process.env.DEAL_WITNESS_ENFORCE === "true";
+}
+
+/**
+ * An explicit index in Vitest still shows what enforcement would do.
+ * Production stays log-only until the flag is set.
+ */
+function witnessFilterActive(indexProvided: boolean): boolean {
+  const flag = process.env.DEAL_WITNESS_ENFORCE;
+  if (flag === "true") return true;
+  if (flag === "false") return false;
+  return indexProvided && process.env.VITEST === "true";
 }
 
 function safeCardId(cardId: string): boolean {
@@ -79,11 +114,12 @@ export function successfulBake(cardId: string, dir: string): boolean {
 }
 
 function scanDealWitness(dir: string): DealWitnessIndex {
+  scans += 1;
   let names: string[] = [];
   try {
     names = readdirSync(dir);
   } catch {
-    return { sawMaskFile: false, ids: [] };
+    return { sawMaskFile: false, ids: new Set() };
   }
   let sawMaskFile = false;
   const ids = new Set<string>();
@@ -97,25 +133,28 @@ function scanDealWitness(dir: string): DealWitnessIndex {
     if (!safeCardId(cardId)) continue;
     if (successfulBake(cardId, dir) || recordedBandPlacement(cardId, dir)) ids.add(cardId);
   }
-  return { sawMaskFile, ids: [...ids] };
+  return { sawMaskFile, ids };
 }
 
 export function dealWitnessIndex(dir = maskReadySidecarDir()): DealWitnessIndex {
-  let mtimeMs = -1;
-  try {
-    mtimeMs = statSync(dir).mtimeMs;
-  } catch {
-    mtimeMs = -1;
-  }
-  if (cache && cache.dir === dir && cache.mtimeMs === mtimeMs) return cache.index;
+  if (cache && cache.dir === dir) return cache.index;
   const index = scanDealWitness(dir);
-  cache = { dir, mtimeMs, index };
+  cache = { dir, index };
   return index;
+}
+
+/** A finished bake joins the set already in memory. It does not rescan the directory. */
+export function noteDealWitness(cardId: string, dir = maskReadySidecarDir()): void {
+  if (!cache || cache.dir !== dir || !safeCardId(cardId)) return;
+  if (cache.index.ids.has(cardId)) return;
+  const ids = new Set(cache.index.ids);
+  ids.add(cardId);
+  cache = { dir, index: { sawMaskFile: true, ids } };
 }
 
 /** Per-set count of currently eligible cards the witness would exclude. */
 export function dealWitnessDeltas(cards: readonly WitnessCard[], index: DealWitnessIndex): WitnessSetDelta[] {
-  const witnessed = new Set(index.ids);
+  const witnessed = index.ids;
   const bySet = new Map<string, WitnessSetDelta>();
   for (const card of cards) {
     const row = bySet.get(card.setId) ?? { setId: card.setId, eligible: 0, excluded: 0 };
@@ -131,37 +170,85 @@ export function dealWitnessDeltas(cards: readonly WitnessCard[], index: DealWitn
  * That is the volume missing, not a real refusal.
  */
 export function witnessFailOpen(index: DealWitnessIndex, deltas: readonly WitnessSetDelta[]): boolean {
-  return index.ids.length === 0 && deltas.some((row) => row.eligible > 0 && row.excluded === row.eligible);
+  return index.ids.size === 0 && deltas.some((row) => row.eligible > 0 && row.excluded === row.eligible);
 }
 
-export function formatDealWitnessLog(deltas: readonly WitnessSetDelta[], failOpen: boolean): string[] {
+export function formatDealWitnessLog(
+  deltas: readonly WitnessSetDelta[],
+  failOpenOrMode: boolean | "log-only" | "enforced" | "fail-open",
+): string[] {
+  const mode = failOpenOrMode === true ? "fail-open" : failOpenOrMode === false ? "enforced" : failOpenOrMode;
   return deltas.map((row) =>
-    `[DealWitness] set=${row.setId.slice(0, 8)} eligible=${row.eligible} excluded=${row.excluded} mode=${failOpen ? "fail-open" : "enforced"}`);
+    `[DealWitness] set=${row.setId.slice(0, 8)} eligible=${row.eligible} excluded=${row.excluded} mode=${mode}`);
+}
+
+export function dealWitnessReportLines(
+  cards: readonly WitnessCard[],
+  index: DealWitnessIndex,
+  enforced = dealWitnessEnforced(),
+): string[] {
+  const deltas = dealWitnessDeltas(cards, index);
+  const mode = !enforced ? "log-only" : witnessFailOpen(index, deltas) ? "fail-open" : "enforced";
+  return formatDealWitnessLog(deltas, mode);
+}
+
+export function queueDealWitnessReport(index: DealWitnessIndex): void {
+  if (reportQueued) return;
+  reportQueued = true;
+  if (reporter) {
+    reporter(index);
+    return;
+  }
+  if (process.env.VITEST === "true") return;
+  setImmediate(() => {
+    void import("../services/dealWitnessReport")
+      .then((mod) => mod.logDealWitnessDeltas(index))
+      .catch((err) => {
+        console.error("[DealWitness] report failed", err instanceof Error ? err.message : err);
+      });
+  });
 }
 
 function liveDirectorySkipped(): boolean {
   return process.env.VITEST === "true";
 }
 
-export function cardLacksDealWitness(cardId: string, index?: DealWitnessIndex): boolean {
+function witnessAttemptExists(cardId: string, dir: string): boolean {
+  if (!safeCardId(cardId)) return false;
+  return existsSync(path.join(dir, `${cardId}${OK_SUFFIX}`))
+    || existsSync(path.join(dir, `${cardId}${JSON_SUFFIX}`))
+    || existsSync(path.join(dir, `${cardId}${FAIL_SUFFIX}`));
+}
+
+export function cardLacksDealWitness(cardId: string, index?: DealWitnessIndex, dir?: string): boolean {
   if (index == null && liveDirectorySkipped()) return false;
+  if (!witnessFilterActive(index != null)) return false;
   const resolved = index ?? dealWitnessIndex();
-  if (resolved.ids.length === 0) return false;
-  return !resolved.ids.includes(cardId);
+  if (resolved.ids.size === 0) return false;
+  if (resolved.ids.has(cardId)) return false;
+  const folder = dir ?? (index == null ? maskReadySidecarDir() : undefined);
+  if (folder && (successfulBake(cardId, folder) || recordedBandPlacement(cardId, folder))) {
+    noteDealWitness(cardId, folder);
+    return false;
+  }
+  // No sidecar yet. The public mask route bakes the card, and that bake is the witness.
+  if (folder && !witnessAttemptExists(cardId, folder)) return false;
+  return true;
 }
 
 export function dealWitnessSql(alias: CardAlias, index?: DealWitnessIndex): SQL {
   if (index == null && liveDirectorySkipped()) return sql`true`;
   const resolved = index ?? dealWitnessIndex();
-  if (resolved.ids.length === 0) {
-    if (!openLogged) {
+  if (index == null && !liveDirectorySkipped()) queueDealWitnessReport(resolved);
+  if (!witnessFilterActive(index != null) || resolved.ids.size === 0) {
+    if (witnessFilterActive(index != null) && resolved.ids.size === 0 && !openLogged) {
       console.warn("[DealWitness] fail-open: no successful bake or band plan in the mask directory");
       openLogged = true;
     }
     return sql`true`;
   }
   const id = sql.raw(`${alias}.id`);
-  return sql`${id} = ANY(${sql.param(resolved.ids)}::varchar[])`;
+  return sql`${id} = ANY(${sql.param([...resolved.ids])}::varchar[])`;
 }
 
 /** Test helper. Writes the current-version success marker and a masked JPEG. */
