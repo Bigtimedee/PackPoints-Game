@@ -4456,6 +4456,9 @@ export async function registerRoutes(
     }
   });
 
+  const { registerBankPayoutRoutes } = await import("./routes/bankPayouts");
+  registerBankPayoutRoutes(app);
+
   // GET /api/webhooks/epn-postback - Receive eBay EPN affiliate conversion postbacks
   // eBay sends: customid, item_id, transaction_id, sale_price, commission, transaction_date
   // Also grants matching marketplace cashback when customid resolves to a click + apply.

@@ -821,7 +821,7 @@ export type InsertWallet = z.infer<typeof insertWalletSchema>;
 export type Wallet = typeof wallets.$inferSelect;
 
 // Ledger entry types enum
-export const ledgerEntryTypes = ["EARN", "SPEND", "ADJUST", "PURCHASE_CREDIT", "REVERSAL", "STREAK_EARN", "EXPIRE"] as const;
+export const ledgerEntryTypes = ["EARN", "SPEND", "ADJUST", "PURCHASE_CREDIT", "REVERSAL", "REDEEM", "STREAK_EARN", "EXPIRE"] as const;
 export type LedgerEntryType = typeof ledgerEntryTypes[number];
 
 // Source types for PackPTS buckets (determines expiration policy)
@@ -836,7 +836,7 @@ export type BucketStatus = typeof bucketStatuses[number];
 export const ledgerEntries = pgTable("ledger_entries", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   walletId: varchar("wallet_id").notNull().references(() => wallets.id),
-  entryType: varchar("entry_type", { length: 20 }).notNull(), // EARN, SPEND, ADJUST, PURCHASE_CREDIT, REVERSAL
+  entryType: varchar("entry_type", { length: 20 }).notNull(), // EARN, SPEND, ADJUST, PURCHASE_CREDIT, REVERSAL, REDEEM
   amount: integer("amount").notNull(), // positive for credits, negative for debits
   balanceAfter: integer("balance_after").notNull(),
   reason: text("reason").notNull(),
@@ -853,6 +853,29 @@ export const ledgerEntries = pgTable("ledger_entries", {
   index("idx_ledger_idempotency").on(table.idempotencyKey),
   index("idx_ledger_source_ref").on(table.source, table.refId),
   index("idx_ledger_user_source").on(table.walletId, table.source),
+]);
+
+/** Stripe Connect account for bank payouts. Empty until the flag is turned on. */
+export const stripeConnectAccounts = pgTable("stripe_connect_accounts", {
+  userId: varchar("user_id").primaryKey().references(() => users.id),
+  stripeAccountId: varchar("stripe_account_id", { length: 64 }).notNull(),
+  payoutsEnabled: boolean("payouts_enabled").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+/** One bank payout attempt. The client key is unique per user, not globally. */
+export const stripeBankPayouts = pgTable("stripe_bank_payouts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  amountPackpts: integer("amount_packpts").notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  status: varchar("status", { length: 20 }).notNull(),
+  clientIdempotencyKey: varchar("client_idempotency_key", { length: 255 }).notNull(),
+  stripeTransferId: varchar("stripe_transfer_id", { length: 64 }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_stripe_bank_payouts_user").on(table.userId, table.createdAt),
+  unique("stripe_bank_payouts_user_client_key").on(table.userId, table.clientIdempotencyKey),
 ]);
 
 export const packptsEventStatuses = ["received", "processed", "failed"] as const;
