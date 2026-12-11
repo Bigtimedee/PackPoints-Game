@@ -51,13 +51,13 @@ const LIVE = [
     id: "74885a41-2043-4b7c-ab58-f9e16c05e2e3",
     hint: buildSetMaskHint({ year: 2022, brand: "Panini", sport: "football", setName: "2022 Panini Chronicles Football" }),
     profileId: CHRONICLES_2022_PROFILE_ID,
-    regions: [{ xPct: 0, yPct: 84, wPct: 100, hPct: 16, type: "blur" as const, radiusPct: 0 }],
+    regions: [{ xPct: 0, yPct: 78, wPct: 100, hPct: 22, type: "blur" as const, radiusPct: 0 }],
   },
   {
     id: "229f0379-aa56-40a8-abe3-1af217a397e8",
     hint: buildSetMaskHint({ year: 2025, brand: "Topps", sport: "basketball", setName: "2024 Basketball", category: "basketball" }),
     profileId: CHROME_2024_PROFILE_ID,
-    regions: [{ xPct: 0, yPct: 88, wPct: 100, hPct: 12, type: "blur" as const, radiusPct: 0 }],
+    regions: [{ xPct: 0, yPct: 78, wPct: 100, hPct: 22, type: "blur" as const, radiusPct: 0 }],
   },
 ] as const;
 

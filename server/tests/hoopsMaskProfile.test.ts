@@ -21,7 +21,7 @@ import {
   MASK_LAYOUT_SET_IDS,
   profileIsRegistered,
 } from "../masking/maskProfiles";
-import { PROFILE_REBUILD_SET_IDS } from "../masking/maskCachePurge";
+import { COVER_BAND_REVISION, PROFILE_REBUILD_SET_IDS, profileRebuildSignature } from "../masking/maskCachePurge";
 import { resolveNameMaskPlan } from "../masking/nameLocalization";
 import { getMaskConfig } from "../services/maskConfig";
 import { setHasRegisteredMaskProfile } from "../config/heldSets";
@@ -68,14 +68,14 @@ const OCR_DEFAULT_SETS = [
   {
     id: CHRONICLES_2022_SET_ID,
     profileId: CHRONICLES_2022_PROFILE_ID,
-    hPct: 16,
+    hPct: 22,
     hint: buildSetMaskHint({ year: 2022, brand: "Panini", sport: "football", setName: "2022 Panini Chronicles Football" }),
     reimport: { year: 2022, brand: "Panini", sport: "football", setName: "2022 Panini Chronicles Football" },
   },
   {
     id: CHROME_2024_SET_ID,
     profileId: CHROME_2024_PROFILE_ID,
-    hPct: 12,
+    hPct: 22,
     hint: buildSetMaskHint({
       year: 2025,
       brand: "Topps",
@@ -206,8 +206,13 @@ describe("live sets", () => {
       const profile = getMaskProfile(row.hint, row.id);
       expect(profile.id, row.id).toBe(row.profileId);
       expect(profile.matched, row.id).toBe(true);
+      expect(profile.regions[0]?.yPct, row.id).toBe(78);
       expect(profile.regions[0]?.hPct, row.id).toBe(row.hPct);
+      expect(profile.regions[0]?.yPct + profile.regions[0]?.hPct, row.id).toBe(100);
       expect(profile.regions, row.id).not.toEqual(DEFAULT_MASK_REGIONS);
+      const signature = JSON.parse(profileRebuildSignature(row.id)) as { coverBandRevision?: number; regions?: Array<{ yPct: number; hPct: number }> };
+      expect(signature.coverBandRevision, row.id).toBe(COVER_BAND_REVISION);
+      expect(signature.regions?.[0]).toMatchObject({ yPct: 78, hPct: 22 });
       expect(profileIsRegistered(profile, row.id), row.id).toBe(true);
       expect(setHasRegisteredMaskProfile({ id: row.id, ...row.reimport }), row.id).toBe(true);
       const miss = resolveNameMaskPlan({
