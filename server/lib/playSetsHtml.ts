@@ -14,6 +14,9 @@ export interface PlaySetsOgMeta {
   image: string;
   url: string;
   canonical: string;
+  /** Pixel size of `image`. Omitted for a runtime cover whose pixels are not known here. */
+  imageWidth?: number;
+  imageHeight?: number;
 }
 
 function replaceMeta(html: string, attr: "property" | "name", key: string, content: string): string {
@@ -77,6 +80,13 @@ export function injectPlaySetsOgTags(html: string, meta: PlaySetsOgMeta): string
   next = replaceMeta(next, "property", "og:title", meta.title);
   next = replaceMeta(next, "property", "og:description", meta.description);
   next = replaceMeta(next, "property", "og:image", image);
+  if (meta.imageWidth && meta.imageHeight) {
+    next = replaceMeta(next, "property", "og:image:width", String(meta.imageWidth));
+    next = replaceMeta(next, "property", "og:image:height", String(meta.imageHeight));
+  } else {
+    next = removeMeta(next, "property", "og:image:width");
+    next = removeMeta(next, "property", "og:image:height");
+  }
   next = removeMeta(next, "property", "og:image:alt");
   next = replaceMeta(next, "property", "og:url", url);
   next = replaceMeta(next, "name", "twitter:title", meta.title);

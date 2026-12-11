@@ -1,7 +1,7 @@
 /**
  * 1990 NBA Hoops resolves to the Fleer-style top plate by set identity.
  * Dealable sets that are not hold-exempt never answer profileId default.
- * 2022 Panini Chronicles and 2024 Basketball stay on the unmatched default.
+ * 2022 Panini Chronicles and 2024-25 Chrome Basketball use a short bottom name bar.
  */
 import express from "express";
 import { createServer } from "http";
@@ -13,10 +13,15 @@ import {
   getMaskProfile,
   hoopsBottomBakeIsStale,
   HOOPS_1990_PROFILE_ID,
+  CHRONICLES_2022_SET_ID,
+  CHROME_2024_SET_ID,
+  CHRONICLES_2022_PROFILE_ID,
+  CHROME_2024_PROFILE_ID,
   MASK_HOLD_EXEMPT_SET_IDS,
   MASK_LAYOUT_SET_IDS,
   profileIsRegistered,
 } from "../masking/maskProfiles";
+import { PROFILE_REBUILD_SET_IDS } from "../masking/maskCachePurge";
 import { resolveNameMaskPlan } from "../masking/nameLocalization";
 import { getMaskConfig } from "../services/maskConfig";
 import { setHasRegisteredMaskProfile } from "../config/heldSets";
@@ -61,12 +66,16 @@ const MATCHED = [
 
 const OCR_DEFAULT_SETS = [
   {
-    id: MASK_HOLD_EXEMPT_SET_IDS[0],
+    id: CHRONICLES_2022_SET_ID,
+    profileId: CHRONICLES_2022_PROFILE_ID,
+    hPct: 16,
     hint: buildSetMaskHint({ year: 2022, brand: "Panini", sport: "football", setName: "2022 Panini Chronicles Football" }),
     reimport: { year: 2022, brand: "Panini", sport: "football", setName: "2022 Panini Chronicles Football" },
   },
   {
-    id: MASK_HOLD_EXEMPT_SET_IDS[1],
+    id: CHROME_2024_SET_ID,
+    profileId: CHROME_2024_PROFILE_ID,
+    hPct: 12,
     hint: buildSetMaskHint({
       year: 2025,
       brand: "Topps",
@@ -188,20 +197,32 @@ describe("live sets", () => {
     expect(hoops).toBe(true);
   });
 
-  it("keeps 2022 Panini and 2024 Basketball on the unmatched default and unheld", () => {
+  it("paints a short bottom name bar on Chronicles and Chrome, not the 46% plaque", () => {
+    expect(MASK_HOLD_EXEMPT_SET_IDS).toEqual([]);
+    expect(PROFILE_REBUILD_SET_IDS).toEqual(expect.arrayContaining([CHRONICLES_2022_SET_ID, CHROME_2024_SET_ID]));
     const mainDefault = getMaskProfile("no registered profile", null);
-    expect(mainDefault.matched).toBe(false);
     expect(mainDefault.id).toBe("default");
     for (const row of OCR_DEFAULT_SETS) {
       const profile = getMaskProfile(row.hint, row.id);
-      expect(profile, row.id).toEqual(mainDefault);
-      expect(profile.matched, row.id).toBe(false);
-      expect(profile.id, row.id).toBe("default");
+      expect(profile.id, row.id).toBe(row.profileId);
+      expect(profile.matched, row.id).toBe(true);
+      expect(profile.regions[0]?.hPct, row.id).toBe(row.hPct);
+      expect(profile.regions, row.id).not.toEqual(DEFAULT_MASK_REGIONS);
       expect(profileIsRegistered(profile, row.id), row.id).toBe(true);
       expect(setHasRegisteredMaskProfile({ id: row.id, ...row.reimport }), row.id).toBe(true);
+      const miss = resolveNameMaskPlan({
+        playerName: "Cover Player",
+        setHint: row.hint,
+        gameSetId: row.id,
+        words: [],
+        imageWidth: W,
+        imageHeight: H,
+      });
+      expect(miss.regions.some((region) => region.hPct === 46), row.id).toBe(false);
+      expect(miss.regions[0]?.hPct, row.id).toBe(row.hPct);
       const reimportId = `${row.id.slice(0, 8)}-aaaa-4aaa-8aaa-aaaaaaaaaaaa`;
       expect(setHasRegisteredMaskProfile({ id: reimportId, ...row.reimport }), reimportId).toBe(false);
-      expect(getMaskProfile(row.hint, reimportId), reimportId).toEqual(mainDefault);
+      expect(getMaskProfile(row.hint, reimportId).id, reimportId).toBe("default");
     }
   });
 
@@ -224,7 +245,7 @@ describe("live sets", () => {
     });
   });
 
-  it("GET /api/card-sets/:id/mask returns default only for the OCR-default exempt sets", async () => {
+  it("GET /api/card-sets/:id/mask returns the short bottom bar for Chronicles and Chrome", async () => {
     for (const row of MATCHED) {
       const res = await fetch(`${base}/api/card-sets/${row.id}/mask`);
       expect(res.status, row.id).toBe(200);
@@ -236,7 +257,8 @@ describe("live sets", () => {
       const res = await fetch(`${base}/api/card-sets/${row.id}/mask`);
       expect(res.status, row.id).toBe(200);
       const body = await res.json() as { profileId?: string };
-      expect(body.profileId, row.id).toBe("default");
+      expect(body.profileId, row.id).toBe(row.profileId);
+      expect(body.profileId, row.id).not.toBe("default");
     }
   });
 });

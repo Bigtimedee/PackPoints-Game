@@ -78,6 +78,9 @@ export interface MaskProfile {
  * 1990 Hoops is not in this map. It is matched by year, brand, and sport, or by set name,
  * because a re-import receives a new id.
  */
+export const CHRONICLES_2022_SET_ID = "74885a41-2043-4b7c-ab58-f9e16c05e2e3";
+export const CHROME_2024_SET_ID = "229f0379-aa56-40a8-abe3-1af217a397e8";
+
 export const MASK_LAYOUT_SET_IDS = {
   toppsBaseball1988: TOPPS_1988_SET_ID,
   toppsBaseball1987: "37fd025d-2ae1-4c92-b8ad-133375d0c722",
@@ -98,17 +101,30 @@ export const MASK_LAYOUT_SET_IDS = {
   fleerBaseball1991: FLEER_1991_SET_ID,
   upperDeckBasketball1995: "3235b4fd-858a-424b-b9df-6f0f2d070d1b",
   toppsBaseball1986: "2b77043a-6583-4d79-b59d-d2ab20291a17",
+  chroniclesFootball2022: CHRONICLES_2022_SET_ID,
+  chromeBasketball2024: CHROME_2024_SET_ID,
 } as const;
 
 /**
  * Live sets that still bake from OCR location on the unmatched default profile.
- * These ids count as registered so they are not held for no_mask_profile.
+ * Empty: 2022 Chronicles and 2024-25 Chrome now have measured bottom bands.
  * Dealability is CLEARED_SET_IDS, not this list. A re-import gets a new id.
  */
-export const MASK_HOLD_EXEMPT_SET_IDS = [
-  "74885a41-2043-4b7c-ab58-f9e16c05e2e3",
-  "229f0379-aa56-40a8-abe3-1af217a397e8",
-] as const;
+export const MASK_HOLD_EXEMPT_SET_IDS = [] as const;
+
+/** 2022 Panini Chronicles Football. Bottom name strip, not the 46% default plaque. */
+export const CHRONICLES_2022_PROFILE_ID = "2022-chronicles-football";
+/** Same rectangle as the measured 1987 Donruss bottom name bar (y 84, height 16). */
+const CHRONICLES_2022_REGIONS: MaskRegion[] = [
+  { xPct: 0, yPct: 84, wPct: 100, hPct: 16, type: "blur", radiusPct: 0 },
+];
+
+/** 2024-25 Topps Chrome Basketball. Bottom name bar, not the 46% default plaque. */
+export const CHROME_2024_PROFILE_ID = "2024-topps-chrome-basketball";
+/** Chrome base name bar through the bottom edge. */
+const CHROME_2024_REGIONS: MaskRegion[] = [
+  { xPct: 0, yPct: 88, wPct: 100, hPct: 12, type: "blur", radiusPct: 0 },
+];
 
 const holdExemptSetIds = new Set<string>(MASK_HOLD_EXEMPT_SET_IDS);
 
@@ -399,6 +415,8 @@ const setIdProfiles: Record<string, MaskProfile> = {
   [MASK_LAYOUT_SET_IDS.fleerBaseball1991]: fleerBaseball1991,
   [MASK_LAYOUT_SET_IDS.upperDeckBasketball1995]: upperDeckBasketball1995,
   [MASK_LAYOUT_SET_IDS.toppsBaseball1986]: toppsBaseball1986,
+  [CHRONICLES_2022_SET_ID]: profile(CHRONICLES_2022_PROFILE_ID, "bottom", CHRONICLES_2022_REGIONS, { bottomBandPct: 0.16, topBandPct: 0 }),
+  [CHROME_2024_SET_ID]: profile(CHROME_2024_PROFILE_ID, "bottom", CHROME_2024_REGIONS, { bottomBandPct: 0.12, topBandPct: 0 }),
 };
 
 export interface ParsedSetHint {
@@ -460,7 +478,8 @@ function baseballYearBrandProfile(hint: ParsedSetHint): MaskProfile | null {
 /**
  * An unmatched hint still returns the default bottom 46% profile.
  * Active integrated sets that resolve here are held unless the id is exempt.
- * MASK_HOLD_EXEMPT_SET_IDS stay on this same default. Clearance is separate.
+ * A cleared set with no profile is refused rather than painted with this plaque.
+ * Clearance is separate.
  */
 export function getMaskProfile(setName: string | null | undefined, gameSetId?: string | null): MaskProfile {
   const id = (gameSetId || "").trim().toLowerCase();

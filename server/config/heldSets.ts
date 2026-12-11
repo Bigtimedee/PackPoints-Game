@@ -20,7 +20,7 @@ export const AWAITING_DESIGN_CLEARANCE_REASON = "awaiting_design_clearance";
 
 /**
  * Live sets Design has released. A registered profile does not add an id.
- * The two OCR-default sets are included so their existing bakes stay dealable.
+ * Chronicles and Chrome stay cleared. Their mask profiles are short bottom bars.
  */
 export const CLEARED_SET_IDS = [
   "37fd025d-2ae1-4c92-b8ad-133375d0c722",

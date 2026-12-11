@@ -30,6 +30,8 @@ import {
   playSetsShareUrl,
   playSetsSlugIdPrefix,
   playSetsStoryKitPath,
+  PLAY_SETS_KIT_OG_SIZE,
+  playSetsImageDimensions,
   preferPlaySetsShareImage,
 } from "@shared/playSetsShare";
 import { injectPlaySetsOgTags } from "../lib/playSetsHtml";
@@ -209,9 +211,34 @@ describe("play-sets OG inject", () => {
     });
     expect(html).toContain("<title>Porch 87s · PackPTS</title>");
     expect(html).toContain('og:image" content="https://packpts.com/generated/share/2026-09-08/qa.png"');
+    expect(html).not.toContain("og:image:width");
+    expect(html).not.toContain("og:image:height");
     expect(html).toContain('rel="canonical" href="https://packpts.com/sets/porch-87s-a1b2c3d4"');
     expect(html).not.toContain("/make");
     expect(html).not.toContain("og-image.png");
+  });
+
+  it("declares og:image width and height as the rendered 1080 kit PNG", async () => {
+    const choice = preferPlaySetsShareImage({ surface: "integrated_shelf" });
+    const declared = playSetsImageDimensions(choice);
+    expect(declared).toEqual(PLAY_SETS_KIT_OG_SIZE);
+    const png = await renderPlaySetsSharePng({ surface: "integrated_shelf" });
+    const meta = await sharp(png).metadata();
+    expect(meta.width).toBe(declared?.width);
+    expect(meta.height).toBe(declared?.height);
+    const html = injectPlaySetsOgTags(`${shell}\n    <meta property="og:image:width" content="1200" />\n    <meta property="og:image:height" content="630" />`, {
+      title: "Sets · PackPTS",
+      description: "Play sets already in PackPTS.",
+      image: choice.path,
+      url: "https://packpts.com/sets",
+      canonical: "https://packpts.com/sets",
+      imageWidth: declared?.width,
+      imageHeight: declared?.height,
+    });
+    expect(html).toContain('og:image:width" content="1080"');
+    expect(html).toContain('og:image:height" content="1080"');
+    expect(html).not.toContain('content="1200"');
+    expect(html).not.toContain('content="630"');
   });
 
   it("refuses forbidden OG copy", () => {

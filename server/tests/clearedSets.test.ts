@@ -13,7 +13,7 @@ import {
   isClearedSetId,
   NO_MASK_PROFILE_REASON,
 } from "../config/heldSets";
-import { getMaskProfile, MASK_LAYOUT_SET_IDS } from "../masking/maskProfiles";
+import { CHROME_2024_PROFILE_ID, CHRONICLES_2022_PROFILE_ID, getMaskProfile, MASK_LAYOUT_SET_IDS } from "../masking/maskProfiles";
 import { TOPPS_1988_PROFILE_ID, TOPPS_1988_REGIONS } from "../masking/topps1988Geometry";
 
 const LIVE = [
@@ -50,14 +50,14 @@ const LIVE = [
   {
     id: "74885a41-2043-4b7c-ab58-f9e16c05e2e3",
     hint: buildSetMaskHint({ year: 2022, brand: "Panini", sport: "football", setName: "2022 Panini Chronicles Football" }),
-    profileId: "default",
-    regions: DEFAULT_MASK_REGIONS,
+    profileId: CHRONICLES_2022_PROFILE_ID,
+    regions: [{ xPct: 0, yPct: 84, wPct: 100, hPct: 16, type: "blur" as const, radiusPct: 0 }],
   },
   {
     id: "229f0379-aa56-40a8-abe3-1af217a397e8",
     hint: buildSetMaskHint({ year: 2025, brand: "Topps", sport: "basketball", setName: "2024 Basketball", category: "basketball" }),
-    profileId: "default",
-    regions: DEFAULT_MASK_REGIONS,
+    profileId: CHROME_2024_PROFILE_ID,
+    regions: [{ xPct: 0, yPct: 88, wPct: 100, hPct: 12, type: "blur" as const, radiusPct: 0 }],
   },
 ] as const;
 

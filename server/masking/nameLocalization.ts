@@ -6,8 +6,18 @@ import {
   unionMaskRegions,
   type NamePlateBox,
 } from "@shared/maskGeometry";
-import { getMaskProfile, type LayoutClass, type MaskProfile } from "./maskProfiles";
+import { CLEARED_SET_IDS } from "../config/heldSets";
+import { getMaskProfile, isDefaultBottomPlaque, type LayoutClass, type MaskProfile } from "./maskProfiles";
 import { ocrLooksLikeSlab, slabMaskRegions } from "./slabLayout";
+
+/** A cleared public set must not paint the untouched 46% default plaque. */
+export function refusesUntouchedDefaultPlaque(profileId: string, gameSetId?: string | null): boolean {
+  const id = (gameSetId || "").trim().toLowerCase();
+  return profileId === "default"
+    && id.length > 0
+    && (CLEARED_SET_IDS as readonly string[]).includes(id)
+    && isDefaultBottomPlaque(DEFAULT_MASK_REGIONS);
+}
 
 export interface OcrWordBox {
   text: string;
@@ -641,8 +651,9 @@ export function resolveNameMaskPlan(input: {
     };
   }
 
+  const refuseDefault = refusesUntouchedDefaultPlaque(profile.id, input.gameSetId);
   return {
-    regions: DEFAULT_MASK_REGIONS.map((region) => ({ ...region })),
+    regions: refuseDefault ? [] : DEFAULT_MASK_REGIONS.map((region) => ({ ...region })),
     source: "default",
     matchedTokens: ocr.tokens,
     profileId: profile.id,
@@ -650,7 +661,7 @@ export function resolveNameMaskPlan(input: {
     nameBoxes: lastNameMatched ? ocr.boxes : [],
     plate: null,
     layoutDisagreed: false,
-    namePlateUnresolved: false,
-    plateTrace: trace("default"),
+    namePlateUnresolved: refuseDefault,
+    plateTrace: trace(refuseDefault ? "default_plaque_refused" : "default"),
   };
                                     }
