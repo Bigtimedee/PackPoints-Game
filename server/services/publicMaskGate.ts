@@ -12,6 +12,7 @@ import { holdReasonForIdentity } from "../config/heldSets";
 import { isDaily5ExpansionExcluded } from "../services/baseballExpansion/registry";
 import { expansionSetIsCleared } from "../services/baseballExpansion/perCardRelease";
 import { adminReleaseClearsHold, adminReleaseHidesCard } from "../services/setRelease/gate";
+import { cardLacksDealWitness } from "../masking/dealWitness";
 import { refusedAtCurrentMask } from "../masking/maskDealRefusal";
 import { applyNoStoreHeaders, stripConditionalValidators } from "../lib/noStoreResponse";
 
@@ -107,6 +108,8 @@ export async function publicMaskDenyReason(
     if (!card) return "missing";
     if (await adminReleaseHidesCard(card.id, card.gameSetId)) return "refused";
     if (refusedAtCurrentMask({ id: card.id, blockedReason: card.blockedReason })) return "refused";
+    // An unbaked card is not refused here. The mask route bakes it, and that bake is the witness.
+    if (cardLacksDealWitness(card.id)) return "refused";
     if (!card.gameSetId) return "missing";
     if (card.lifecycleManaged) {
       const { lifecycleCardAllowed } = await import("./setLifecycle");

@@ -23,6 +23,7 @@ import {
 import { buildSetMaskHint, maskedCardImageUrl } from "@shared/maskGeometry";
 import { MASKED_CARDS_DIR, readWarmMaskPlan, warmMaskPlanFilename, writeWarmMaskPlan } from "./maskPlanStore";
 import { warmOkMarkerFilename } from "../startup/warmMaskGate";
+import { noteDealWitness } from "./dealWitness";
 import { clearMaskFailureSidecar, invalidateMaskReadySidecar, readMaskFailureReason, writeMaskFailureSidecar } from "./maskReadySidecar";
 import { isMaskBandExcluded, maskBandFailure, maskBandGuardEnforces, rejectMaskBand } from "./maskBandLimit";
 import { NAME_VISIBLE_OUTSIDE_MASK } from "./nameOutsideMask";
@@ -771,6 +772,7 @@ export async function bakeMaskedCardFromUrl(
         await fs.writeFile(filePath, result.maskedBuffer);
         await fs.writeFile(path.join(MASKED_CARDS_DIR, warmOkMarkerFilename(cardId)), "ok\n");
       });
+      noteDealWitness(cardId);
       const priorFail = readMaskFailureReason(cardId);
       if (input.deferNameVisibility && priorFail) return null;
       if (!input.deferNameVisibility && priorFail && priorFail !== NAME_VISIBLE_OUTSIDE_MASK) {
