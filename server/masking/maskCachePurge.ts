@@ -7,7 +7,7 @@ import { TOPPS_1988_SET_ID, TOPPS_1988_REVIEWED_SOURCES } from "./topps1988Geome
  */
 import { mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "fs";
 import path from "path";
-import { eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
   baseballCards,
   cardImageMaskCache,
@@ -18,6 +18,7 @@ import {
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
 import { db } from "../db";
 import { MASKED_CARDS_DIR } from "./maskPlanStore";
+import { MASK_DEAL_BLOCK_REASONS } from "./maskDealRefusal";
 import { getMaskProfile, MASK_LAYOUT_SET_IDS } from "./maskProfiles";
 import { maskReadySidecarDir } from "./maskReadySidecar";
 
@@ -197,9 +198,42 @@ function profileRebuildMarker(dir: string, setId: string): string {
   return path.join(dir, `.profile-rebuild-${setId}.json`);
 }
 
+/** Bumped when the Chronicles and Chrome cover bands change, so boot drops the previous bakes. */
+export const COVER_BAND_REVISION = 2;
+
+const COVER_BAND_SET_IDS = new Set<string>([
+  MASK_LAYOUT_SET_IDS.chroniclesFootball2022,
+  MASK_LAYOUT_SET_IDS.chromeBasketball2024,
+]);
+
 export function profileRebuildSignature(setId: string): string {
   const profile = getMaskProfile(null, setId);
-  return JSON.stringify({ profile: profile.id, regions: profile.regions, version: CURRENT_MASK_VERSION, fixedBandRevision: 1, ...(setId === TOPPS_1988_SET_ID ? { reviewedSources: TOPPS_1988_REVIEWED_SOURCES } : {}), ...(setId === MASK_LAYOUT_SET_IDS.upperDeckBasketball1995 ? { baseSourceSize: getMaskProfile(null, setId).baseSourceSize, rotatedOcr: 1 } : {}), ...(setId === MASK_LAYOUT_SET_IDS.toppsBaseball1986 ? { sourceAspectGate: getMaskProfile(null, setId).sourceAspectGate, rotatedOcr: 1 } : {}), ...(maskSourceOverrideDigest(setId) ? { sourceOverrides: maskSourceOverrideDigest(setId) } : {}) });
+  return JSON.stringify({ profile: profile.id, regions: profile.regions, version: CURRENT_MASK_VERSION, fixedBandRevision: 1, ...(COVER_BAND_SET_IDS.has(setId) ? { coverBandRevision: COVER_BAND_REVISION } : {}), ...(setId === TOPPS_1988_SET_ID ? { reviewedSources: TOPPS_1988_REVIEWED_SOURCES } : {}), ...(setId === MASK_LAYOUT_SET_IDS.upperDeckBasketball1995 ? { baseSourceSize: getMaskProfile(null, setId).baseSourceSize, rotatedOcr: 1 } : {}), ...(setId === MASK_LAYOUT_SET_IDS.toppsBaseball1986 ? { sourceAspectGate: getMaskProfile(null, setId).sourceAspectGate, rotatedOcr: 1 } : {}), ...(maskSourceOverrideDigest(setId) ? { sourceOverrides: maskSourceOverrideDigest(setId) } : {}) });
+}
+
+/**
+ * Chronicles and Chrome are cleared, so the held-set reopen does not touch them.
+ * A short cover band refused names on those sets. The next profile rebuild puts
+ * those rows back so boot can bake the taller bar.
+ */
+export async function reopenCoverBandRefusals(setId: string): Promise<number> {
+  if (!COVER_BAND_SET_IDS.has(setId)) return 0;
+  const rows = await db
+    .update(playableCards)
+    .set({
+      isPlayable: true,
+      blockedReason: null,
+      quarantineStatus: "OK",
+      imageReviewStatus: "unreviewed",
+      lastValidationReason: null,
+      updatedAt: new Date(),
+    })
+    .where(and(
+      eq(playableCards.gameSetId, setId),
+      inArray(playableCards.blockedReason, [...MASK_DEAL_BLOCK_REASONS]),
+    ))
+    .returning({ id: playableCards.id });
+  return rows.length;
 }
 
 /** One boot line per rebuilt set. Returns the set ids that were rebuilt. */
@@ -224,7 +258,7 @@ export async function rebuildMaskCacheOnProfileChange(
       .from(playableCards)
       .where(eq(playableCards.gameSetId, setId));
     const purged = await purgeMaskCacheForCards(rows.map((row) => row.id), purgeDirs);
-    const reopened = await reopenHeldMaskRefusals(setId);
+    const reopened = (await reopenHeldMaskRefusals(setId)) + (await reopenCoverBandRefusals(setId));
     mkdirSync(dir, { recursive: true });
     writeFileSync(marker, `${signature}\n`);
     rebuilt.push(setId);

@@ -140,7 +140,8 @@ describe("live hints stay dealable and bake a region", () => {
       expect(plan.layoutClass, row.label).toBe("BOTTOM_PLAQUE");
       if (row.gameSetId === DAILY5_BASKETBALL_SET) {
         expect(profile.matched, row.label).toBe(true);
-        expect(plan.regions[0].hPct, row.label).toBe(12);
+        expect(plan.regions[0].hPct, row.label).toBe(22);
+        expect(plan.regions[0].yPct, row.label).toBe(78);
         expect(plan.regions[0].hPct, row.label).not.toBe(46);
       } else {
         expect(plan.regions[0].yPct, row.label).toBe(54);

@@ -114,16 +114,16 @@ export const MASK_HOLD_EXEMPT_SET_IDS = [] as const;
 
 /** 2022 Panini Chronicles Football. Bottom name strip, not the 46% default plaque. */
 export const CHRONICLES_2022_PROFILE_ID = "2022-chronicles-football";
-/** Same rectangle as the measured 1987 Donruss bottom name bar (y 84, height 16). */
+/** Covers multi-line Chronicle name plates. y 78 through the bottom edge. */
 const CHRONICLES_2022_REGIONS: MaskRegion[] = [
-  { xPct: 0, yPct: 84, wPct: 100, hPct: 16, type: "blur", radiusPct: 0 },
+  { xPct: 0, yPct: 78, wPct: 100, hPct: 22, type: "blur", radiusPct: 0 },
 ];
 
 /** 2024-25 Topps Chrome Basketball. Bottom name bar, not the 46% default plaque. */
 export const CHROME_2024_PROFILE_ID = "2024-topps-chrome-basketball";
-/** Chrome base name bar through the bottom edge. */
+/** Covers Chrome subset plates, including a two-line name that starts at y 80. */
 const CHROME_2024_REGIONS: MaskRegion[] = [
-  { xPct: 0, yPct: 88, wPct: 100, hPct: 12, type: "blur", radiusPct: 0 },
+  { xPct: 0, yPct: 78, wPct: 100, hPct: 22, type: "blur", radiusPct: 0 },
 ];
 
 const holdExemptSetIds = new Set<string>(MASK_HOLD_EXEMPT_SET_IDS);
@@ -415,8 +415,8 @@ const setIdProfiles: Record<string, MaskProfile> = {
   [MASK_LAYOUT_SET_IDS.fleerBaseball1991]: fleerBaseball1991,
   [MASK_LAYOUT_SET_IDS.upperDeckBasketball1995]: upperDeckBasketball1995,
   [MASK_LAYOUT_SET_IDS.toppsBaseball1986]: toppsBaseball1986,
-  [CHRONICLES_2022_SET_ID]: profile(CHRONICLES_2022_PROFILE_ID, "bottom", CHRONICLES_2022_REGIONS, { bottomBandPct: 0.16, topBandPct: 0 }),
-  [CHROME_2024_SET_ID]: profile(CHROME_2024_PROFILE_ID, "bottom", CHROME_2024_REGIONS, { bottomBandPct: 0.12, topBandPct: 0 }),
+  [CHRONICLES_2022_SET_ID]: profile(CHRONICLES_2022_PROFILE_ID, "bottom", CHRONICLES_2022_REGIONS, { bottomBandPct: 0.22, topBandPct: 0 }),
+  [CHROME_2024_SET_ID]: profile(CHROME_2024_PROFILE_ID, "bottom", CHROME_2024_REGIONS, { bottomBandPct: 0.22, topBandPct: 0 }),
 };
 
 export interface ParsedSetHint {
