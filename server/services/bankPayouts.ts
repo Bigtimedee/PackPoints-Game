@@ -97,11 +97,82 @@ export async function startConnectOnboarding(input: {
   return { accountId, url: link.url };
 }
 
+const AMBIGUOUS_NETWORK_CODES = new Set([
+  "ETIMEDOUT",
+  "ECONNRESET",
+  "ECONNABORTED",
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EPIPE",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+]);
+
+/** A timeout or dropped connection may mean Stripe already sent the money. */
+export function payoutStripeFailureIsAmbiguous(error: unknown): boolean {
+  if (error == null) return false;
+  if (typeof error !== "object") {
+    const message = String(error).toLowerCase();
+    return message.includes("timeout") || message.includes("network");
+  }
+  const err = error as { type?: string; code?: string; message?: string; cause?: unknown };
+  const type = String(err.type || "");
+  const code = String(err.code || "");
+  const message = String(err.message || "").toLowerCase();
+  if (type === "StripeConnectionError") return true;
+  if (AMBIGUOUS_NETWORK_CODES.has(code)) return true;
+  if (message.includes("timeout") || message.includes("timed out") || message.includes("network") || message.includes("socket hang up")) {
+    return true;
+  }
+  if (err.cause && err.cause !== error) return payoutStripeFailureIsAmbiguous(err.cause);
+  return false;
+}
+
+export function normalizePayoutIdempotencyKey(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const key = raw.trim();
+  if (key.length < 8 || key.length > 200) return null;
+  if (!/^[A-Za-z0-9._:-]+$/.test(key)) return null;
+  return key;
+}
+
+export type StoredBankPayout = {
+  id: string;
+  userId: string;
+  amountPackpts: number;
+  amountCents: number;
+  status: "held" | "ambiguous" | "paid" | "failed";
+  idempotencyKey: string;
+  stripeTransferId: string | null;
+  destination: string;
+};
+
+export type PayoutAttempt =
+  | { ok: true; id: string; status: "paid"; transferId: string }
+  | { ok: true; id: string; status: "ambiguous" }
+  | { ok: false; status: number; error: string };
+
+export interface BankPayoutStore {
+  holdDebit(input: {
+    userId: string;
+    idempotencyKey: string;
+    amountPackpts: number;
+  }): Promise<
+    | { ok: true; payout: StoredBankPayout; created: boolean }
+    | { ok: false; status: 400 | 403 | 404 | 409; error: string }
+  >;
+  markPaid(id: string, transferId: string): Promise<void>;
+  markAmbiguous(id: string): Promise<void>;
+  reverseDefiniteFailure(payout: StoredBankPayout): Promise<void>;
+}
+
 export async function submitBankPayout(input: {
   plan: Extract<PayoutPlan, { ok: true }>;
   destination: string;
   stripe: BankPayoutStripe;
-}): Promise<{ ok: true; transferId: string } | { ok: false; reversal: LedgerInstruction }> {
+}): Promise<{ ok: true; transferId: string } | { ok: false; ambiguous: true } | { ok: false; reversal: LedgerInstruction }> {
   try {
     const transfer = await input.stripe.createTransfer({
       amountCents: input.plan.amountCents,
@@ -109,7 +180,8 @@ export async function submitBankPayout(input: {
       idempotencyKey: input.plan.transferIdempotencyKey,
     });
     return { ok: true, transferId: transfer.id };
-  } catch {
+  } catch (error) {
+    if (payoutStripeFailureIsAmbiguous(error)) return { ok: false, ambiguous: true };
     return {
       ok: false,
       reversal: {
@@ -119,4 +191,100 @@ export async function submitBankPayout(input: {
       },
     };
   }
+}
+
+function replayPayout(payout: StoredBankPayout): PayoutAttempt {
+  if (payout.status === "paid" && payout.stripeTransferId) {
+    return { ok: true, id: payout.id, status: "paid", transferId: payout.stripeTransferId };
+  }
+  if (payout.status === "ambiguous" || payout.status === "held") {
+    return { ok: true, id: payout.id, status: "ambiguous" };
+  }
+  return { ok: false, status: 502, error: "Bank payout failed" };
+}
+
+/** Debit once, then call Stripe. A repeated client key returns the first attempt. */
+export async function runBankPayout(input: {
+  userId: string;
+  amountPackpts: unknown;
+  idempotencyKey: unknown;
+  store: BankPayoutStore;
+  stripe: BankPayoutStripe;
+}): Promise<PayoutAttempt> {
+  const idempotencyKey = normalizePayoutIdempotencyKey(input.idempotencyKey);
+  if (!idempotencyKey) return { ok: false, status: 400, error: "Idempotency key is required" };
+  const amountPackpts = input.amountPackpts;
+  if (typeof amountPackpts !== "number") return { ok: false, status: 400, error: "Amount is outside the payout limits" };
+  const held = await input.store.holdDebit({ userId: input.userId, idempotencyKey, amountPackpts });
+  if (!held.ok) return held;
+  if (!held.created) return replayPayout(held.payout);
+  const plan: Extract<PayoutPlan, { ok: true }> = {
+    ok: true,
+    amountCents: held.payout.amountCents,
+    transferIdempotencyKey: `bank-payout:${held.payout.idempotencyKey}`,
+    redeem: {
+      entryType: "REDEEM",
+      amount: -held.payout.amountPackpts,
+      idempotencyKey: `bank-payout:${held.payout.idempotencyKey}`,
+    },
+  };
+  const submitted = await submitBankPayout({ plan, destination: held.payout.destination, stripe: input.stripe });
+  if (submitted.ok) {
+    await input.store.markPaid(held.payout.id, submitted.transferId);
+    return { ok: true, id: held.payout.id, status: "paid", transferId: submitted.transferId };
+  }
+  if ("ambiguous" in submitted) {
+    await input.store.markAmbiguous(held.payout.id);
+    return { ok: true, id: held.payout.id, status: "ambiguous" };
+  }
+  await input.store.reverseDefiniteFailure(held.payout);
+  return { ok: false, status: 502, error: "Bank payout failed" };
+}
+
+export type StuckPayoutOutcome =
+  | { outcome: "paid"; transferId: string }
+  | { outcome: "failed" }
+  | { outcome: "ambiguous" };
+
+/** Retry a stuck held or ambiguous payout with the same Stripe idempotency key. */
+export async function reconcileOneStuckPayout(input: {
+  payout: StoredBankPayout;
+  stripe: BankPayoutStripe;
+}): Promise<StuckPayoutOutcome> {
+  const plan = planBankPayout({
+    account: { isAdmin: false, isBot: false, isTestAccount: false },
+    amountPackpts: input.payout.amountPackpts,
+    earnedNet: input.payout.amountPackpts,
+    walletBalance: input.payout.amountPackpts,
+    redeemedToday: 0,
+    connectAccountId: input.payout.destination,
+    payoutId: input.payout.idempotencyKey,
+  });
+  if (!plan.ok) return { outcome: "failed" };
+  const submitted = await submitBankPayout({ plan, destination: input.payout.destination, stripe: input.stripe });
+  if (submitted.ok) return { outcome: "paid", transferId: submitted.transferId };
+  if ("ambiguous" in submitted) return { outcome: "ambiguous" };
+  return { outcome: "failed" };
+}
+
+export async function settleStuckPayouts(input: {
+  payouts: readonly StoredBankPayout[];
+  stripe: BankPayoutStripe;
+  markPaid: (id: string, transferId: string) => Promise<void>;
+  reverseDefiniteFailure: (payout: StoredBankPayout) => Promise<void>;
+}): Promise<{ paid: number; failed: number; ambiguous: number }> {
+  const counts = { paid: 0, failed: 0, ambiguous: 0 };
+  for (const payout of input.payouts) {
+    const outcome = await reconcileOneStuckPayout({ payout, stripe: input.stripe });
+    if (outcome.outcome === "paid") {
+      await input.markPaid(payout.id, outcome.transferId);
+      counts.paid += 1;
+    } else if (outcome.outcome === "failed") {
+      await input.reverseDefiniteFailure(payout);
+      counts.failed += 1;
+    } else {
+      counts.ambiguous += 1;
+    }
+  }
+  return counts;
 }

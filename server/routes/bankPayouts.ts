@@ -44,12 +44,16 @@ export function registerBankPayoutRoutes(app: Express): void {
     }
     try {
       const { submitUserBankPayout } = await import("../services/bankPayoutExecution");
-      const result = await submitUserBankPayout(userId, req.body?.amountPackpts);
+      const result = await submitUserBankPayout(userId, req.body?.amountPackpts, req.body?.idempotencyKey);
       if (!result.ok) {
         res.status(result.status).json({ error: result.error });
         return;
       }
-      res.json({ id: result.id, transferId: result.transferId });
+      if (result.status === "ambiguous") {
+        res.status(202).json({ id: result.id, status: "ambiguous" });
+        return;
+      }
+      res.json({ id: result.id, transferId: result.transferId, status: "paid" });
     } catch (error) {
       console.error("[BankPayout] payout failed", error instanceof Error ? error.message : error);
       res.status(500).json({ error: "Failed to submit bank payout" });

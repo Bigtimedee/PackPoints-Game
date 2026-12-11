@@ -579,6 +579,8 @@ app.use((req, res, next) => {
       console.error("[VolumeJanitor] Failed to start:", err);
     }
     startMaskWarmup();
+    const { startBankPayoutReconciler } = await import("./services/bankPayoutExecution");
+    startBankPayoutReconciler();
     const { scheduleRecropReviewBake } = await import("./masking/recropReviewBake");
     scheduleRecropReviewBake();
   }
