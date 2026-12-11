@@ -121,7 +121,9 @@ export function payoutStripeFailureIsAmbiguous(error: unknown): boolean {
   const type = String(err.type || "");
   const code = String(err.code || "");
   const message = String(err.message || "").toLowerCase();
-  if (type === "StripeConnectionError") return true;
+  const status = Number((err as { statusCode?: unknown; status?: unknown }).statusCode ?? (err as { status?: unknown }).status);
+  if (type === "StripeConnectionError" || type === "StripeAPIError") return true;
+  if (Number.isFinite(status) && status >= 500) return true;
   if (AMBIGUOUS_NETWORK_CODES.has(code)) return true;
   if (message.includes("timeout") || message.includes("timed out") || message.includes("network") || message.includes("socket hang up")) {
     return true;
@@ -138,6 +140,17 @@ export function normalizePayoutIdempotencyKey(raw: unknown): string | null {
   return key;
 }
 
+/** Stripe drops an idempotency key after 24 hours. Stop retrying before that. */
+export const BANK_PAYOUT_IDEMPOTENCY_WINDOW_MS = 23 * 60 * 60 * 1000;
+
+export function bankPayoutTransferKey(userId: string, clientKey: string): string {
+  return `bank-payout:${userId}:${clientKey}`;
+}
+
+export function payoutWithinStripeIdempotencyWindow(createdAt: Date, now: Date): boolean {
+  return now.getTime() - createdAt.getTime() < BANK_PAYOUT_IDEMPOTENCY_WINDOW_MS;
+}
+
 export type StoredBankPayout = {
   id: string;
   userId: string;
@@ -147,6 +160,7 @@ export type StoredBankPayout = {
   idempotencyKey: string;
   stripeTransferId: string | null;
   destination: string;
+  createdAt: Date;
 };
 
 export type PayoutAttempt =
@@ -218,14 +232,15 @@ export async function runBankPayout(input: {
   const held = await input.store.holdDebit({ userId: input.userId, idempotencyKey, amountPackpts });
   if (!held.ok) return held;
   if (!held.created) return replayPayout(held.payout);
+  const transferKey = bankPayoutTransferKey(held.payout.userId, held.payout.idempotencyKey);
   const plan: Extract<PayoutPlan, { ok: true }> = {
     ok: true,
     amountCents: held.payout.amountCents,
-    transferIdempotencyKey: `bank-payout:${held.payout.idempotencyKey}`,
+    transferIdempotencyKey: transferKey,
     redeem: {
       entryType: "REDEEM",
       amount: -held.payout.amountPackpts,
-      idempotencyKey: `bank-payout:${held.payout.idempotencyKey}`,
+      idempotencyKey: transferKey,
     },
   };
   const submitted = await submitBankPayout({ plan, destination: held.payout.destination, stripe: input.stripe });
@@ -258,7 +273,7 @@ export async function reconcileOneStuckPayout(input: {
     walletBalance: input.payout.amountPackpts,
     redeemedToday: 0,
     connectAccountId: input.payout.destination,
-    payoutId: input.payout.idempotencyKey,
+    payoutId: `${input.payout.userId}:${input.payout.idempotencyKey}`,
   });
   if (!plan.ok) return { outcome: "failed" };
   const submitted = await submitBankPayout({ plan, destination: input.payout.destination, stripe: input.stripe });
@@ -270,11 +285,18 @@ export async function reconcileOneStuckPayout(input: {
 export async function settleStuckPayouts(input: {
   payouts: readonly StoredBankPayout[];
   stripe: BankPayoutStripe;
+  now?: Date;
   markPaid: (id: string, transferId: string) => Promise<void>;
   reverseDefiniteFailure: (payout: StoredBankPayout) => Promise<void>;
-}): Promise<{ paid: number; failed: number; ambiguous: number }> {
-  const counts = { paid: 0, failed: 0, ambiguous: 0 };
+}): Promise<{ paid: number; failed: number; ambiguous: number; skipped: number }> {
+  const now = input.now ?? new Date();
+  const counts = { paid: 0, failed: 0, ambiguous: 0, skipped: 0 };
   for (const payout of input.payouts) {
+    if (!payoutWithinStripeIdempotencyWindow(payout.createdAt, now)) {
+      counts.skipped += 1;
+      console.warn(`[BankPayout] skip retry past Stripe idempotency window payout=${payout.id} user=${payout.userId.slice(0, 8)}`);
+      continue;
+    }
     const outcome = await reconcileOneStuckPayout({ payout, stripe: input.stripe });
     if (outcome.outcome === "paid") {
       await input.markPaid(payout.id, outcome.transferId);

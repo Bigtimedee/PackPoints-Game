@@ -4,6 +4,7 @@ import { ledgerEntries, stripeBankPayouts, stripeConnectAccounts, users, wallets
 import { db } from "../db";
 import {
   bankPayoutsEnabled,
+  bankPayoutTransferKey,
   planBankPayout,
   runBankPayout,
   settleStuckPayouts,
@@ -38,8 +39,9 @@ function toStored(row: {
   amountPackpts: number;
   amountCents: number;
   status: string;
-  idempotencyKey: string;
+  clientIdempotencyKey: string;
   stripeTransferId: string | null;
+  createdAt: Date | null;
 }, destination: string): StoredBankPayout {
   const status = row.status === "paid" || row.status === "failed" || row.status === "ambiguous" ? row.status : "held";
   return {
@@ -48,9 +50,10 @@ function toStored(row: {
     amountPackpts: row.amountPackpts,
     amountCents: row.amountCents,
     status,
-    idempotencyKey: row.idempotencyKey,
+    idempotencyKey: row.clientIdempotencyKey,
     stripeTransferId: row.stripeTransferId,
     destination,
+    createdAt: row.createdAt ?? new Date(0),
   };
 }
 
@@ -58,7 +61,10 @@ const dbStore: BankPayoutStore = {
   async holdDebit(input) {
     return db.transaction(async (tx) => {
       const [existing] = await tx.select().from(stripeBankPayouts)
-        .where(eq(stripeBankPayouts.idempotencyKey, input.idempotencyKey))
+        .where(and(
+          eq(stripeBankPayouts.userId, input.userId),
+          eq(stripeBankPayouts.clientIdempotencyKey, input.idempotencyKey),
+        ))
         .limit(1);
       if (existing) {
         const destination = await destinationFor(existing.userId);
@@ -107,7 +113,7 @@ const dbStore: BankPayoutStore = {
         walletBalance: wallet.balance,
         redeemedToday: Number(net?.redeemed_today) || 0,
         connectAccountId: connect?.stripeAccountId ?? null,
-        payoutId: input.idempotencyKey,
+        payoutId: `${input.userId}:${input.idempotencyKey}`,
       });
       if (!plan.ok) return plan;
 
@@ -118,11 +124,14 @@ const dbStore: BankPayoutStore = {
         amountPackpts: input.amountPackpts,
         amountCents: plan.amountCents,
         status: "held",
-        idempotencyKey: input.idempotencyKey,
-      }).onConflictDoNothing({ target: stripeBankPayouts.idempotencyKey }).returning();
+        clientIdempotencyKey: input.idempotencyKey,
+      }).onConflictDoNothing({ target: [stripeBankPayouts.userId, stripeBankPayouts.clientIdempotencyKey] }).returning();
       if (inserted.length === 0) {
         const [won] = await tx.select().from(stripeBankPayouts)
-          .where(eq(stripeBankPayouts.idempotencyKey, input.idempotencyKey))
+          .where(and(
+            eq(stripeBankPayouts.userId, input.userId),
+            eq(stripeBankPayouts.clientIdempotencyKey, input.idempotencyKey),
+          ))
           .limit(1);
         return { ok: true as const, created: false, payout: toStored(won, connect?.stripeAccountId ?? "") };
       }
@@ -203,7 +212,7 @@ const dbStore: BankPayoutStore = {
         eventType: "bank_payout_reversal",
         refType: "stripe_bank_payout",
         refId: payout.idempotencyKey,
-        idempotencyKey: `bank-payout:${payout.idempotencyKey}:reversal`,
+        idempotencyKey: `${bankPayoutTransferKey(payout.userId, payout.idempotencyKey)}:reversal`,
       }).onConflictDoNothing({ target: ledgerEntries.idempotencyKey });
       await tx.update(stripeBankPayouts).set({ status: "failed" }).where(eq(stripeBankPayouts.id, payout.id));
     });
@@ -249,7 +258,8 @@ export async function listStuckBankPayouts(olderThan: Date): Promise<StoredBankP
     amountPackpts: stripeBankPayouts.amountPackpts,
     amountCents: stripeBankPayouts.amountCents,
     status: stripeBankPayouts.status,
-    idempotencyKey: stripeBankPayouts.idempotencyKey,
+    clientIdempotencyKey: stripeBankPayouts.clientIdempotencyKey,
+    createdAt: stripeBankPayouts.createdAt,
     stripeTransferId: stripeBankPayouts.stripeTransferId,
     destination: stripeConnectAccounts.stripeAccountId,
   }).from(stripeBankPayouts)
@@ -262,8 +272,8 @@ export async function listStuckBankPayouts(olderThan: Date): Promise<StoredBankP
 }
 
 /** Asks Stripe again for held and ambiguous payouts. A timeout stays ambiguous. */
-export async function reconcileStuckBankPayouts(now = new Date()): Promise<{ paid: number; failed: number; ambiguous: number }> {
-  if (!bankPayoutsEnabled()) return { paid: 0, failed: 0, ambiguous: 0 };
+export async function reconcileStuckBankPayouts(now = new Date()): Promise<{ paid: number; failed: number; ambiguous: number; skipped: number }> {
+  if (!bankPayoutsEnabled()) return { paid: 0, failed: 0, ambiguous: 0, skipped: 0 };
   const stuck = await listStuckBankPayouts(new Date(now.getTime() - RECONCILE_MAX_AGE_MS));
   return settleStuckPayouts({
     payouts: stuck,

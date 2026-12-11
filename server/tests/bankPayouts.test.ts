@@ -166,7 +166,7 @@ function memoryBooks(input: { balance: number; earnedNet: number; redeemedToday:
   };
   const store: BankPayoutStore = {
     async holdDebit(request) {
-      const existing = state.payouts.find((payout) => payout.idempotencyKey === request.idempotencyKey);
+      const existing = state.payouts.find((payout) => payout.userId === request.userId && payout.idempotencyKey === request.idempotencyKey);
       if (existing) return { ok: true, created: false, payout: existing };
       const plan = planBankPayout({
         account: player,
@@ -190,6 +190,7 @@ function memoryBooks(input: { balance: number; earnedNet: number; redeemedToday:
         idempotencyKey: request.idempotencyKey,
         stripeTransferId: null,
         destination: "acct_test",
+        createdAt: new Date(),
       };
       state.payouts.push(payout);
       state.ledger.push({ type: "REDEEM", amount: plan.redeem.amount, balanceAfter: state.balance });
@@ -239,7 +240,7 @@ describe("bank payout execution", () => {
     expect(books.state.payouts).toHaveLength(1);
     expect(books.state.balance).toBe(15_000);
     expect(books.state.ledger).toEqual([{ type: "REDEEM", amount: -BANK_PAYOUT_MIN_PACKPTS, balanceAfter: 15_000 }]);
-    expect(client.keys.filter((key) => key === "bank-payout:click-1111")).toHaveLength(1);
+    expect(client.keys.filter((key) => key === "bank-payout:user-1:click-1111")).toHaveLength(1);
   });
 
   it("rejects a payout over the daily cap without calling Stripe or debiting", async () => {
@@ -305,6 +306,7 @@ describe("bank payout execution", () => {
       idempotencyKey: "stuck-111",
       stripeTransferId: null,
       destination: "acct_test",
+      createdAt: new Date(),
     };
     books.state.payouts.push({ ...stuck });
     const paid = await settleStuckPayouts({
@@ -313,7 +315,7 @@ describe("bank payout execution", () => {
       markPaid: (id, transferId) => books.store.markPaid(id, transferId),
       reverseDefiniteFailure: (payout) => books.store.reverseDefiniteFailure(payout),
     });
-    expect(paid).toEqual({ paid: 1, failed: 0, ambiguous: 0 });
+    expect(paid).toEqual({ paid: 1, failed: 0, ambiguous: 0, skipped: 0 });
     expect(books.state.payouts[0]).toMatchObject({ status: "paid", stripeTransferId: "tr_test" });
     expect(books.state.balance).toBe(15_000);
 
@@ -329,9 +331,84 @@ describe("bank payout execution", () => {
       markPaid: (id, transferId) => refused.store.markPaid(id, transferId),
       reverseDefiniteFailure: (payout) => refused.store.reverseDefiniteFailure(payout),
     });
-    expect(failed).toEqual({ paid: 0, failed: 1, ambiguous: 0 });
+    expect(failed).toEqual({ paid: 0, failed: 1, ambiguous: 0, skipped: 0 });
     expect(refused.state.balance).toBe(20_000);
     expect(refused.state.ledger.at(-1)).toMatchObject({ type: "REVERSAL", balanceAfter: 20_000 });
+  });
+
+  it("does not return another user's payout when the client key matches", async () => {
+    const books = memoryBooks({ balance: 40_000, earnedNet: 40_000, redeemedToday: 0 });
+    const client = stripe();
+    const first = await runBankPayout({
+      userId: "user-a",
+      amountPackpts: BANK_PAYOUT_MIN_PACKPTS,
+      idempotencyKey: "shared-key",
+      store: books.store,
+      stripe: client,
+    });
+    const second = await runBankPayout({
+      userId: "user-b",
+      amountPackpts: BANK_PAYOUT_MIN_PACKPTS,
+      idempotencyKey: "shared-key",
+      store: books.store,
+      stripe: client,
+    });
+    expect(first).toMatchObject({ ok: true, status: "paid" });
+    expect(second).toMatchObject({ ok: true, status: "paid" });
+    if (!first.ok || !second.ok || first.status !== "paid" || second.status !== "paid") return;
+    expect(first.id).not.toBe(second.id);
+    expect(books.state.payouts.map((payout) => payout.userId)).toEqual(["user-a", "user-b"]);
+    expect(client.keys).toEqual(["bank-payout:user-a:shared-key", "bank-payout:user-b:shared-key"]);
+    expect(books.state.balance).toBe(30_000);
+  });
+
+  it("keeps the debit when Stripe returns a 5xx", async () => {
+    const books = memoryBooks({ balance: 20_000, earnedNet: 20_000, redeemedToday: 0 });
+    const result = await runBankPayout({
+      userId: "user-1",
+      amountPackpts: BANK_PAYOUT_MIN_PACKPTS,
+      idempotencyKey: "five-xx-1",
+      store: books.store,
+      stripe: stripe({
+        createTransfer: vi.fn(async () => {
+          throw Object.assign(new Error("internal"), { type: "StripeAPIError", statusCode: 500 });
+        }),
+      }),
+    });
+    expect(result).toMatchObject({ ok: true, status: "ambiguous" });
+    expect(books.state.balance).toBe(15_000);
+    expect(books.state.ledger.map((entry) => entry.type)).toEqual(["REDEEM"]);
+    expect(books.state.payouts[0]?.status).toBe("ambiguous");
+  });
+
+  it("does not retry a payout older than the Stripe idempotency window", async () => {
+    const books = memoryBooks({ balance: 15_000, earnedNet: 15_000, redeemedToday: 0 });
+    const createdAt = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const stuck: StoredBankPayout = {
+      id: "po-old",
+      userId: "user-1",
+      amountPackpts: BANK_PAYOUT_MIN_PACKPTS,
+      amountCents: 1_000,
+      status: "ambiguous",
+      idempotencyKey: "old-key11",
+      stripeTransferId: null,
+      destination: "acct_test",
+      createdAt,
+    };
+    const client = stripe();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = await settleStuckPayouts({
+      payouts: [stuck],
+      stripe: client,
+      now: new Date(),
+      markPaid: (id, transferId) => books.store.markPaid(id, transferId),
+      reverseDefiniteFailure: (payout) => books.store.reverseDefiniteFailure(payout),
+    });
+    expect(result).toEqual({ paid: 0, failed: 0, ambiguous: 0, skipped: 1 });
+    expect(client.keys).toEqual([]);
+    expect(books.state.balance).toBe(15_000);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("past Stripe idempotency window"));
+    warn.mockRestore();
   });
 
   it("locks the wallet row and decrements balance inside the payout transaction", () => {
@@ -340,5 +417,10 @@ describe("bank payout execution", () => {
     expect(source).toContain('.for("update")');
     expect(source).toContain("balance = balance -");
     expect(source).not.toContain("balance: money.walletBalance");
+    expect(source).toContain("stripeBankPayouts.userId, input.userId");
+    expect(source).toContain("stripeBankPayouts.clientIdempotencyKey");
+    const schema = readFileSync(new URL("../../shared/schema.ts", import.meta.url), "utf8");
+    expect(schema).toContain('unique("stripe_bank_payouts_user_client_key").on(table.userId, table.clientIdempotencyKey)');
+    expect(schema).not.toContain('client_idempotency_key", { length: 255 }).notNull().unique()');
   });
 });

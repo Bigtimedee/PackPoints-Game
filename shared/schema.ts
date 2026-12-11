@@ -863,18 +863,19 @@ export const stripeConnectAccounts = pgTable("stripe_connect_accounts", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-/** One bank payout attempt. idempotency_key is also sent to Stripe. */
+/** One bank payout attempt. The client key is unique per user, not globally. */
 export const stripeBankPayouts = pgTable("stripe_bank_payouts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id),
   amountPackpts: integer("amount_packpts").notNull(),
   amountCents: integer("amount_cents").notNull(),
   status: varchar("status", { length: 20 }).notNull(),
-  idempotencyKey: varchar("idempotency_key", { length: 255 }).notNull().unique(),
+  clientIdempotencyKey: varchar("client_idempotency_key", { length: 255 }).notNull(),
   stripeTransferId: varchar("stripe_transfer_id", { length: 64 }),
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => [
   index("idx_stripe_bank_payouts_user").on(table.userId, table.createdAt),
+  unique("stripe_bank_payouts_user_client_key").on(table.userId, table.clientIdempotencyKey),
 ]);
 
 export const packptsEventStatuses = ["received", "processed", "failed"] as const;
