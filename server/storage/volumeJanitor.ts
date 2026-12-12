@@ -5,9 +5,10 @@
  * failed with ENOSPC. Disk here is a cache for regenerable files; this module
  * bounds it.
  *
- * At HIGH_WATER_PCT the first pressure valve is backup retention: oldest
- * pre-push dumps beyond the newest PRESSURE_BOOT_KEEP, and daily dumps only
- * past the newest DAILY_KEEP. Masks are touched only after that.
+ * At HIGH_WATER_PCT the first pressure valve is backup retention: when at
+ * least three non-empty archives exist, keep the newest pre-push dump and the
+ * newest three daily dumps. A configured backup bucket uploads first and then
+ * leaves one of each on the volume. Masks are touched only after that.
  *
  * Evictable after backups, in order:
  *   1. Masked JPEG bakes from an older mask version (`<id>_vX[_rN].jpg`, X != current).
@@ -23,6 +24,7 @@
 import { promises as fsp } from "fs";
 import path from "path";
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
+import { compressPlainSqlBackups, isBackupArchiveName } from "../services/backupArchive";
 import { selectPressureBackupsToPrune } from "../services/dbBackupService";
 
 export const VOLUME_ROOT = "/app/data/masked-cards";
@@ -129,11 +131,30 @@ export async function prunePressureBackups(opts: {
   const root = opts.root ?? VOLUME_ROOT;
   const unlink = opts.unlink ?? ((file: string) => fsp.unlink(file));
   const dir = path.join(root, ".db-backups");
+  try { await compressPlainSqlBackups(dir); } catch { /* plain SQL stays until the next pass */ }
+  try {
+    const { backupBucketConfig, offloadBackupFile } = await import("../services/backupOffload");
+    if (backupBucketConfig()) {
+      const names = await fsp.readdir(dir);
+      const ranked: { file: string; mtime: number }[] = [];
+      for (const name of names) {
+        if (!isBackupArchiveName(name)) continue;
+        try {
+          const st = await fsp.stat(path.join(dir, name));
+          if (st.isFile() && st.size > 0) ranked.push({ file: path.join(dir, name), mtime: st.mtimeMs });
+        } catch { /* gone */ }
+      }
+      ranked.sort((a, b) => b.mtime - a.mtime);
+      if (ranked[0]) await offloadBackupFile(ranked[0].file, dir);
+    }
+  } catch (err) {
+    console.error("[VolumeJanitor] backup offload failed:", err instanceof Error ? err.message : err);
+  }
   let names: string[] = [];
   try { names = await fsp.readdir(dir); } catch { return { names: [], bytes: 0 }; }
   const backups: BackupFile[] = [];
   for (const name of names) {
-    if (!name.endsWith(".dump") || name.includes("/") || name.includes("..")) continue;
+    if (!isBackupArchiveName(name)) continue;
     const file = path.join(dir, name);
     try {
       const st = await fsp.stat(file);
@@ -181,6 +202,12 @@ export async function evictToTarget(opts: {
   let prunedBackups: string[] = [];
   let snap = before;
   if (before.usedPct >= HIGH_WATER_PCT) {
+    try {
+      const folders = await summarizeVolumeFolders(opts.root ?? VOLUME_ROOT);
+      console.log(formatVolumeBreakdown(before.usedPct, folders));
+    } catch (err) {
+      console.error("[VolumeJanitor] breakdown failed:", err instanceof Error ? err.message : err);
+    }
     const pruned = await prunePressureBackups({ root: opts.root, unlink });
     prunedBackups = pruned.names;
     backupFreed += pruned.bytes;
@@ -203,6 +230,62 @@ export async function evictToTarget(opts: {
     console.warn(`[VolumeJanitor] still ${after.usedPct}% used after backup prune and safe eviction; refusing to delete live current-version masks`);
   }
   return { before, after, freedBytes: backupFreed + maskFreed, deleted, prunedBackups };
+}
+
+const BREAKDOWN_KEYS = [".db-backups", "live_masks", ".lifecycle-source", "generated/share", "other"] as const;
+
+async function addTreeBytes(dir: string, into: { bytes: number }): Promise<void> {
+  let ents: import("fs").Dirent[] = [];
+  try { ents = await fsp.readdir(dir, { withFileTypes: true }); } catch { return; }
+  for (const entry of ents) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) await addTreeBytes(full, into);
+    else if (entry.isFile()) {
+      try { into.bytes += (await fsp.stat(full)).size; } catch { /* gone */ }
+    }
+  }
+}
+
+/** Exact bytes for the folders that fill the masked-card volume. */
+export async function summarizeVolumeFolders(root = VOLUME_ROOT): Promise<Record<string, number>> {
+  const totals: Record<string, number> = {
+    ".db-backups": 0,
+    live_masks: 0,
+    ".lifecycle-source": 0,
+    "generated/share": 0,
+    other: 0,
+  };
+  let ents: import("fs").Dirent[] = [];
+  try { ents = await fsp.readdir(root, { withFileTypes: true }); } catch { return totals; }
+  for (const entry of ents) {
+    const full = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      const bucket = { bytes: 0 };
+      await addTreeBytes(full, bucket);
+      if (entry.name === ".db-backups" || entry.name === ".lifecycle-source") totals[entry.name] += bucket.bytes;
+      else if (entry.name === "generated") {
+        const share = { bytes: 0 };
+        await addTreeBytes(path.join(full, "share"), share);
+        totals["generated/share"] += share.bytes;
+        totals.other += Math.max(0, bucket.bytes - share.bytes);
+      } else totals.other += bucket.bytes;
+      continue;
+    }
+    if (!entry.isFile()) continue;
+    let size = 0;
+    try { size = (await fsp.stat(full)).size; } catch { continue; }
+    if (classifyRootFile(entry.name) === "mask_bake_current") totals.live_masks += size;
+    else totals.other += size;
+  }
+  return totals;
+}
+
+export function formatVolumeBreakdown(usedPct: number, bytes: Record<string, number>): string {
+  const mb = (key: string) => {
+    const value = Math.round(((bytes[key] ?? 0) / (1024 * 1024)) * 10) / 10;
+    return `${key}=${value.toFixed(1)}MB`;
+  };
+  return `[VolumeJanitor] volume_breakdown usedPct=${usedPct} ${BREAKDOWN_KEYS.map(mb).join(" ")}`;
 }
 
 /** Bytes per top-level entry, root files bucketed by kind. For the QA route. */

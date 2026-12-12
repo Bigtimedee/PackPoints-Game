@@ -2,6 +2,7 @@ import { createHash } from "crypto";
 import { spawn, type ChildProcess } from "child_process";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "fs/promises";
 import path from "path";
+import { compressPlainSqlBackups, isBackupArchiveName } from "../services/backupArchive";
 import { logBootPhase } from "./bootPhase";
 import { addShutdownHook } from "./shutdownHooks";
 
@@ -190,8 +191,14 @@ function stamp(now: Date): string {
   return iso;
 }
 
+/** Custom-format archive. Level 9 is higher than PostgreSQL's default of 6. `pg_restore` reads either. */
+export function pgDumpArgs(outFile: string, databaseUrl: string): string[] {
+  return ["--format=custom", "--compress=9", `--file=${outFile}`, databaseUrl];
+}
+
 export async function pruneBootDumps(backupDir: string, keep = BOOT_BACKUP_KEEP): Promise<void> {
-  const names = (await readdir(backupDir)).filter((name) => name.startsWith("pre-push-") && name.endsWith(".dump"));
+  await compressPlainSqlBackups(backupDir);
+  const names = (await readdir(backupDir)).filter((name) => name.startsWith("pre-push-") && isBackupArchiveName(name));
   const ranked = await Promise.all(names.map(async (name) => {
     const full = path.join(backupDir, name);
     const info = await stat(full);
@@ -252,12 +259,7 @@ export async function runBootSchema(opts?: {
     logBootPhase("pg_dump_start");
     const dumpStarted = Date.now();
     console.log("[Startup] Taking pre-migration pg_dump...");
-    const dump = await run(spawnImpl, "pg_dump", [
-      "--format=custom",
-      "--compress=6",
-      `--file=${dumpFile}`,
-      databaseUrl,
-    ], dumpTimeoutMs);
+    const dump = await run(spawnImpl, "pg_dump", pgDumpArgs(dumpFile, databaseUrl), dumpTimeoutMs);
     logBootPhase("pg_dump_end", { ms: Date.now() - dumpStarted, code: dump.code, timedOut: dump.timedOut });
     if (dump.timedOut) {
       console.error(`[Startup] WARNING: pg_dump timed out after ${dumpTimeoutMs / 1000}s — killed it and SKIPPING schema push. App boots on existing schema.`);
@@ -270,6 +272,12 @@ export async function runBootSchema(opts?: {
       return { pushed: false, dumpFile: null, dumped: true };
     }
     await pruneBootDumps(backupDir);
+    const { backupBucketConfig, offloadBackupFile } = await import("../services/backupOffload");
+    if (dumpFile && backupBucketConfig()) {
+      void offloadBackupFile(dumpFile, backupDir).catch((err) => {
+        console.error("[Startup] backup bucket offload failed:", err instanceof Error ? err.message : err);
+      });
+    }
   } else {
     logBootPhase("pg_dump_skipped", { reason: "schema_hash_unchanged" });
     console.log("[Startup] Schema hash matches the last successful push — skipping pg_dump.");

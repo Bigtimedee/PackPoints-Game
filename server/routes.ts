@@ -5152,7 +5152,7 @@ export async function registerRoutes(
   app.get("/api/admin/backups/:name/download", isAuthenticated, requireAdmin, async (req, res) => {
     try {
       const { name } = req.params;
-      if (!/^[\w.-]+\.dump$/.test(name) || name.includes("..")) {
+      if (!/^[\w.-]+\.(?:dump|sql\.gz|sql)$/.test(name) || name.includes("..")) {
         return res.status(400).json({ error: "Invalid backup name" });
       }
       const { bootBackupDir } = await import("./startup/bootSchema");
