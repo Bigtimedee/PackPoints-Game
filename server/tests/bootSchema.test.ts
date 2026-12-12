@@ -67,6 +67,7 @@ describe("boot schema", () => {
     expect(result.pushed).toBe(true);
     expect(ok.calls[0][0]).toBe("pg_dump");
     expect(ok.calls[0]).toContain("--format=custom");
+    expect(ok.calls[0]).toContain("--compress=9");
     expect(ok.calls[1]).toEqual(["npx", "drizzle-kit", "push", "--force"]);
     expect((await readdir(dir)).some((name) => name.startsWith("pre-push-"))).toBe(true);
 

@@ -5,7 +5,7 @@ import os from "os";
 import path from "path";
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
 import {
-  classifyRootFile, evictToTarget, isEnospc, janitorStatus, listCandidates,
+  classifyRootFile, evictToTarget, formatVolumeBreakdown, isEnospc, janitorStatus, listCandidates, summarizeVolumeFolders,
   resetJanitorForTests, runJanitor, setProtectedLoaderForTests, volumeBreakdown,
   volumeWritesPaused, writeWithEnospcRetry, type VolumeUsage,
 } from "../storage/volumeJanitor";
@@ -135,13 +135,13 @@ describe("volume janitor", () => {
     }
   });
 
-  it("prunes backup dumps before masks at 81% and never drops the daily floor", async () => {
-    put(".db-backups/pre-push-old-a.dump", 30, 1000);
-    put(".db-backups/pre-push-old-b.dump", 30, 900);
-    put(".db-backups/pre-push-new-a.dump", 30, 20);
-    put(".db-backups/pre-push-new-b.dump", 30, 10);
-    put(".db-backups/daily-old.dump", 5, 800);
-    for (let i = 1; i <= 7; i++) put(`.db-backups/daily-keep-${i}.dump`, 5, 700 - i * 50);
+  it("prunes backup dumps before masks at 81% and keeps three daily plus one pre-push", async () => {
+    put(".db-backups/pre-push-old-a.dump", 10, 1000);
+    put(".db-backups/pre-push-old-b.dump", 10, 900);
+    put(".db-backups/pre-push-new-a.dump", 10, 20);
+    put(".db-backups/pre-push-new-b.dump", 10, 10);
+    put(".db-backups/daily-old.dump", 10, 800);
+    for (let i = 1; i <= 7; i++) put(`.db-backups/daily-keep-${i}.dump`, 10, 700 - i * 50);
     put(`orphan_${CURRENT_MASK_VERSION}.jpg`, 80, 5000);
     put(`live_${CURRENT_MASK_VERSION}.jpg`, 400, 99999);
     const order: string[] = [];
@@ -150,7 +150,7 @@ describe("volume janitor", () => {
       setProtectedLoaderForTests(async () => new Set(["live"]));
       const result = await runJanitor("pressure", {
         root,
-        usage: fakeUsage(170),
+        usage: fakeUsage(210),
         unlink: async (file) => {
           order.push(path.basename(file));
           await fs.promises.unlink(file);
@@ -165,15 +165,48 @@ describe("volume janitor", () => {
       expect(fs.existsSync(path.join(root, `orphan_${CURRENT_MASK_VERSION}.jpg`))).toBe(false);
       expect(fs.existsSync(path.join(root, ".db-backups/pre-push-old-a.dump"))).toBe(false);
       expect(fs.existsSync(path.join(root, ".db-backups/pre-push-old-b.dump"))).toBe(false);
-      expect(fs.existsSync(path.join(root, ".db-backups/pre-push-new-a.dump"))).toBe(true);
+      expect(fs.existsSync(path.join(root, ".db-backups/pre-push-new-a.dump"))).toBe(false);
       expect(fs.existsSync(path.join(root, ".db-backups/pre-push-new-b.dump"))).toBe(true);
       expect(fs.existsSync(path.join(root, ".db-backups/daily-old.dump"))).toBe(false);
-      for (let i = 1; i <= 7; i++) {
+      for (let i = 1; i <= 4; i++) {
+        expect(fs.existsSync(path.join(root, `.db-backups/daily-keep-${i}.dump`)), `daily-keep-${i}`).toBe(false);
+      }
+      for (let i = 5; i <= 7; i++) {
         expect(fs.existsSync(path.join(root, `.db-backups/daily-keep-${i}.dump`)), `daily-keep-${i}`).toBe(true);
       }
       expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();
+    }
+  });
+
+  it("logs folder megabytes when the volume is above 80%", async () => {
+    put(".db-backups/daily-1.dump", 1024 * 1024);
+    put(".lifecycle-source/src.bin", 2 * 1024 * 1024);
+    put("generated/share/2026-10-01/a.png", 512 * 1024);
+    put("generated/other/x.bin", 100);
+    put(`card_${CURRENT_MASK_VERSION}.jpg`, 1024 * 1024);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const folders = await summarizeVolumeFolders(root);
+      expect(formatVolumeBreakdown(85, folders)).toBe(
+        "[VolumeJanitor] volume_breakdown usedPct=85 .db-backups=1.0MB live_masks=1.0MB .lifecycle-source=2.0MB generated/share=0.5MB other=0.0MB",
+      );
+      await evictToTarget({
+        root,
+        targetPct: 10,
+        now: NOW,
+        usage: async () => ({ totalBytes: 100, usedBytes: 85, freeBytes: 15, usedPct: 85 }),
+        protectedCardIds: new Set(["card"]),
+      });
+      const line = log.mock.calls.map((call) => String(call[0])).find((text) => text.includes("volume_breakdown"));
+      expect(line).toContain(".db-backups=1.0MB");
+      expect(line).toContain("live_masks=1.0MB");
+      expect(line).toContain(".lifecycle-source=2.0MB");
+      expect(line).toContain("generated/share=0.5MB");
+      expect(line).toContain("other=0.0MB");
+    } finally {
+      log.mockRestore();
     }
   });
 
