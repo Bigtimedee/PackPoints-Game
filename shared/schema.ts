@@ -1608,14 +1608,14 @@ export const STREAK_FREEZE_COST_PACKPTS = 500;
 // ============================================
 
 // Identity provider types
-export const identityProviders = ["local", "workos"] as const;
+export const identityProviders = ["local", "workos", "google", "apple"] as const;
 export type IdentityProvider = typeof identityProviders[number];
 
 // User identities - links provider accounts to PackPoints users
 export const userIdentities = pgTable("user_identities", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id),
-  provider: varchar("provider", { length: 20 }).notNull(), // local, workos
+  provider: varchar("provider", { length: 20 }).notNull(), // local, workos, google, apple
   providerUserId: varchar("provider_user_id", { length: 255 }).notNull(), // external ID from provider
   email: varchar("email", { length: 255 }), // email as reported by provider
   emailVerified: boolean("email_verified").notNull().default(false),
@@ -1623,7 +1623,7 @@ export const userIdentities = pgTable("user_identities", {
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
   index("idx_user_identities_user").on(table.userId),
-  index("idx_user_identities_provider_id").on(table.provider, table.providerUserId),
+  uniqueIndex("uq_user_identities_provider_user").on(table.provider, table.providerUserId),
   index("idx_user_identities_email").on(table.email),
 ]);
 

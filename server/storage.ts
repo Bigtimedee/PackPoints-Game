@@ -75,7 +75,7 @@ export interface IStorage {
   updateUserStats(id: string, stats: { pointsEarned: number; correctAnswers: number; totalAnswers: number }): Promise<User | undefined>;
   
   createLocalUser(username: string, email: string, password: string, growth?: import("./services/growthStage1").GrowthSignupAttach | null): Promise<User>;
-  createWorkosUser(data: { workosUserId: string; email?: string; firstName?: string; lastName?: string; profileImageUrl?: string; username: string; oauthProvider?: "google" | "apple" | "workos" }, growth?: import("./services/growthStage1").GrowthSignupAttach | null): Promise<User>;
+  createWorkosUser(data: { workosUserId?: string | null; email?: string; firstName?: string; lastName?: string; profileImageUrl?: string; username: string; oauthProvider?: "google" | "apple" | "workos" }, growth?: import("./services/growthStage1").GrowthSignupAttach | null): Promise<User>;
   linkWorkosUser(userId: string, workosUserId: string): Promise<void>;
   setOauthProviderIfEmpty(userId: string, oauthProvider: "google" | "apple" | "workos"): Promise<void>;
   validateLocalCredentials(usernameOrEmail: string, password: string): Promise<{ user: User | null; branch: "ok" | "no_user" | "ambiguous_identity" | PasswordVerifyBranch }>;
@@ -421,7 +421,7 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  async createWorkosUser(data: { workosUserId: string; email?: string; firstName?: string; lastName?: string; profileImageUrl?: string; username: string; oauthProvider?: "google" | "apple" | "workos" }, growth?: import("./services/growthStage1").GrowthSignupAttach | null): Promise<User> {
+  async createWorkosUser(data: { workosUserId?: string | null; email?: string; firstName?: string; lastName?: string; profileImageUrl?: string; username: string; oauthProvider?: "google" | "apple" | "workos" }, growth?: import("./services/growthStage1").GrowthSignupAttach | null): Promise<User> {
     const { normalizeEmail } = await import("./services/accessService");
     const { insertSignupForNewUser } = await import("./services/growthStage1");
 
@@ -433,7 +433,7 @@ export class DatabaseStorage implements IStorage {
         firstName: data.firstName || data.username,
         lastName: data.lastName,
         profileImageUrl: data.profileImageUrl,
-        workosUserId: data.workosUserId,
+        workosUserId: data.workosUserId || null,
         oauthProvider: data.oauthProvider,
         status: "ACTIVE",
         activatedAt: new Date(),
