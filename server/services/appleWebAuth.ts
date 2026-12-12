@@ -5,10 +5,13 @@ import { finishDirectOauth, productionIdentityStore } from "./directOauthLogin";
 import { resolveDirectIdentity, type WorkosIdpIdentity } from "./directOauthResolve";
 import {
   appleRedirectUri,
+  appleStateHash,
+  appleStateMatches,
   clearAppleOauthCookie,
   consumeOauthTicket,
   directAppleEnabled,
   issueOauthTicket,
+  loadOauthTicket,
   readAppleOauthCookie,
   safeAuthReturnTo,
   setAppleOauthCookie,
@@ -28,9 +31,14 @@ export type AppleIdClaims = {
 };
 
 let verifyForTests: ((idToken: string, nonce: string) => Promise<AppleIdClaims>) | null = null;
+let finishForTests: ((req: Request, res: Response) => Promise<void> | void) | null = null;
 
 export function setAppleIdTokenVerifierForTests(fn: ((idToken: string, nonce: string) => Promise<AppleIdClaims>) | null): void {
   verifyForTests = fn;
+}
+
+export function setAppleFinishForTests(fn: ((req: Request, res: Response) => Promise<void> | void) | null): void {
+  finishForTests = fn;
 }
 
 async function verifyAppleIdToken(idToken: string, nonce: string): Promise<AppleIdClaims> {
@@ -97,7 +105,6 @@ export function registerAppleWebAuth(app: Express): void {
 
   app.post("/api/auth/apple/callback", async (req: Request, res: Response) => {
     const cookie = readAppleOauthCookie(req);
-    clearAppleOauthCookie(res);
     const state = typeof req.body?.state === "string" ? req.body.state : "";
     const idToken = typeof req.body?.id_token === "string" ? req.body.id_token : "";
     if (!cookie || !state || cookie.state !== state || !idToken) {
@@ -122,7 +129,8 @@ export function registerAppleWebAuth(app: Express): void {
       const result = await resolveDirectIdentity(profile, productionIdentityStore(workosIdentities));
       const ticket = issueOauthTicket(result.kind === "login"
         ? { kind: "login", userId: result.userId, created: result.created, returnTo: cookie.returnTo, provider: "apple", providerUserId: claims.sub, email: profile.email }
-        : { kind: "link", userIds: result.userIds, returnTo: cookie.returnTo, provider: "apple", providerUserId: claims.sub, email: profile.email });
+        : { kind: "link", userIds: result.userIds, returnTo: cookie.returnTo, provider: "apple", providerUserId: claims.sub, email: profile.email },
+        appleStateHash(cookie.state));
       res.redirect(303, `/api/auth/apple/finish?ticket=${encodeURIComponent(ticket)}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
@@ -134,9 +142,20 @@ export function registerAppleWebAuth(app: Express): void {
 
   app.get("/api/auth/apple/finish", async (req: Request, res: Response) => {
     const id = typeof req.query.ticket === "string" ? req.query.ticket : "";
-    const ticket = id ? consumeOauthTicket(id) : null;
+    const loaded = id ? loadOauthTicket(id) : null;
+    const cookie = readAppleOauthCookie(req);
+    if (!loaded || !cookie || !appleStateMatches(cookie.state, loaded.stateHash)) {
+      res.redirect(`/auth-error?reason=${loaded ? "state_mismatch" : "ticket"}`);
+      return;
+    }
+    clearAppleOauthCookie(res);
+    const ticket = consumeOauthTicket(id);
     if (!ticket) {
       res.redirect("/auth-error?reason=ticket");
+      return;
+    }
+    if (finishForTests) {
+      await finishForTests(req, res);
       return;
     }
     const profile = {

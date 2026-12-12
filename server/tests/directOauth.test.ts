@@ -2,7 +2,7 @@ import express from "express";
 import { createServer } from "http";
 import type { AddressInfo } from "net";
 import { afterEach, describe, expect, it } from "vitest";
-import { registerAppleWebAuth, setAppleIdTokenVerifierForTests } from "../services/appleWebAuth";
+import { registerAppleWebAuth, setAppleFinishForTests, setAppleIdTokenVerifierForTests } from "../services/appleWebAuth";
 import { registerGoogleWebAuth } from "../services/googleWebAuth";
 import {
   resolveDirectIdentity,
@@ -11,9 +11,12 @@ import {
 } from "../services/directOauthResolve";
 import {
   APPLE_OAUTH_COOKIE,
+  appleStateHash,
   consumeOauthTicket,
   issueOauthTicket,
+  oauthTicketCountForTests,
   resetOauthTicketsForTests,
+  safeAuthReturnTo,
   sealAppleOauthCookie,
 } from "../services/oauthHandoff";
 
@@ -53,6 +56,7 @@ function restoreEnv(): void {
     else process.env[key] = value;
   }
   setAppleIdTokenVerifierForTests(null);
+  setAppleFinishForTests(null);
   resetOauthTicketsForTests();
 }
 
@@ -174,6 +178,37 @@ describe("direct identity resolution", () => {
     }, relay);
     expect(created).toEqual({ kind: "login", userId: "new-1", created: true });
   });
+
+  it("stores no email when the provider has not verified it", async () => {
+    const createdInputs: { email: string | null; emailNormalized: string | null }[] = [];
+    const books = store({
+      createUser: async (input) => {
+        createdInputs.push({ email: input.email, emailNormalized: input.emailNormalized });
+        return { id: "new-unverified" };
+      },
+    });
+    const result = await resolveDirectIdentity(google({ email: "victim@example.com", emailVerified: false }), books);
+    expect(result).toEqual({ kind: "login", userId: "new-unverified", created: true });
+    expect(createdInputs).toEqual([{ email: null, emailNormalized: null }]);
+  });
+
+  it("turns a users.email unique conflict into the link challenge", async () => {
+    let lookups = 0;
+    const books = store({
+      findUsersByEmail: async () => {
+        lookups += 1;
+        return lookups === 1 ? [] : [{ id: "legacy-user" }];
+      },
+      createUser: async () => {
+        const error = new Error('duplicate key value violates unique constraint "users_email_unique"');
+        (error as Error & { code: string }).code = "23505";
+        throw error;
+      },
+    });
+    const result = await resolveDirectIdentity(google(), books);
+    expect(result).toEqual({ kind: "link", userIds: ["legacy-user"] });
+    expect(books.created).toEqual([]);
+  });
 });
 
 describe("Apple form_post handoff", () => {
@@ -233,5 +268,76 @@ describe("Apple form_post handoff", () => {
     } finally {
       await live.close();
     }
+  });
+
+  it("rejects finish without the Apple state cookie, then accepts the matching cookie and clears it", async () => {
+    saveEnv();
+    const finished: string[] = [];
+    setAppleFinishForTests((_req, res) => {
+      finished.push("ok");
+      res.redirect("/auth/success");
+    });
+    const app = express();
+    registerAppleWebAuth(app);
+    const live = await listen(app);
+    try {
+      const state = "state-finish";
+      const sealed = sealAppleOauthCookie({ state, nonce: "nonce-ok", returnTo: null, signupSurface: null });
+      const ticket = issueOauthTicket({
+        kind: "login",
+        userId: "user-1",
+        created: false,
+        returnTo: null,
+        provider: "apple",
+        providerUserId: "apple-sub",
+        email: null,
+      }, appleStateHash(state));
+      const denied = await fetch(`${live.base}/api/auth/apple/finish?ticket=${ticket}`, { redirect: "manual" });
+      expect(denied.status).toBe(302);
+      expect(denied.headers.get("location")).toBe("/auth-error?reason=state_mismatch");
+      expect(denied.headers.get("set-cookie")).toBeNull();
+      expect(finished).toEqual([]);
+
+      const accepted = await fetch(`${live.base}/api/auth/apple/finish?ticket=${ticket}`, {
+        redirect: "manual",
+        headers: { cookie: `${APPLE_OAUTH_COOKIE}=${sealed}` },
+      });
+      expect(accepted.status).toBe(302);
+      expect(accepted.headers.get("location")).toBe("/auth/success");
+      expect(finished).toEqual(["ok"]);
+      const cleared = accepted.headers.get("set-cookie") || "";
+      expect(cleared).toContain(APPLE_OAUTH_COOKIE);
+      expect(cleared.toLowerCase()).toContain("expires=");
+
+      const replay = await fetch(`${live.base}/api/auth/apple/finish?ticket=${ticket}`, {
+        redirect: "manual",
+        headers: { cookie: `${APPLE_OAUTH_COOKIE}=${sealed}` },
+      });
+      expect(replay.headers.get("location")).toBe("/auth-error?reason=ticket");
+    } finally {
+      await live.close();
+    }
+  });
+});
+
+describe("oauth handoff hygiene", () => {
+  afterEach(restoreEnv);
+
+  it("rejects a tab in returnTo and drops expired tickets when another ticket is issued", () => {
+    saveEnv();
+    expect(safeAuthReturnTo("/play\tsets")).toBeNull();
+    expect(safeAuthReturnTo("/play")).toBe("/play");
+    const login = {
+      kind: "login" as const,
+      userId: "user-1",
+      created: false,
+      returnTo: null,
+      provider: "apple" as const,
+      providerUserId: "sub",
+      email: null,
+    };
+    issueOauthTicket(login, null, 0);
+    issueOauthTicket(login, null, 70_000);
+    expect(oauthTicketCountForTests()).toBe(1);
   });
 });

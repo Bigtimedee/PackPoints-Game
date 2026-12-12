@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { appleUsers, userIdentities, users, type IdentityProvider } from "@shared/schema";
 import { db } from "../db";
 import { identityService } from "./identityService";
@@ -23,6 +23,15 @@ import { recordFunnelEvent } from "./funnel";
 import { signupFunnelPath } from "./signupFunnel";
 import * as accessService from "./accessService";
 
+function emailOccupied(emailNormalized: string, rawEmailLower?: string | null) {
+  const legacyValues = [emailNormalized];
+  if (rawEmailLower && rawEmailLower !== emailNormalized) legacyValues.push(rawEmailLower);
+  return or(
+    eq(users.emailNormalized, emailNormalized),
+    ...legacyValues.map((value) => and(isNull(users.emailNormalized), sql`lower(${users.email}) = ${value}`)),
+  );
+}
+
 export function productionIdentityStore(fetchWorkosIdentities: (workosUserId: string) => Promise<WorkosIdpIdentity[]>): DirectIdentityStore {
   return {
     async findIdentity(provider, providerUserId) {
@@ -39,15 +48,15 @@ export function productionIdentityStore(fetchWorkosIdentities: (workosUserId: st
     async insertIdentity(input) {
       await identityService.createIdentity(input.userId, input.provider, input.providerUserId, input.email, input.emailVerified);
     },
-    async findWorkosUsersByEmail(emailNormalized) {
+    async findWorkosUsersByEmail(emailNormalized, rawEmailLower) {
       return db.select({ id: users.id, workosUserId: users.workosUserId }).from(users).where(and(
-        eq(users.emailNormalized, emailNormalized),
         isNotNull(users.workosUserId),
+        emailOccupied(emailNormalized, rawEmailLower),
       )).then((rows) => rows.flatMap((row) => row.workosUserId ? [{ id: row.id, workosUserId: row.workosUserId }] : []));
     },
     fetchWorkosIdentities,
-    async findUsersByEmail(emailNormalized) {
-      return db.select({ id: users.id }).from(users).where(eq(users.emailNormalized, emailNormalized));
+    async findUsersByEmail(emailNormalized, rawEmailLower) {
+      return db.select({ id: users.id }).from(users).where(emailOccupied(emailNormalized, rawEmailLower));
     },
     async createUser(input) {
       const base = (input.email?.split("@")[0] || `${input.provider}_user`).replace(/[^A-Za-z0-9_]/g, "").slice(0, 24) || `${input.provider}_user`;

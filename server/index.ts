@@ -251,10 +251,14 @@ app.use((req, res, next) => {
   try {
     const { ensureOauthProviderColumn } = await import("./startup/ensureOauthProviderColumn");
     await ensureOauthProviderColumn();
+  } catch (err) {
+    console.error("[Startup] oauth_provider column ensure failed:", err instanceof Error ? err.message : err);
+  }
+  try {
     const { ensureUserIdentityUnique } = await import("./startup/ensureUserIdentityUnique");
     await ensureUserIdentityUnique();
   } catch (err) {
-    console.error("[Startup] oauth_provider column ensure failed:", err instanceof Error ? err.message : err);
+    console.error("[Startup] user_identities unique index ensure failed:", err instanceof Error ? err.message : err);
   }
   if (process.env.NODE_ENV === "production" && process.env.PACKPTS_SKIP_BOOT_SCHEMA !== "1") {
     try {

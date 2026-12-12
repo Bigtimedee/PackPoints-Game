@@ -26,9 +26,9 @@ export type DirectIdentityStore = {
     email: string | null;
     emailVerified: boolean;
   }): Promise<void>;
-  findWorkosUsersByEmail(emailNormalized: string): Promise<{ id: string; workosUserId: string }[]>;
+  findWorkosUsersByEmail(emailNormalized: string, rawEmailLower?: string | null): Promise<{ id: string; workosUserId: string }[]>;
   fetchWorkosIdentities(workosUserId: string): Promise<WorkosIdpIdentity[]>;
-  findUsersByEmail(emailNormalized: string): Promise<{ id: string }[]>;
+  findUsersByEmail(emailNormalized: string, rawEmailLower?: string | null): Promise<{ id: string }[]>;
   createUser(input: {
     provider: DirectProvider;
     email: string | null;
@@ -60,6 +60,14 @@ export function normalizedOauthEmail(email: string | null | undefined): string |
   return normalizeEmail(trimmed);
 }
 
+function isUsersEmailConflict(error: unknown): boolean {
+  const bag = error as { code?: string; constraint?: string; cause?: { code?: string; constraint?: string }; message?: string };
+  const code = bag.code || bag.cause?.code;
+  const constraint = `${bag.constraint || ""} ${bag.cause?.constraint || ""} ${bag.message || ""}`.toLowerCase();
+  if (code !== "23505" && !constraint.includes("23505")) return false;
+  return constraint.includes("email");
+}
+
 function workosIdpMatches(provider: DirectProvider, sub: string, identities: readonly WorkosIdpIdentity[]): boolean {
   const expected = WORKOS_PROVIDER[provider];
   return identities.some((row) => row.provider === expected && row.idpId === sub);
@@ -73,6 +81,7 @@ export async function resolveDirectIdentity(profile: DirectProfile, store: Direc
   const sub = profile.sub.trim();
   const verified = emailIsVerified(profile.emailVerified);
   const emailNormalized = normalizedOauthEmail(profile.email);
+  const rawLower = profile.email?.trim().toLowerCase() || null;
   const relay = isAppleRelayEmail(emailNormalized);
 
   const existing = await store.findIdentity(profile.provider, sub);
@@ -93,7 +102,7 @@ export async function resolveDirectIdentity(profile: DirectProfile, store: Direc
   }
 
   if (verified && emailNormalized) {
-    const workosUsers = await store.findWorkosUsersByEmail(emailNormalized);
+    const workosUsers = await store.findWorkosUsersByEmail(emailNormalized, rawLower);
     const linked: string[] = [];
     for (const candidate of workosUsers) {
       const identities = await store.fetchWorkosIdentities(candidate.workosUserId);
@@ -113,22 +122,33 @@ export async function resolveDirectIdentity(profile: DirectProfile, store: Direc
   }
 
   if (emailNormalized && !relay) {
-    const locals = await store.findUsersByEmail(emailNormalized);
+    const locals = await store.findUsersByEmail(emailNormalized, rawLower);
     if (locals.length > 0) return { kind: "link", userIds: locals.map((row) => row.id) };
   }
 
-  const created = await store.createUser({
-    provider: profile.provider,
-    email: profile.email?.trim() || null,
-    emailNormalized,
-    firstName: profile.firstName ?? null,
-    lastName: profile.lastName ?? null,
-  });
+  const storedEmail = verified ? (profile.email?.trim() || null) : null;
+  const storedNormalized = verified ? emailNormalized : null;
+  let created: { id: string };
+  try {
+    created = await store.createUser({
+      provider: profile.provider,
+      email: storedEmail,
+      emailNormalized: storedNormalized,
+      firstName: profile.firstName ?? null,
+      lastName: profile.lastName ?? null,
+    });
+  } catch (error) {
+    if (storedEmail && emailNormalized && !relay && isUsersEmailConflict(error)) {
+      const collided = await store.findUsersByEmail(emailNormalized, rawLower);
+      if (collided.length > 0) return { kind: "link", userIds: collided.map((row) => row.id) };
+    }
+    throw error;
+  }
   await store.insertIdentity({
     userId: created.id,
     provider: profile.provider,
     providerUserId: sub,
-    email: emailNormalized,
+    email: storedNormalized,
     emailVerified: verified,
   });
   return { kind: "login", userId: created.id, created: true };

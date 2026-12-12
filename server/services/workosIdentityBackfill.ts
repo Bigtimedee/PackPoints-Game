@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { userIdentities, users } from "@shared/schema";
 import { db } from "../db";
 import type { WorkosIdpIdentity } from "./directOauthResolve";
@@ -9,6 +9,8 @@ export type WorkosBackfillResult = {
   alreadyLinked: number;
   noProviderIdentity: number;
   errors: number;
+  limit: number;
+  offset: number;
 };
 
 const PROVIDER = { GoogleOAuth: "google", AppleOAuth: "apple" } as const;
@@ -19,11 +21,20 @@ function sleep(ms: number): Promise<void> {
 
 export async function backfillWorkosIdentities(input: {
   dryRun?: boolean;
+  limit?: number;
+  offset?: number;
   fetchIdentities: (workosUserId: string) => Promise<WorkosIdpIdentity[]>;
   pauseMs?: number;
 } ): Promise<WorkosBackfillResult> {
-  const rows = await db.select({ id: users.id, workosUserId: users.workosUserId }).from(users).where(isNotNull(users.workosUserId));
-  const result: WorkosBackfillResult = { scanned: 0, linked: 0, alreadyLinked: 0, noProviderIdentity: 0, errors: 0 };
+  const dryRun = input.dryRun !== false;
+  const limit = input.limit ?? 200;
+  const offset = input.offset ?? 0;
+  const rows = await db.select({ id: users.id, workosUserId: users.workosUserId }).from(users)
+    .where(isNotNull(users.workosUserId))
+    .orderBy(asc(users.id))
+    .limit(limit)
+    .offset(offset);
+  const result: WorkosBackfillResult = { scanned: 0, linked: 0, alreadyLinked: 0, noProviderIdentity: 0, errors: 0, limit, offset };
   for (const row of rows) {
     if (!row.workosUserId) continue;
     result.scanned += 1;
@@ -51,15 +62,18 @@ export async function backfillWorkosIdentities(input: {
         result.alreadyLinked += 1;
         continue;
       }
-      if (!input.dryRun) {
-        await db.insert(userIdentities).values({
-          userId: row.id,
-          provider,
-          providerUserId: item.idpId,
-          emailVerified: true,
-        });
+      if (dryRun) {
+        result.linked += 1;
+        continue;
       }
-      result.linked += 1;
+      const inserted = await db.insert(userIdentities).values({
+        userId: row.id,
+        provider,
+        providerUserId: item.idpId,
+        emailVerified: true,
+      }).onConflictDoNothing().returning({ id: userIdentities.id });
+      if (inserted.length === 0) result.alreadyLinked += 1;
+      else result.linked += 1;
     }
   }
   return result;

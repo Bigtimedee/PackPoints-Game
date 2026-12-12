@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import type { Request, Response } from "express";
 import { funnelToken } from "./signupFunnel";
 
@@ -19,7 +19,7 @@ export type OauthTicket =
   | { kind: "login"; userId: string; created: boolean; returnTo: string | null; provider: DirectProviderName; providerUserId: string; email: string | null }
   | { kind: "link"; userIds: string[]; returnTo: string | null; provider: DirectProviderName; providerUserId: string; email: string | null };
 
-type TicketRow = { ticket: OauthTicket; expiresAt: number };
+type TicketRow = { ticket: OauthTicket; stateHash: Buffer | null; expiresAt: number };
 
 const tickets = new Map<string, TicketRow>();
 
@@ -54,7 +54,7 @@ export function safeAuthReturnTo(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const value = raw.trim();
   if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\") || value.includes("://")) return null;
-  if (/[\r\n\0]/.test(value)) return null;
+  if (/[\r\n\0\t]/.test(value)) return null;
   return value.slice(0, 512);
 }
 
@@ -137,16 +137,51 @@ export function readAppleOauthCookie(req: Request): AppleOauthCookie | null {
 }
 
 export function clearAppleOauthCookie(res: Response): void {
-  res.clearCookie(APPLE_OAUTH_COOKIE, { path: "/api/auth/apple" });
+  const secure = process.env.NODE_ENV === "production";
+  res.clearCookie(APPLE_OAUTH_COOKIE, {
+    httpOnly: true,
+    secure,
+    sameSite: "none",
+    path: "/api/auth/apple",
+  });
 }
 
-export function issueOauthTicket(ticket: OauthTicket, now = Date.now()): string {
+export function appleStateHash(state: string): Buffer {
+  return createHash("sha256").update(state).digest();
+}
+
+export function appleStateMatches(state: string, stateHash: Buffer | null | undefined): boolean {
+  if (!stateHash) return false;
+  const presented = appleStateHash(state);
+  return presented.length === stateHash.length && timingSafeEqual(presented, stateHash);
+}
+
+function sweepExpiredTickets(now: number): void {
+  for (const [id, row] of tickets) {
+    if (row.expiresAt <= now) tickets.delete(id);
+  }
+}
+
+export function oauthTicketCountForTests(): number {
+  return tickets.size;
+}
+
+export function issueOauthTicket(ticket: OauthTicket, stateHash: Buffer | null = null, now = Date.now()): string {
+  sweepExpiredTickets(now);
   const id = randomBytes(24).toString("base64url");
-  tickets.set(id, { ticket, expiresAt: now + TICKET_MS });
+  tickets.set(id, { ticket, stateHash, expiresAt: now + TICKET_MS });
   return id;
 }
 
+export function loadOauthTicket(id: string, now = Date.now()): { ticket: OauthTicket; stateHash: Buffer | null } | null {
+  sweepExpiredTickets(now);
+  const row = tickets.get(id);
+  if (!row) return null;
+  return { ticket: row.ticket, stateHash: row.stateHash };
+}
+
 export function consumeOauthTicket(id: string, now = Date.now()): OauthTicket | null {
+  sweepExpiredTickets(now);
   const row = tickets.get(id);
   tickets.delete(id);
   if (!row || row.expiresAt <= now) return null;

@@ -12,12 +12,20 @@ async function liveIdentities(workosUserId: string): Promise<WorkosIdpIdentity[]
   return rows.map((row) => ({ provider: row.provider, idpId: row.idpId }));
 }
 
+function boundedInt(raw: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(n)));
+}
+
 export function registerWorkosIdentityBackfill(app: Express): void {
   app.post("/api/admin/auth/backfill-workos-identities", isAuthenticated, requireAdmin, async (req: Request, res: Response) => {
     try {
-      const dryRun = req.body?.dryRun === true;
+      const dryRun = req.body?.dryRun !== false;
       const result = await backfillWorkosIdentities({
         dryRun,
+        limit: boundedInt(req.body?.limit, 200, 1, 1000),
+        offset: boundedInt(req.body?.offset, 0, 0, 1_000_000),
         fetchIdentities: liveIdentities,
         pauseMs: 125,
       });
