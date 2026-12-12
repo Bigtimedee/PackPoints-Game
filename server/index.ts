@@ -11,6 +11,9 @@ import { matchService } from "./services/matchService";
 import { setupAuth, registerAuthRoutes } from "./auth";
 import { verifyEmailConfig } from "./services/emailService";
 import { registerWorkosRoutes } from "./services/workosAuth";
+import { registerGoogleWebAuth } from "./services/googleWebAuth";
+import { registerAppleWebAuth } from "./services/appleWebAuth";
+import { registerWorkosIdentityBackfill } from "./routes/adminWorkosIdentityBackfill";
 import { registerTiktokSandboxRoutes } from "./routes/tiktokSandbox.routes";
 import { initializeStripeConnection } from "./stripeClient";
 import { seedPackageGuardrailConfig } from "./services/store/packageGuardrailService";
@@ -128,6 +131,8 @@ app.use(express.urlencoded({ extended: false }));
 app.use((req, res, next) => {
   const isApexAuthPath =
     req.path.startsWith("/api/auth/workos/") ||
+    req.path.startsWith("/api/auth/google/") ||
+    req.path.startsWith("/api/auth/apple/") ||
     req.path.startsWith("/api/auth/tiktok/");
   const skipApi = req.path.startsWith("/api/") && !isApexAuthPath;
   if (
@@ -246,6 +251,8 @@ app.use((req, res, next) => {
   try {
     const { ensureOauthProviderColumn } = await import("./startup/ensureOauthProviderColumn");
     await ensureOauthProviderColumn();
+    const { ensureUserIdentityUnique } = await import("./startup/ensureUserIdentityUnique");
+    await ensureUserIdentityUnique();
   } catch (err) {
     console.error("[Startup] oauth_provider column ensure failed:", err instanceof Error ? err.message : err);
   }
@@ -345,6 +352,9 @@ app.use((req, res, next) => {
   }
   registerAuthRoutes(app);
   registerWorkosRoutes(app);
+  registerGoogleWebAuth(app);
+  registerAppleWebAuth(app);
+  registerWorkosIdentityBackfill(app);
   registerTiktokSandboxRoutes(app);
   
   // Register OpenAPI docs (dev only or when SHOW_API_DOCS=true)

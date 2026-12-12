@@ -5,13 +5,15 @@ import { trackSignupStarted } from "@/lib/signupFunnel";
 type Surface = "auth" | "modal" | "plaque";
 
 /**
- * Primary Google and Apple sign-in. Both go through WorkOS. The word WorkOS
- * is not shown to users.
+ * Google and Apple start on the direct routes. Those routes send the browser
+ * to WorkOS until AUTH_DIRECT_GOOGLE_ENABLED or AUTH_DIRECT_APPLE_ENABLED is
+ * exactly "true" and the provider credentials are set. The word WorkOS is
+ * not shown to users.
  */
 export function SocialAuthButtons({ surface, disabled }: { surface: Surface; disabled?: boolean }) {
-  const start = (method: "google" | "apple", provider: "GoogleOAuth" | "AppleOAuth") => {
+  const start = (method: "google" | "apple") => {
     trackSignupStarted(method, surface);
-    void startWorkosAuth(`/api/auth/workos/start?signupSurface=${surface}&provider=${provider}`);
+    void startWorkosAuth(`/api/auth/${method}/start?signupSurface=${surface}`);
   };
 
   return (
@@ -20,7 +22,7 @@ export function SocialAuthButtons({ surface, disabled }: { surface: Surface; dis
         type="button"
         className="w-full min-h-11"
         disabled={disabled}
-        onClick={() => start("google", "GoogleOAuth")}
+        onClick={() => start("google")}
         data-testid={`button-${surface}-google`}
       >
         Continue with Google
@@ -29,7 +31,7 @@ export function SocialAuthButtons({ surface, disabled }: { surface: Surface; dis
         type="button"
         className="w-full min-h-11"
         disabled={disabled}
-        onClick={() => start("apple", "AppleOAuth")}
+        onClick={() => start("apple")}
         data-testid={`button-${surface}-apple`}
       >
         Continue with Apple
