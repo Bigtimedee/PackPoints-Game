@@ -3,6 +3,8 @@
  * (daily5XPost.ts) from 8 AM CT. From 9:15 AM CT, once per CT day, check that @PlayPackPTS has
  * posted a Daily 5 today; if not, log at error level and email ops so a person
  * can post by hand. Read-only against X. Never posts.
+ * The timer starts only when DAILY5_X_WATCH_ENABLED is exactly "true". The paid
+ * twitter-api-v2 read stays off otherwise. checkDaily5Posted() can still be called directly.
  */
 import { opsAlert } from "./opsAlert";
 
@@ -56,7 +58,16 @@ export async function checkDaily5Posted(now = new Date()): Promise<string> {
   }
 }
 
+/** Off unless DAILY5_X_WATCH_ENABLED is exactly "true". Same shape as daily5XPostEnabled. */
+export function daily5XWatchEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.DAILY5_X_WATCH_ENABLED === "true";
+}
+
 export function startDaily5XWatch(): void {
+  if (!daily5XWatchEnabled()) {
+    console.log("[D5XWatch] disabled (DAILY5_X_WATCH_ENABLED is not true)");
+    return;
+  }
   const timer = setInterval(() => void checkDaily5Posted(), CHECK_EVERY_MS);
   timer.unref();
   console.log("[D5XWatch] started (checks after 9:15 AM CT)");

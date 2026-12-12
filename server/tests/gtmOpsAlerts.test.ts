@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { opsAlert, setOpsAlertSenderForTests, OPS_ALERT_EMAIL } from "../services/opsAlert";
-import { checkDaily5Posted, ctNow, isDaily5Post, setDaily5XFetcherForTests } from "../services/daily5XWatch";
+import { checkDaily5Posted, ctNow, daily5XWatchEnabled, isDaily5Post, setDaily5XFetcherForTests, startDaily5XWatch } from "../services/daily5XWatch";
 
 const sent: { to: string; subject: string }[] = [];
 setOpsAlertSenderForTests(async (o) => { sent.push(o); return true; });
@@ -38,6 +38,25 @@ describe("Daily 5 X watchdog", () => {
   it("helpers", () => {
     expect(ctNow(at("2026-10-14T14:30:00Z")).day).toBe("2026-10-14");
     expect(isDaily5Post("x utm_campaign=d5_20261014", "2026-10-14")).toBe(true);
+  });
+  it("stays off unless DAILY5_X_WATCH_ENABLED is exactly true, and does not start a timer", () => {
+    expect(daily5XWatchEnabled({} as NodeJS.ProcessEnv)).toBe(false);
+    expect(daily5XWatchEnabled({ DAILY5_X_WATCH_ENABLED: "false" } as NodeJS.ProcessEnv)).toBe(false);
+    expect(daily5XWatchEnabled({ DAILY5_X_WATCH_ENABLED: "true" } as NodeJS.ProcessEnv)).toBe(true);
+    const previous = process.env.DAILY5_X_WATCH_ENABLED;
+    delete process.env.DAILY5_X_WATCH_ENABLED;
+    const interval = vi.spyOn(global, "setInterval");
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      startDaily5XWatch();
+      expect(interval).not.toHaveBeenCalled();
+      expect(log.mock.calls.map((call) => String(call[0])).join("\n")).toContain("[D5XWatch] disabled (DAILY5_X_WATCH_ENABLED is not true)");
+    } finally {
+      interval.mockRestore();
+      log.mockRestore();
+      if (previous === undefined) delete process.env.DAILY5_X_WATCH_ENABLED;
+      else process.env.DAILY5_X_WATCH_ENABLED = previous;
+    }
   });
 });
 
