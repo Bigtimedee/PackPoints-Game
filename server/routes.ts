@@ -132,6 +132,7 @@ import { registerIgRoutes } from "./routes/igPublish";
 import { registerImageHostsQaRoute } from "./routes/imageHostsQa";
 import { isThirdPartyPhotoHost, THIRD_PARTY_PHOTO_REASON } from "./services/cards/imageQuality";
 import { registerFunnelQaRoutes } from "./routes/funnelQa";
+import { registerMetricsQaRoutes } from "./routes/metricsQa";
 import { registerFunnelEventRoutes } from "./routes/funnelEvents";
 import { recordFunnelEvent, recordFirstRegisteredDaily5 } from "./services/funnel";
 import { registerPointsValueRoute } from "./routes/pointsValue";
@@ -563,6 +564,7 @@ export async function registerRoutes(
   registerIgRoutes(app);
   registerImageHostsQaRoute(app);
   registerFunnelQaRoutes(app);
+  registerMetricsQaRoutes(app);
   registerFunnelEventRoutes(app);
   registerPointsValueRoute(app);
   registerPointsEventsRoute(app);
