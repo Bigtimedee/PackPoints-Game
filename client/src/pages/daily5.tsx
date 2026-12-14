@@ -1001,7 +1001,7 @@ export default function Daily5Page() {
     const d5Fraction = `${d5Correct}/5`;
     return (
       <div>
-        <div className="container mx-auto px-4 py-8 max-w-2xl">
+        <div className="container mx-auto px-4 pt-8 pb-28 md:pb-8 max-w-2xl">
           {beatMe && !bannerHidden && beatMe.status !== "active" && (
             <BeatMeBanner challenge={beatMe} />
           )}
@@ -1059,16 +1059,24 @@ export default function Daily5Page() {
                 </Link>
               </div>
             )}
-            {finishResult?.rank && finishResult.rank > 0 && (
-              <p className="text-sm text-muted-foreground" data-testid="text-d5-rank">
-                Rank #{finishResult.rank}
-              </p>
-            )}
-            {finishResult?.totalTime && finishResult.totalTime > 0 && (
-              <p className="text-sm text-muted-foreground">
-                Time: {formatDuration(finishResult.totalTime)}
-              </p>
-            )}
+            {(() => {
+              const rank = finishResult?.rank ?? 0;
+              const totalTime = finishResult?.totalTime ?? 0;
+              return (
+                <>
+                  {rank > 0 && (
+                    <p className="text-sm text-muted-foreground" data-testid="text-d5-rank">
+                      Rank #{rank}
+                    </p>
+                  )}
+                  {totalTime > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      Time: {formatDuration(totalTime)}
+                    </p>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           <Daily5AfterScore
