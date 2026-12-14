@@ -4,6 +4,9 @@ import {
   streakRewardConfig,
   streakClaimLog,
   userRiskState,
+  anonPlayers,
+  anonDailyRuns,
+  dailyChallenges,
   DEFAULT_STREAK_SCHEDULE,
   DEFAULT_MILESTONE_BONUSES,
   MAX_DAILY_STREAK_REWARD,
@@ -15,7 +18,7 @@ import { eq, and, lte, gte, isNull, or, desc, sql } from "drizzle-orm";
 import { walletService } from "./walletService";
 import { analyticsService } from "./analyticsService";
 import { getPackptsDayKey, msUntilPackptsMidnight, PACKPTS_DAY_TZ } from "@shared/packptsDay";
-import { mergeDaily5Streak, recordDaily5Streak, liveDaily5StreakDays, type Daily5StreakRecord } from "@shared/daily5Streak";
+import { mergeDaily5Streak, recordDaily5Streak, liveDaily5StreakDays, verifiedGuestStreakDays, type Daily5StreakRecord } from "@shared/daily5Streak";
 
 async function isUserFrozen(userId: string): Promise<boolean> {
   try {
@@ -433,8 +436,25 @@ class StreakService {
     return liveDaily5StreakDays(next, day);
   }
 
+  /**
+   * streak_state.current_days feeds streak point rewards and milestone bonuses, so a client-supplied
+   * guest streak is never trusted. It is capped at the consecutive completed Daily 5 days the server
+   * recorded for guest players this user has claimed (anon_players.claimed_by_user_id).
+   */
+  async verifiedGuestDaily5Days(userId: string, guestDays: number, guestLastDate: string | null): Promise<number> {
+    if (!guestLastDate || guestDays < 1) return 0;
+    const rows = await db
+      .select({ date: dailyChallenges.date })
+      .from(anonDailyRuns)
+      .innerJoin(anonPlayers, eq(anonDailyRuns.anonPlayerId, anonPlayers.id))
+      .innerJoin(dailyChallenges, eq(anonDailyRuns.dailyChallengeId, dailyChallenges.id))
+      .where(and(eq(anonPlayers.claimedByUserId, userId), sql`${anonDailyRuns.completedAt} IS NOT NULL`));
+    return verifiedGuestStreakDays(rows.map((r) => r.date), guestLastDate, guestDays);
+  }
+
   async mergeGuestDaily5Streak(userId: string, guestDays: number, guestLastDate: string | null): Promise<number> {
     const today = getPackptsDayKey();
+    guestDays = await this.verifiedGuestDaily5Days(userId, guestDays, guestLastDate);
     const state = await this.getOrCreateStreakState(userId);
     const server: Daily5StreakRecord = { days: state.currentDays, lastDate: state.lastActiveLocalDate };
     const merged = mergeDaily5Streak(server, { days: guestDays, lastDate: guestLastDate }, today);

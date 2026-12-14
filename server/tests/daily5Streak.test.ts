@@ -3,6 +3,7 @@ import {
   liveDaily5StreakDays,
   mergeDaily5Streak,
   recordDaily5Streak,
+  verifiedGuestStreakDays,
   visibleStreakLabel,
 } from "@shared/daily5Streak";
 import { getPackptsDayKey, msUntilPackptsMidnight, packptsMidnightUtc } from "@shared/packptsDay";
@@ -38,6 +39,21 @@ describe("Daily 5 streak", () => {
     expect(liveDaily5StreakDays({ days: 9, lastDate: "2026-07-01" }, today)).toBe(0);
     expect(visibleStreakLabel(1)).toBeNull();
     expect(visibleStreakLabel(3)).toBe("3-day streak");
+  });
+});
+
+describe("guest streak merge is bounded by server records", () => {
+  const runs = ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-14"];
+  it("never credits more days than the server saw as consecutive completions", () => {
+    expect(verifiedGuestStreakDays(runs, "2026-12-12", 200)).toBe(3);
+    expect(verifiedGuestStreakDays(runs, "2026-12-12", 2)).toBe(2);
+    expect(verifiedGuestStreakDays(runs, "2026-12-14", 200)).toBe(1);
+  });
+  it("credits nothing when the server has no run on the claimed last day or no runs at all", () => {
+    expect(verifiedGuestStreakDays(runs, "2026-12-13", 7)).toBe(0);
+    expect(verifiedGuestStreakDays([], "2026-12-14", 199)).toBe(0);
+    expect(verifiedGuestStreakDays(runs, "not-a-date", 5)).toBe(0);
+    expect(verifiedGuestStreakDays(runs, "2026-12-12", 0)).toBe(0);
   });
 });
 

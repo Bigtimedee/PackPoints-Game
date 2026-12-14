@@ -50,3 +50,19 @@ export function visibleStreakLabel(days: number): string | null {
   if (!Number.isFinite(days) || days < 2) return null;
   return `${Math.floor(days)}-day streak`;
 }
+
+/**
+ * Server-side bound for a guest streak claim: the run of consecutive completed Daily 5 days
+ * ending on `lastDate` that the server itself recorded, never more than `claimedDays`.
+ */
+export function verifiedGuestStreakDays(completedDates: readonly string[], lastDate: string, claimedDays: number): number {
+  if (!isPackptsDayKey(lastDate) || !Number.isFinite(claimedDays) || claimedDays < 1) return 0;
+  const done = new Set(completedDates);
+  let days = 0;
+  let cursor = lastDate;
+  while (days < claimedDays && done.has(cursor)) {
+    days += 1;
+    cursor = addPackptsDays(cursor, -1);
+  }
+  return days;
+}
