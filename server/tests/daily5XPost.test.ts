@@ -1,4 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
+import { createHash } from "crypto";
+import { existsSync, readFileSync } from "fs";
+import path from "path";
 
 vi.mock("../services/opsAlert", () => ({ opsAlert: vi.fn(async () => true) }));
 
@@ -24,6 +27,30 @@ describe("Daily 5 X post copy and assets", async () => {
     expect(() => m.loadApprovedAsset(m.D5_GENERIC_ASSET)).not.toThrow();
     for (const asset of Object.values(m.D5_SET_ASSETS)) expect(() => m.loadApprovedAsset(asset)).not.toThrow();
     expect(() => m.loadApprovedAsset({ ...m.D5_GENERIC_ASSET, sha256: "0".repeat(64) })).toThrow(/asset_not_approved/);
+  });
+  it("every D5_SET_ASSETS file exists on disk with a matching sha256", () => {
+    const dir = path.join(process.cwd(), "server", "assets", "d5-x");
+    const all = [m.D5_GENERIC_ASSET, ...Object.values(m.D5_SET_ASSETS)];
+    expect(Object.keys(m.D5_SET_ASSETS).length).toBeGreaterThanOrEqual(4);
+    for (const asset of all) {
+      const file = path.join(dir, asset.file);
+      expect(existsSync(file), `${asset.file} missing`).toBe(true);
+      expect(createHash("sha256").update(readFileSync(file)).digest("hex")).toBe(asset.sha256);
+    }
+  });
+  it.each([
+    ["3ff8de8d-d6f3-4e3a-bd46-1eadb0c787e4", "1987 Donruss Baseball", "d5-post-1080-B2-1987-donruss-baseball.png", "daily5_1987_donruss_baseball"],
+    ["97456b32-7b68-56fe-971a-1c821e2b09c4", "1990 Topps Baseball", "d5-post-1080-B2-1990-topps-baseball.png", "daily5_1990_topps_baseball"],
+    ["2b77043a-6583-4d79-b59d-d2ab20291a17", "1986 Topps Baseball", "d5-post-1080-B2-1986-topps-baseball.png", "daily5_1986_topps_baseball"],
+  ])("per-set image for %s resolves to its own file and names the set", (setId, setName, file, utm) => {
+    const p = m.buildD5Post("2026-12-15", setId, setName);
+    expect(p.asset.file).toBe(file);
+    expect(p.asset.namesSet).toBe(true);
+    expect(p.named).toBe(true);
+    expect(p.caption).toContain(`Today's Daily 5 is ${setName}.`);
+    expect(p.caption).toContain(`utm_content=${utm}`);
+    expect(p.caption).not.toMatch(/[\u2013\u2014]/);
+    expect(() => m.loadApprovedAsset(p.asset)).not.toThrow();
   });
   it("is off unless DAILY5_X_POST_ENABLED=true", async () => {
     delete process.env.DAILY5_X_POST_ENABLED;
