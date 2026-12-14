@@ -15,6 +15,7 @@ import { eq, and, lte, gte, isNull, or, desc, sql } from "drizzle-orm";
 import { walletService } from "./walletService";
 import { analyticsService } from "./analyticsService";
 import { getPackptsDayKey, msUntilPackptsMidnight, PACKPTS_DAY_TZ } from "@shared/packptsDay";
+import { mergeDaily5Streak, recordDaily5Streak, liveDaily5StreakDays, type Daily5StreakRecord } from "@shared/daily5Streak";
 
 async function isUserFrozen(userId: string): Promise<boolean> {
   try {
@@ -285,11 +286,7 @@ class StreakService {
       if (!lockedState.lastActiveLocalDate) {
         newStreakDays = 1;
       } else if (this.isSameDay(lockedState.lastActiveLocalDate, todayLocal)) {
-        return {
-          success: true,
-          alreadyClaimed: true,
-          streakInfo: await this.getStreakInfo(userId),
-        };
+        newStreakDays = Math.max(1, lockedState.currentDays);
       } else if (this.isConsecutiveDay(lockedState.lastActiveLocalDate, todayLocal)) {
         newStreakDays = lockedState.currentDays + 1;
       } else {
@@ -416,6 +413,55 @@ class StreakService {
         },
       };
     });
+  }
+
+  async recordDaily5Completion(userId: string, day = getPackptsDayKey()): Promise<number> {
+    const state = await this.getOrCreateStreakState(userId);
+    const next = recordDaily5Streak(
+      { days: state.currentDays, lastDate: state.lastActiveLocalDate },
+      day,
+    );
+    if (next.days !== state.currentDays || next.lastDate !== state.lastActiveLocalDate) {
+      await db.update(streakState).set({
+        currentDays: next.days,
+        longestDays: sql`GREATEST(${streakState.longestDays}, ${next.days})`,
+        lastActiveLocalDate: next.lastDate,
+        status: "active",
+        updatedAt: new Date(),
+      }).where(eq(streakState.userId, userId));
+    }
+    return liveDaily5StreakDays(next, day);
+  }
+
+  async mergeGuestDaily5Streak(userId: string, guestDays: number, guestLastDate: string | null): Promise<number> {
+    const today = getPackptsDayKey();
+    const state = await this.getOrCreateStreakState(userId);
+    const server: Daily5StreakRecord = { days: state.currentDays, lastDate: state.lastActiveLocalDate };
+    const merged = mergeDaily5Streak(server, { days: guestDays, lastDate: guestLastDate }, today);
+    if (merged.days > 0 && merged.lastDate && (merged.days !== state.currentDays || merged.lastDate !== state.lastActiveLocalDate)) {
+      await db.update(streakState).set({
+        currentDays: merged.days,
+        longestDays: sql`GREATEST(${streakState.longestDays}, ${merged.days})`,
+        lastActiveLocalDate: merged.lastDate,
+        status: "active",
+        updatedAt: new Date(),
+      }).where(eq(streakState.userId, userId));
+    }
+    return liveDaily5StreakDays(
+      merged.days > 0 ? merged : server,
+      today,
+    );
+  }
+
+  async liveDaily5Streak(userId: string): Promise<number> {
+    const [row] = await db.select({
+      currentDays: streakState.currentDays,
+      lastActiveLocalDate: streakState.lastActiveLocalDate,
+    }).from(streakState).where(eq(streakState.userId, userId)).limit(1);
+    return liveDaily5StreakDays({
+      days: row?.currentDays ?? 0,
+      lastDate: row?.lastActiveLocalDate ?? null,
+    }, getPackptsDayKey());
   }
 
   async grantStreakFreeze(userId: string, count: number = 1): Promise<StreakState> {

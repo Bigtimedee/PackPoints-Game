@@ -35,6 +35,8 @@ interface ShareAssetCardProps {
   onImageUrl?: (url: string | undefined) => void;
   /** Masked `/api/play/m/` URLs already on the client, in session order. Score cards only. */
   maskedCardUrls?: readonly (string | null | undefined)[];
+  /** Shown in the share text and only when it is at least 2. The score image uses the same rule. */
+  streakDays?: number;
 }
 
 const GENERATE_WAIT_MS = 8_000;
@@ -130,8 +132,11 @@ export function ShareAssetCard({
   previewOnly = false,
   onImageUrl,
   maskedCardUrls,
+  streakDays = 0,
 }: ShareAssetCardProps) {
   const { toast } = useToast();
+  const streakLabel = streakDays >= 2 ? `${Math.floor(streakDays)}-day streak` : "";
+  const caption = streakLabel ? `${shareText} ${streakLabel}.` : shareText;
   const queryClient = useQueryClient();
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -256,10 +261,10 @@ export function ShareAssetCard({
       toast({ title: "Not ready", description: "Challenge link is still being created.", variant: "destructive" });
       return;
     }
-    const payload = `${shareText}\n\n${url}`;
+    const payload = `${caption}\n\n${url}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: shareTitle, text: shareText, url });
+        await navigator.share({ title: shareTitle, text: caption, url });
         return;
       }
       await navigator.clipboard.writeText(payload);
@@ -304,7 +309,7 @@ export function ShareAssetCard({
       return;
     }
     try {
-      await navigator.clipboard.writeText(`${shareText}\n\n${url}`);
+      await navigator.clipboard.writeText(`${caption}\n\n${url}`);
       toast({ title: "Copied!", description: "Share link copied to clipboard" });
     } catch {
       toast({ title: "Error", description: "Failed to copy to clipboard", variant: "destructive" });
@@ -327,12 +332,12 @@ export function ShareAssetCard({
           await navigator.share({
             files: [file],
             title: shareTitle,
-            text: `${shareText}\n${url}`,
+            text: `${caption}\n${url}`,
           });
           return;
         }
       }
-      await navigator.share({ title: shareTitle, text: shareText, url });
+      await navigator.share({ title: shareTitle, text: caption, url });
     } catch {
       // User cancelled or share failed silently
     }

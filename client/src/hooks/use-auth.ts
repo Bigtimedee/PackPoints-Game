@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@shared/schema";
 import { bindAuthResume } from "@/lib/adminSessionRecovery";
 import { AUTH_USER_QUERY_KEY, authUserQueryFn, clearAuthSession, scheduleAuthResume } from "@/lib/authRead";
+import { syncGuestDaily5Streak } from "@/lib/daily5GuestStreak";
 
 async function logout(): Promise<void> {
   await fetch("/api/auth/local-logout", {
@@ -35,6 +36,11 @@ export function useAuth() {
       void scheduleAuthResume(() => refetch());
     });
   }, [refetch]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    void syncGuestDaily5Streak(user.id);
+  }, [user?.id]);
 
   return {
     user,
