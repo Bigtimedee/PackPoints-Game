@@ -206,11 +206,11 @@ function asCount(value: unknown): number {
   return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
 }
 
-/** Real streak only. Omit when missing or zero — never invent a kit streak. */
+/** Real streak only. One day stays off the card. Never invent a kit streak. */
 export function buildStreakOverlayLabel(streak: unknown): string | undefined {
   const n = asCount(streak);
-  if (n < 1) return undefined;
-  return n === 1 ? "1-day streak" : `${n}-day streak`;
+  if (n < 2) return undefined;
+  return `${n}-day streak`;
 }
 
 function skippedPipSvg(x: number, y: number): string {

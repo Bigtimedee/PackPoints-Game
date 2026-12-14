@@ -1466,10 +1466,11 @@ export async function registerRoutes(
       const userId = req.user?.claims?.sub || req.session?.localUserId;
       const status = await daily5Service.getStatus(userId || undefined);
       const anonGate = await attachAnonDailyStatus(req, res, status, userId || undefined);
+      const streakDays = userId ? await streakService.liveDaily5Streak(userId) : 0;
       const challenge = status.challenge
         ? (({ seed: _dealSeed, ...publicChallenge }) => publicChallenge)(status.challenge)
         : null;
-      res.json({ ...status, challenge, anonGate });
+      res.json({ ...status, challenge, anonGate, streakDays });
     } catch (error) {
       console.error("[Daily5] Error getting status:", error);
       res.status(500).json({ error: "Failed to get Daily 5 status" });
@@ -1595,15 +1596,16 @@ export async function registerRoutes(
       }
 
       let shareImageUrl: string | undefined;
+      let streakDays = 0;
+      try {
+        streakDays = await streakService.recordDaily5Completion(userId);
+      } catch (streakErr) {
+        console.error("[Daily5] streak record failed", streakErr instanceof Error ? streakErr.message : streakErr);
+      }
       try {
         const { onDaily5Finished, awaitScoreCard } = await import("./contentFactory/index");
         const date = getPackptsDayKey();
-        const [streakRow] = await db.select({
-          currentDays: streakState.currentDays,
-        }).from(streakState).where(eq(streakState.userId, userId)).limit(1);
-        const streakDays = streakRow?.currentDays && streakRow.currentDays > 0
-          ? streakRow.currentDays
-          : undefined;
+        const streakForCard = streakDays >= 2 ? streakDays : undefined;
         const cardPromise = onDaily5Finished({
           challengeId: parsed.data.challengeId,
           userId,
@@ -1611,7 +1613,7 @@ export async function registerRoutes(
           correctCount: result.correctCount || 0,
           totalQuestions: 5,
           rank: result.rank,
-          streak: streakDays,
+          streak: streakForCard,
           date,
         }).catch(err => {
           console.error("[ContentFactory] Daily5 background error:", err?.message);
@@ -1623,7 +1625,7 @@ export async function registerRoutes(
         console.error("[ContentFactory] Daily5 import error:", cfErr);
       }
 
-      res.json({ ...result, shareImageUrl });
+      res.json({ ...result, shareImageUrl, streakDays });
     } catch (error: any) {
       console.error("[Daily5] Error finishing challenge:", error);
       res.status(500).json({ error: "Failed to finish Daily 5" });
@@ -3257,6 +3259,24 @@ export async function registerRoutes(
   // ============================================
   // STREAK SYSTEM ENDPOINTS
   // ============================================
+
+  // POST /api/streak/merge-guest - keep the larger of the guest Daily 5 streak and streak_state. No points.
+  app.post("/api/streak/merge-guest", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub || req.session?.localUserId;
+      if (!userId) return res.status(401).json({ error: "Not authenticated" });
+      const days = Number(req.body?.days);
+      const lastDate = typeof req.body?.lastDate === "string" ? req.body.lastDate : "";
+      if (!Number.isInteger(days) || days < 0 || days > 10000 || !/^\d{4}-\d{2}-\d{2}$/.test(lastDate)) {
+        return res.status(400).json({ error: "Invalid streak" });
+      }
+      const currentDays = await streakService.mergeGuestDaily5Streak(userId, days, lastDate);
+      res.json({ currentDays });
+    } catch (error) {
+      console.error("[Streak] guest merge failed", error instanceof Error ? error.message : error);
+      res.status(500).json({ error: "Failed to merge streak" });
+    }
+  });
 
   // GET /api/streak - Get current user's streak info
   app.get("/api/streak", isAuthenticated, async (req: any, res) => {

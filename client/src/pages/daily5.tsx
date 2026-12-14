@@ -43,8 +43,16 @@ import {
 } from "@/lib/daily5Resume";
 import {
   Calendar, Trophy, ArrowLeft, Check, X, Loader2,
-  Play, Award, Crown, Compass
+  Play, Award, Crown, Compass, Flame
 } from "lucide-react";
+import { msUntilPackptsMidnight } from "@shared/packptsDay";
+import { visibleStreakLabel } from "@shared/daily5Streak";
+import {
+  dismissDaily5HomeScreenHint,
+  daily5HomeScreenHintDismissed,
+  recordGuestDaily5Streak,
+  shouldShowDaily5HomeScreenHint,
+} from "@/lib/daily5GuestStreak";
 import { DAILY5_NEXT_PLAY, PLAY_AGAIN_BUTTON_CLASS } from "@/lib/playAgain";
 import { prefetchMaskedPlayCards, prefetchRevealPlayCard } from "@/lib/prefetchPlayCardImages";
 import { gameCardMountKey } from "@/lib/gameCardImageState";
@@ -72,6 +80,7 @@ interface Daily5Status {
   timeUntilStart: number;
   timeUntilEnd: number;
   anonGate?: PublicAnonGate | null;
+  streakDays?: number;
 }
 
 interface Daily5Card {
@@ -100,6 +109,7 @@ interface FinishResult {
   pointsCredited?: number;
   shareImageUrl?: string;
   anonGate?: PublicAnonGate | null;
+  streakDays?: number;
 }
 
 interface LeaderboardEntry {
@@ -119,6 +129,14 @@ function formatTime(ms: number): string {
   const seconds = totalSeconds % 60;
   if (hours > 0) return `${hours}h ${minutes}m`;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+function formatClock(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return [hours, minutes, seconds].map((part) => String(part).padStart(2, "0")).join(":");
 }
 
 function GuestInviteBanner({ line }: { line: string | null }) {
@@ -193,12 +211,13 @@ async function pngFileFromUrl(url: string, filename: string): Promise<File | nul
   }
 }
 
-function ShareResultCard({ correctCount, date, challengeId, shareImageUrl, maskedCardUrls }: {
+function ShareResultCard({ correctCount, date, challengeId, shareImageUrl, maskedCardUrls, streakDays = 0 }: {
   correctCount: number;
   date?: string;
   challengeId?: string;
   shareImageUrl?: string;
   maskedCardUrls?: readonly (string | null | undefined)[];
+  streakDays?: number;
 }) {
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
@@ -346,6 +365,7 @@ function ShareResultCard({ correctCount, date, challengeId, shareImageUrl, maske
           initialImageUrl={shareImageUrl}
           downloadFilename={sessionFilename}
           shareText={shareCaption}
+          streakDays={streakDays}
           previewOnly
           maskedCardUrls={maskedCardUrls}
           onImageUrl={setSessionImageUrl}
@@ -398,7 +418,7 @@ function formatDuration(ms: number): string {
   return `${minutes}:${String(secs).padStart(2, "0")}`;
 }
 
-function CountdownTimer({ targetMs, label }: { targetMs: number; label: string }) {
+function CountdownTimer({ targetMs, label, clock = false, onZero }: { targetMs: number; label: string; clock?: boolean; onZero?: () => void }) {
   const [remaining, setRemaining] = useState(targetMs);
 
   useEffect(() => {
@@ -409,12 +429,103 @@ function CountdownTimer({ targetMs, label }: { targetMs: number; label: string }
     return () => clearInterval(interval);
   }, [targetMs]);
 
+  useEffect(() => {
+    if (remaining <= 0) onZero?.();
+  }, [remaining, onZero]);
+
+  if (clock) {
+    return (
+      <p className="text-center text-sm font-mono" style={{ color: "#8F96A3" }} data-testid="text-d5-next-countdown">
+        {label} {formatClock(remaining)}
+      </p>
+    );
+  }
+
   return (
     <div className="text-center space-y-2">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className="text-3xl font-mono font-bold" data-testid="text-countdown">
         {formatTime(remaining)}
       </p>
+    </div>
+  );
+}
+
+function Daily5Rollover() {
+  const [targetMs] = useState(() => msUntilPackptsMidnight());
+  const [ready, setReady] = useState(targetMs <= 0);
+  if (ready) {
+    return (
+      <Button
+        className="w-full min-h-11"
+        onClick={() => window.location.reload()}
+        data-testid="button-d5-play-today"
+      >
+        Play today's Daily 5
+      </Button>
+    );
+  }
+  return (
+    <CountdownTimer
+      targetMs={targetMs}
+      label="Next Daily 5 in"
+      clock
+      onZero={() => setReady(true)}
+    />
+  );
+}
+
+function Daily5AfterScore({ streakDays, showHomeScreenHint }: { streakDays: number; showHomeScreenHint: boolean }) {
+  const label = visibleStreakLabel(streakDays);
+  return (
+    <div className="space-y-2 max-w-md mx-auto mb-6" data-testid="block-d5-after-score">
+      {label ? (
+        <p className="text-sm font-medium flex items-center justify-center gap-1.5" style={{ color: "#F0F2F5" }} data-testid="text-d5-streak">
+          <Flame className="h-4 w-4" style={{ color: "#F5C518" }} aria-hidden />
+          {label}
+        </p>
+      ) : null}
+      <Daily5Rollover />
+      {showHomeScreenHint ? <Daily5HomeScreenHint /> : null}
+    </div>
+  );
+}
+
+function Daily5HomeScreenHint() {
+  const [visible, setVisible] = useState(() => {
+    if (typeof navigator === "undefined" || typeof window === "undefined") return false;
+    const standalone = window.matchMedia("(display-mode: standalone)").matches
+      || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    return shouldShowDaily5HomeScreenHint({
+      ua: navigator.userAgent,
+      platform: navigator.platform,
+      maxTouchPoints: navigator.maxTouchPoints,
+      standalone,
+      dismissed: daily5HomeScreenHintDismissed(),
+    });
+  });
+  if (!visible) return null;
+  return (
+    <div
+      className="flex items-start gap-3 rounded-md border px-3 py-2 text-left"
+      style={{ backgroundColor: "#161B24", borderColor: "#2A303C" }}
+      data-testid="text-d5-home-screen"
+    >
+      <p className="text-xs flex-1" style={{ color: "#8F96A3" }}>
+        Add PackPTS to your Home Screen so Daily 5 opens in one tap.
+      </p>
+      <button
+        type="button"
+        className="text-xs shrink-0"
+        style={{ color: "#F0F2F5" }}
+        onClick={() => {
+          dismissDaily5HomeScreenHint();
+          setVisible(false);
+        }}
+        data-testid="button-d5-home-screen-dismiss"
+      >
+        Not now
+      </button>
     </div>
   );
 }
@@ -454,6 +565,7 @@ export default function Daily5Page() {
   const searchString = useSearch();
   const [beatMe, setBeatMe] = useState<DailyBeatMeChallenge | null>(null);
   const [guestInviteLine, setGuestInviteLine] = useState<string | null>(null);
+  const [guestStreakDays, setGuestStreakDays] = useState(0);
   const [bannerHidden, setBannerHidden] = useState(false);
   const [gameState, setGameState] = useState<"loading" | "preview" | "playing" | "results">("loading");
   const [cards, setCards] = useState<Daily5Card[]>([]);
@@ -737,6 +849,14 @@ export default function Daily5Page() {
   }, [currentPosition, challengeId]);
 
   const status = statusQuery.data;
+
+  useEffect(() => {
+    if (gameState !== "results" || isAuthenticated) return;
+    const day = status?.challenge?.date;
+    if (!day) return;
+    setGuestStreakDays(recordGuestDaily5Streak(day).days);
+  }, [gameState, isAuthenticated, status?.challenge?.date]);
+
   const currentCard = cards.find(c => c.position === currentPosition);
 
   useEffect(() => {
@@ -951,12 +1071,22 @@ export default function Daily5Page() {
             )}
           </div>
 
+          <Daily5AfterScore
+            streakDays={isAuthenticated
+              ? (finishResult?.streakDays ?? statusQuery.data?.streakDays ?? 0)
+              : guestStreakDays}
+            showHomeScreenHint={!isAuthenticated}
+          />
+
           <ShareResultCard
             correctCount={finishResult?.correctCount ?? status?.entry?.correctCount ?? 0}
             date={status?.challenge?.date}
             challengeId={status?.challenge?.id}
             shareImageUrl={finishResult?.shareImageUrl}
             maskedCardUrls={[...cards].sort((a, b) => a.position - b.position).map((card) => card.imageUrl)}
+            streakDays={isAuthenticated
+              ? (finishResult?.streakDays ?? statusQuery.data?.streakDays ?? 0)
+              : guestStreakDays}
           />
 
           <div className="space-y-3 mb-8 max-w-md mx-auto">

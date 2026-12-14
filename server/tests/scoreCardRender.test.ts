@@ -132,7 +132,8 @@ describe("§3b today identity", () => {
     expect(svg).toContain("6/9");
     expect(svg).toContain("10 dealt");
     expect(svg).toContain("1050 pts");
-    expect(svg).toContain("1-day streak · 1 skipped");
+    expect(svg).toContain("1 skipped");
+    expect(svg).not.toContain("1-day streak");
     expect(svg).toContain("Six locked. Three open.");
     expect(svg).not.toContain("Nine locked");
     expect(svg).toContain("packpts.com");
@@ -180,7 +181,7 @@ describe("Beat-me 1080x1350 palette + streak overlay", () => {
     });
     expect(buildStreakOverlayLabel(undefined)).toBeUndefined();
     expect(buildStreakOverlayLabel(0)).toBeUndefined();
-    expect(buildStreakOverlayLabel(1)).toBe("1-day streak");
+    expect(buildStreakOverlayLabel(1)).toBeUndefined();
     expect(buildStreakOverlayLabel(4)).toBe("4-day streak");
   });
 
