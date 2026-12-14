@@ -44,6 +44,24 @@ export const D5_SET_ASSETS: Record<string, D5Asset> = {
     sha256: "e604c60af80996cede951d83f1e86d486c4a31333d4d250bf70188f54fa31c39",
     namesSet: true,
   },
+  // 1987 Donruss Baseball
+  "3ff8de8d-d6f3-4e3a-bd46-1eadb0c787e4": {
+    file: "d5-post-1080-B2-1987-donruss-baseball.png",
+    sha256: "c80657e45b59ed63ec8d7d6debbf63d542aa30b6bc0966e3a6fb32f097e81a1b",
+    namesSet: true,
+  },
+  // 1990 Topps Baseball
+  "97456b32-7b68-56fe-971a-1c821e2b09c4": {
+    file: "d5-post-1080-B2-1990-topps-baseball.png",
+    sha256: "0140b9d71cde2c37b5731566f1f56f76d565d79addbda066e79c5e17b78ae0d5",
+    namesSet: true,
+  },
+  // 1986 Topps Baseball
+  "2b77043a-6583-4d79-b59d-d2ab20291a17": {
+    file: "d5-post-1080-B2-1986-topps-baseball.png",
+    sha256: "953fa06720052e3740c6b1e0a22e26a324ae580a4d52d47d3396a6572856e065",
+    namesSet: true,
+  },
 };
 
 const BANNED_NAMES = /\b(Jordan|Ryan|Ripken|Kelly|Young|Sheffield)\b/;
