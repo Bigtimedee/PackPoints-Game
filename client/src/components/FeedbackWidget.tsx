@@ -59,7 +59,7 @@ export function FeedbackWidget() {
   };
 
   // /points and /marketplace cards run to the right edge at 390; the launcher covered their text.
-  if (location === "/points" || location.startsWith("/marketplace")) return null;
+  if (location === "/points" || location.startsWith("/marketplace") || location === "/daily" || location === "/daily5") return null;
 
   return (
     <>

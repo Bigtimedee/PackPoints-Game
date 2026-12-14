@@ -17,8 +17,8 @@ import {
 import { eq, and, lte, gte, isNull, or, desc, sql } from "drizzle-orm";
 import { walletService } from "./walletService";
 import { analyticsService } from "./analyticsService";
-import { getPackptsDayKey, msUntilPackptsMidnight, PACKPTS_DAY_TZ } from "@shared/packptsDay";
-import { mergeDaily5Streak, recordDaily5Streak, liveDaily5StreakDays, verifiedGuestStreakDays, type Daily5StreakRecord } from "@shared/daily5Streak";
+import { addPackptsDays, getPackptsDayKey, msUntilPackptsMidnight, PACKPTS_DAY_TZ } from "@shared/packptsDay";
+import { mergeDaily5Streak, liveDaily5StreakDays, verifiedGuestStreakDays, type Daily5StreakRecord } from "@shared/daily5Streak";
 
 async function isUserFrozen(userId: string): Promise<boolean> {
   try {
@@ -419,21 +419,39 @@ class StreakService {
   }
 
   async recordDaily5Completion(userId: string, day = getPackptsDayKey()): Promise<number> {
-    const state = await this.getOrCreateStreakState(userId);
-    const next = recordDaily5Streak(
-      { days: state.currentDays, lastDate: state.lastActiveLocalDate },
-      day,
-    );
-    if (next.days !== state.currentDays || next.lastDate !== state.lastActiveLocalDate) {
-      await db.update(streakState).set({
-        currentDays: next.days,
-        longestDays: sql`GREATEST(${streakState.longestDays}, ${next.days})`,
-        lastActiveLocalDate: next.lastDate,
+    const prev = addPackptsDays(day, -1);
+    const nextDays = sql`CASE
+      WHEN ${streakState.lastActiveLocalDate} = ${day} THEN ${streakState.currentDays}
+      WHEN ${streakState.lastActiveLocalDate} = ${prev} THEN ${streakState.currentDays} + 1
+      ELSE 1
+    END`;
+    const [row] = await db.insert(streakState).values({
+      userId,
+      currentDays: 1,
+      longestDays: 1,
+      lastActiveLocalDate: day,
+      status: "active",
+      timezone: PACKPTS_DAY_TZ,
+    }).onConflictDoUpdate({
+      target: streakState.userId,
+      set: {
+        currentDays: nextDays,
+        longestDays: sql`GREATEST(${streakState.longestDays}, ${nextDays})`,
+        lastActiveLocalDate: sql`CASE
+          WHEN ${streakState.lastActiveLocalDate} = ${day} THEN ${streakState.lastActiveLocalDate}
+          ELSE ${day}
+        END`,
         status: "active",
         updatedAt: new Date(),
-      }).where(eq(streakState.userId, userId));
-    }
-    return liveDaily5StreakDays(next, day);
+      },
+    }).returning({
+      currentDays: streakState.currentDays,
+      lastActiveLocalDate: streakState.lastActiveLocalDate,
+    });
+    return liveDaily5StreakDays({
+      days: row?.currentDays ?? 1,
+      lastDate: row?.lastActiveLocalDate ?? day,
+    }, day);
   }
 
   /**
