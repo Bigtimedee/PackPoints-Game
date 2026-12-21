@@ -103,7 +103,7 @@ export function firstRowCoverPreloads(sets: SeoSet[]): string[] {
 import { SPA_ROUTE_META } from "./routeOg";
 import { renderSeoKitMain, replaceJsonLd, applyLiveCardCount, type SeoKitPage } from "./playSetsHtml";
 import { buildSetPageJsonLd, setPageFaqHtml, setPageFaqs, withSetsIndexSchema } from "./setPageSchema";
-import { isJunkWaxYear } from "@shared/setHubs";
+import { hubLinksForSet, isJunkWaxYear, qualifyHubs } from "@shared/setHubs";
 import coreKit from "../../docs/seo/content/core-pages.json";
 import setKit from "../../docs/seo/content/set-pages.json";
 
@@ -159,6 +159,8 @@ export interface SeoPage {
   status: 200 | 301 | 404;
   /** Redirect target (path plus query) when status is 301. */
   location?: string;
+  /** Same target as location. Handlers redirect when either is set. */
+  redirectTo?: string;
   title: string;
   description: string;
   canonical: string | null;
@@ -181,10 +183,24 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const a = (href: string, text: string) => `<a href="${esc(href)}">${esc(text)}</a>`;
 const p = (t: string) => `<p>${t}</p>`;
 
+function hubBrowseNav(sets: SeoSet[]): string {
+  const hubs = qualifyHubs(sets);
+  if (!hubs.length) return "";
+  return `<nav aria-label="Browse by sport, year, brand and era"><h2>Browse by sport, year, brand and era</h2><ul>${hubs.map((h) => `<li>${a(h.path, h.label)}</li>`).join("")}</ul></nav>`;
+}
+
 function nav(sets: SeoSet[]): string {
   const core = [a("/", "Home"), a("/daily", "Daily 5"), a("/sets", "All sets"), a("/how-to-play", "How to play"), a("/points", "How points work")];
+  const hubs = qualifyHubs(sets).filter((h) => h.kind === "sport" || h.kind === "era");
+  const hubLinks = hubs.map((h) => a(h.path, h.label)).join(" · ");
   const setLinks = sets.map((s) => `<li>${a(`/sets/${s.slug}`, s.setName)}</li>`).join("");
-  return `<nav aria-label="PackPTS"><p>${core.join(" · ")}</p>${sets.length ? `<h2>Sets you can play</h2><ul>${setLinks}</ul>` : ""}</nav>`;
+  return `<nav aria-label="PackPTS"><p>${core.join(" · ")}</p>${hubLinks ? `<p>${hubLinks}</p>` : ""}${sets.length ? `<h2>Sets you can play</h2><ul>${setLinks}</ul>` : ""}</nav>`;
+}
+
+function setHubLinksHtml(set: SeoSet, sets: SeoSet[]): string {
+  const links = hubLinksForSet(set, sets);
+  if (!links.length) return "";
+  return `<h2>Browse more</h2><ul>${links.map((l) => `<li>${a(l.href, l.label)}</li>`).join("")}</ul>`;
 }
 
 const SPORT_WORD: Record<string, string> = { baseball: "baseball", basketball: "basketball", football: "football", hockey: "hockey" };
@@ -305,6 +321,7 @@ function setsIndexPage(sets: SeoSet[]): SeoPage {
       p(`Every set on PackPTS is a name the player game built from real cards in one release. Pick a set and we deal its cards with the names masked; you choose the player from four names. There are ${sets.length} sets live now${sports.length ? `, covering ${sports.join(", ")}` : ""}.`),
       p("Most sets come from the junk wax era of the late 1980s, when Topps, Donruss and Fleer printed cards in huge numbers and a whole generation of collectors opened packs. If you collected then, you will recognize the designs."),
       p(`Short on time? The ${a("/daily", "Daily 5")} is five cards a day, the same for everyone. ${a("/how-to-play", "How to play")} · ${a("/points", "How points work")}`),
+      hubBrowseNav(sets),
       nav(sets),
     ].join(""),
   };
@@ -326,7 +343,6 @@ function setsIndexPage(sets: SeoSet[]): SeoPage {
 function setPage(set: SeoSet, sets: SeoSet[]): SeoPage {
   const sport = SPORT_WORD[String(set.sport || "").toLowerCase()] || "sports";
   const era = isJunkWaxYear(set.year) ? " It is part of the junk wax era, when cards were printed in huge numbers." : "";
-  const siblings = sets.filter((s) => s.id !== set.id && (s.year === set.year || s.brand === set.brand)).slice(0, 6);
   const faqs = setPageFaqs(set);
   const title = `${set.setName} Card Game: Guess the Player | PackPTS`;
   const canonical = `${ORIGIN}/sets/${set.slug}`;
@@ -342,11 +358,11 @@ function setPage(set: SeoSet, sets: SeoSet[]): SeoPage {
       p("For a full numbered checklist, see a dedicated checklist site. We do not publish card lists for sets in play, so the game stays fair."),
       `<h2>How the game works</h2>`,
       p(`Each card shows four names. Pick one and submit; correct answers earn points. ${a("/how-to-play", "Full rules")} · ${a("/points", "How points work")} · ${a("/daily", "Play the Daily 5")}`),
-      siblings.length ? `<h2>Related sets</h2><ul>${siblings.map((s) => `<li>${a(`/sets/${s.slug}`, s.setName)}</li>`).join("")}</ul>` : "",
+      setHubLinksHtml(set, sets),
       setPageFaqHtml(faqs),
       nav(sets),
     ].join(""),
-    jsonld: buildSetPageJsonLd(set, title, canonical),
+    jsonld: buildSetPageJsonLd(set, title, canonical, sets),
   };
 }
 
@@ -359,7 +375,7 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
   if (!isKnownSpaRoute(path)) return NOT_FOUND_PAGE;
   const sets = await deps.listSets().catch(() => [] as SeoSet[]);
   const query = (url || "").includes("?") ? `?${(url.split("?")[1] || "").split("#")[0]}` : "";
-  const redirect = (to: string): SeoPage => ({ ...NOT_FOUND_PAGE, status: 301, noindex: true, location: `${to}${query === "?" ? "" : query}` });
+  const redirect = (to: string): SeoPage => ({ ...NOT_FOUND_PAGE, status: 301, noindex: true, location: `${to}${query === "?" ? "" : query}`, redirectTo: `${to}${query === "?" ? "" : query}` });
   if (path === "/daily5") return redirect("/daily");
   const corePath = path;
   const core = KIT_CORE_BY_PATH.get(corePath);
@@ -384,6 +400,8 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
         page.hideLoader = true;
       }
       page.jsonld = withSetsIndexSchema(page.jsonld, sets, page.h1 || page.title);
+      const browse = hubBrowseNav(sets);
+      if (browse && page.main) page.main = `${page.main}${browse}`;
     }
     return page;
   }
@@ -395,6 +413,10 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
   if (path === "/guides" || path.startsWith("/guides/")) {
     const { guideSeoPage } = await import("./guidePages");
     return guideSeoPage(path, sets) ?? NOT_FOUND_PAGE;
+  }
+  if (/^\/sets\/(sport|year|brand|era)\//.test(path)) {
+    const { hubSeoPage } = await import("./setHubs");
+    return hubSeoPage(path, sets) ?? NOT_FOUND_PAGE;
   }
   const m = /^\/sets\/([^/]+)$/.exec(path);
   if (m) {
@@ -419,9 +441,12 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
     const kit = KIT_SET_BY_ID.get(String(set.id));
     const faqs = setPageFaqs(set);
     const built = kit ? kitPage(kit, set.cardCount, `/sets/${set.slug}`, 0, faqs) : setPage(set, sets);
-    if (kit && built.canonical) built.jsonld = buildSetPageJsonLd(set, built.title, built.canonical);
+    if (kit && built.canonical) built.jsonld = buildSetPageJsonLd(set, built.title, built.canonical, sets);
     const { withCollectorGuides } = await import("./guidePages");
     const page = withCollectorGuides(built, set, sets);
+    const hubLinks = setHubLinksHtml(set, sets);
+    if (hubLinks && page.main) page.main = `${page.main}${hubLinks}`;
+    else if (hubLinks) page.body = `${page.body ?? ""}${hubLinks}`;
     const coverSet = sets.find((row) => row.id === set.id) ?? set;
     const tag = firstCoverPreload(coverSet);
     const img = firstCoverImg(coverSet);

@@ -1,0 +1,84 @@
+{
+  "facts": "The largest pool is {{largestSet}} with {{largestSetCards}} cards in play. The smallest is {{smallestSet}} with {{smallestSetCards}}.",
+  "checklist": "No. PackPTS does not publish card lists for sets in play, so the game stays fair. For a full numbered checklist, use a dedicated checklist site. Here you can see how many cards from each set are in play, then start a free round of any set you pick.",
+  "sport": {
+    "title": "{{Sport}} Card Sets: Name the Player Games | PackPTS",
+    "meta": "Play {{setCount}} {{sport}} card sets on PackPTS: {{cardCount}} cards in play from {{yearMin}} to {{yearMax}}. Names masked. Free.",
+    "h1": "{{Sport}} card sets you can play",
+    "answer": "PackPTS has {{setCount}} {{sport}} card sets live, with {{cardCount}} cards in play across {{brandList}} releases from {{yearMin}} to {{yearMax}}. Each round shows a real card with the player's name masked and four names to choose from. Pick a set below to start. Free, no download.",
+    "faqs": [
+      {
+        "question": "How many {{sport}} card sets can I play on PackPTS?",
+        "answer": "PackPTS has {{setCount}} {{sport}} card sets live, with {{cardCount}} cards in play in total. The sets run from {{yearMin}} to {{yearMax}}. Open any set to start a free round. The player's name is masked on every card, and you choose from four names."
+      },
+      {
+        "question": "Which brands make the {{sport}} sets on PackPTS?",
+        "answer": "The {{sport}} sets on PackPTS come from {{brandList}}. Each set is one release from one brand in one year, so open the set page to see its year, its brand and how many of its cards are in play. Names stay masked in every round."
+      },
+      {
+        "question": "Does PackPTS publish a checklist for {{sport}} sets?",
+        "answer": "No. PackPTS does not publish card lists for sets in play, so the game stays fair. For a full numbered checklist, use a dedicated checklist site. Here you can see how many cards from each set are in play, then start a free round of any set you pick."
+      }
+    ]
+  },
+  "year": {
+    "title": "{{year}} Card Sets to Play: Name the Player | PackPTS",
+    "meta": "Play {{setCount}} card sets from {{year}} on PackPTS: {{brandList}}. {{cardCount}} cards in play, names masked. Free.",
+    "h1": "{{year}} card sets you can play",
+    "answer": "PackPTS has {{setCount}} card sets from {{year}}, made by {{brandList}}, with {{cardCount}} cards in play. Each round shows a real card with the player's name masked and four names to choose from. Pick a set below to start. Free, no download.",
+    "faqs": [
+      {
+        "question": "How many {{year}} card sets can I play on PackPTS?",
+        "answer": "PackPTS has {{setCount}} {{year}} card sets live, with {{cardCount}} cards in play in total. All {{setCount}} sets are from {{year}}. Open any set to start a free round. The player's name is masked on every card, and you choose from four names."
+      },
+      {
+        "question": "Which sports are covered by the {{year}} sets?",
+        "answer": "The {{year}} sets on PackPTS cover {{sportList}}. Each set is one release from one brand, and its page shows how many of its cards are in play. Names stay masked in every round, so you work from the photo, the team and the design."
+      },
+      {
+        "question": "Does PackPTS publish a checklist for {{year}} sets?",
+        "answer": "No. PackPTS does not publish card lists for sets in play, so the game stays fair. For a full numbered checklist, use a dedicated checklist site. Here you can see how many cards from each set are in play, then start a free round of any set you pick."
+      }
+    ]
+  },
+  "brand": {
+    "title": "{{Brand}} Card Sets to Play: Name the Player | PackPTS",
+    "meta": "Play {{setCount}} {{Brand}} card sets on PackPTS ({{brandMetaSports}}). {{cardCount}} cards in play, names masked. Free.",
+    "h1": "{{Brand}} card sets you can play",
+    "answer": "PackPTS has {{setCount}} {{Brand}} card sets live, covering {{sportList}}, with {{cardCount}} cards in play. Each round shows a real card with the player's name masked and four names to choose from. Pick a set below to start. Free, no download.",
+    "faqs": [
+      {
+        "question": "How many {{Brand}} card sets can I play on PackPTS?",
+        "answer": "PackPTS has {{setCount}} {{Brand}} card sets live, with {{cardCount}} cards in play in total. The sets run from {{yearMin}} to {{yearMax}}. Open any set to start a free round. The player's name is masked on every card, and you choose from four names."
+      },
+      {
+        "question": "Which years are the {{Brand}} sets on PackPTS from?",
+        "answer": "The {{Brand}} sets on PackPTS are from {{yearList}}. Each set is one release in one year, and its page shows how many of its cards are in play. Names stay masked in every round, so you work from the photo, the team and the design."
+      },
+      {
+        "question": "Does PackPTS publish a checklist for {{Brand}} sets?",
+        "answer": "No. PackPTS does not publish card lists for sets in play, so the game stays fair. For a full numbered checklist, use a dedicated checklist site. Here you can see how many cards from each set are in play, then start a free round of any set you pick."
+      }
+    ]
+  },
+  "era": {
+    "title": "Junk Wax Era Card Sets to Play (1986-1994) | PackPTS",
+    "meta": "Play {{setCount}} card sets from 1986 to 1994, the junk wax era window, on PackPTS. {{cardCount}} cards in play, names masked. Free.",
+    "h1": "Junk wax era card sets you can play",
+    "answer": "PackPTS has {{setCount}} card sets from 1986 to 1994, the window collectors usually call the junk wax era, with {{cardCount}} cards in play. Each round shows a real card with the player's name masked and four names to choose from. Pick a set below to start. Free, no download.",
+    "faqs": [
+      {
+        "question": "How many junk wax era card sets can I play on PackPTS?",
+        "answer": "PackPTS has {{setCount}} junk wax era card sets live, with {{cardCount}} cards in play in total. The sets run from {{yearMin}} to {{yearMax}}. Open any set to start a free round. The player's name is masked on every card, and you choose from four names."
+      },
+      {
+        "question": "Why does this page use 1986 to 1994 for the junk wax era?",
+        "answer": "Collectors place the junk wax era in the late 1980s and early 1990s, most often from about 1987 to 1994, and some start in 1986. This page uses 1986 to 1994 so every commonly cited year is included. Our guide explains why so many cards were printed in those years."
+      },
+      {
+        "question": "Does PackPTS publish a checklist for junk wax era sets?",
+        "answer": "No. PackPTS does not publish card lists for sets in play, so the game stays fair. For a full numbered checklist, use a dedicated checklist site. Here you can see how many cards from each set are in play, then start a free round of any set you pick."
+      }
+    ]
+  }
+}

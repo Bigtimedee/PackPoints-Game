@@ -3,6 +3,7 @@
  * (name, year, brand, card count, createdAt). No card-level data.
  */
 import { isJunkWaxYear } from "@shared/setHubs";
+import { qualifyHubs } from "@shared/setHubs";
 import type { SeoSet } from "./seoPages";
 
 const ORIGIN = "https://packpts.com";
@@ -40,6 +41,7 @@ export function buildSetPageJsonLd(
   set: SeoSet,
   title: string,
   canonical: string,
+  sets: SeoSet[] = [],
 ): Record<string, unknown> {
   const faqs = setPageFaqs(set);
   const webpage: Record<string, unknown> = {
@@ -64,11 +66,17 @@ export function buildSetPageJsonLd(
       {
         "@type": "BreadcrumbList",
         "@id": `${canonical}#breadcrumb`,
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Home", item: `${ORIGIN}/` },
-          { "@type": "ListItem", position: 2, name: "Sets", item: `${ORIGIN}/sets` },
-          { "@type": "ListItem", position: 3, name: set.setName, item: canonical },
-        ],
+        itemListElement: (() => {
+          const sport = String(set.sport || "").toLowerCase();
+          const hub = qualifyHubs(sets).find((h) => h.kind === "sport" && h.slug === sport);
+          const items = [
+            { "@type": "ListItem", position: 1, name: "Home", item: `${ORIGIN}/` },
+            { "@type": "ListItem", position: 2, name: "Sets", item: `${ORIGIN}/sets` },
+          ];
+          if (hub) items.push({ "@type": "ListItem", position: 3, name: hub.label, item: `${ORIGIN}${hub.path}` });
+          items.push({ "@type": "ListItem", position: items.length + 1, name: set.setName, item: canonical });
+          return items;
+        })(),
       },
       webpage,
       {

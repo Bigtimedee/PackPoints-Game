@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const PAGES = ["/", "/sets", "/guides/junk-wax-era", "/guides/1980s-baseball-card-brands"];
+const PAGES = ["/", "/sets", "/guides/junk-wax-era", "/guides/1980s-baseball-card-brands", "/sets/sport/baseball", "/sets/year/1989", "/sets/brand/topps", "/sets/era/junk-wax-era"];
 
 for (const path of PAGES) {
   test(`${path} drops the crawler block after the route paints`, async ({ page }) => {

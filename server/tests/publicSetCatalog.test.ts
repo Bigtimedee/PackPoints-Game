@@ -16,7 +16,7 @@ const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
 const apiSets = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/seoSets.json"), "utf8")) as PublicCatalogRow[];
 
 function sitemapSetPaths(xml: string): string[] {
-  return [...xml.matchAll(/<loc>https:\/\/packpts\.com(\/sets\/[^<]+)<\/loc>/g)].map((m) => m[1]);
+  return [...xml.matchAll(/<loc>https:\/\/packpts\.com(\/sets\/[^<]+)<\/loc>/g)].map((m) => m[1]).filter((p) => !/^\/sets\/(sport|year|brand|era)\//.test(p));
 }
 
 function llmsSetLines(txt: string): { name: string; path: string }[] {
