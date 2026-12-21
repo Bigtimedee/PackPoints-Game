@@ -1,8 +1,5 @@
-// Points clarity copy deck (Design, 2026-10-11). Strings are final. No em or en dashes.
-// Every cash-back line is gated on rebateLive from GET /api/points/value.
+// Points clarity copy deck. Strings are final. No em or en dashes.
 import { maxBundleRedeemableCents } from "@shared/rebateEconomics";
-
-const REBATE_SPLIT = "You earn real cashback.";
 
 export interface PointsExpiry {
   earnedDays: number | null;
@@ -32,41 +29,42 @@ export function usdFor(value: PointsValue | undefined, points: number): string |
 }
 
 export const PRIMARY = {
-  live: "Name the player. Earn points. Use them for cash back on real cards.",
-  soon: "Name the player. Earn points. Use them for cash back on real cards.",
+  live: "Name the player. Earn points. Build a streak and climb the leaderboard.",
+  soon: "Name the player. Earn points. Build a streak and climb the leaderboard.",
 };
 
 export function stripSteps(live: boolean) {
   return [
     { title: "Play", body: "Name the player" },
     { title: "Earn", body: "Points land in your wallet" },
-    live ? { title: "Get cash back", body: "Rebate on your next real card" } : { title: "Get cash back", body: "Rebate on your next real card" },
+    live ? { title: "Keep going", body: "Streaks and the leaderboard" } : { title: "Keep going", body: "Streaks and the leaderboard" },
   ];
 }
 
 export function valueLine(points: number, usd: string | null): string {
   const n = points.toLocaleString("en-US");
-  if (usd) return `Your ${n} points are worth up to ${usd} back on eligible eBay cards.`;
-  return `You have ${n} points. Use them for cash back on real cards.`;
+  if (usd) return `You have ${n} points in your wallet.`;
+  return `You have ${n} points. Keep playing to add more.`;
 }
 
 export const GUEST_KEEP = "Sign up to keep these points.";
-export const FOOTNOTE_LIVE = "Value changes over time. Shown at today's rate.";
+export const FOOTNOTE_LIVE = "Points update after each finished game.";
 export function primaryCta(live: boolean) {
-  return live ? "See how cash back works" : "See how points work";
+  return live ? "See how points work" : "See how points work";
 }
 
 export function pageSteps(live: boolean, holdDays?: number, payoutMin?: string) {
-  const days = typeof holdDays === "number" && holdDays > 0 ? holdDays : 60;
-  const min = payoutMin || "$10";
+  void live;
+  void holdDays;
+  void payoutMin;
   return [
     { title: "Play and earn", body: "Name the player on each card. Correct answers earn points into your wallet." },
     live
-      ? { title: "Apply on a real card", body: "Pick a live eBay listing in Marketplace and apply your points. Buy at the normal price." }
-      : { title: "Apply on a real card", body: "Pick a live eBay listing in Marketplace and apply your points. Buy at the normal price." },
+      ? { title: "Build a streak", body: "Finish the Daily 5 on consecutive days. Sign in to keep that streak with your points." }
+      : { title: "Build a streak", body: "Finish the Daily 5 on consecutive days. Sign in to keep that streak with your points." },
     live
-      ? { title: "Get your rebate", body: `When eBay confirms the sale, your rebate lands in your wallet. ${REBATE_SPLIT} It's held ${days} days, then you can cash out from ${min}.` }
-      : { title: "Get your rebate", body: `When eBay confirms the sale, your rebate lands in your wallet. ${REBATE_SPLIT} It's held ${days} days, then you can cash out from ${min}.` },
+      ? { title: "Climb the leaderboard", body: "Solo rounds and 1v1 matches add more points. The leaderboard ranks players by the points they earn." }
+      : { title: "Climb the leaderboard", body: "Solo rounds and 1v1 matches add more points. The leaderboard ranks players by the points they earn." },
   ];
 }
 
@@ -101,7 +99,7 @@ export function checkoutAnswer(live: boolean): string {
 export function addingAnswer(live: boolean, expiry: PointsExpiry | null): string {
   void live;
   void expiry;
-  return "Your points count toward a rebate on your next card. You earn real cashback, up to the limit for that purchase. Daily and weekly caps still apply.";
+  return "Points you buy land in the same wallet as points you earn by playing.";
 }
 
 /** Cash-out FAQ. Live only; both values come from /api/points/value. Null hides the question. */
@@ -116,8 +114,8 @@ export function cashOutAnswer(value: PointsValue | undefined): string | null {
 export const WALLET = {
   title: "Your points",
   balance: (points: number) => `${points.toLocaleString("en-US")} points`,
-  live: (usd: string) => `Worth up to ${usd} back on eligible eBay cards. You earn real cashback, up to this amount, the daily cap and the weekly cap.`,
-  soon: "Use your points for cash back on real cards.",
+  live: (_usd: string) => "Points stay in your wallet. Play Daily 5, solo rounds, and 1v1 matches to earn more.",
+  soon: "Points stay in your wallet. Play Daily 5, solo rounds, and 1v1 matches to earn more.",
   expiring: (n: number) => `${n.toLocaleString("en-US")} points expire in the next 30 days.`,
   link: "How points work",
   close: "Close",
@@ -130,12 +128,11 @@ export function bundleRebateCapUsd(priceCents: number): string {
 
 /** Store package line. The cap is 25% of the price, not the face value of the points. */
 export function storeLine(usd: string | null, expiry: PointsExpiry | null, loaded: boolean): string {
-  const split = "You earn real cashback, up to the points you apply, the daily cap and the weekly cap.";
-  if (usd) return `Points from this purchase can add up to ${usd} toward a rebate. ${split}`;
+  void usd;
   const never = loaded && (!expiry || expiry.purchasedDays == null);
   return never
-    ? `Use points for cash back on real cards. Bought points never expire. ${split}`
-    : `Use points for cash back on real cards. ${split}`;
+    ? "Bought points land in your wallet and never expire."
+    : "Bought points land in your wallet.";
 }
 
 /** Hold and payout line. Values come live from /api/points/value. Null until loaded. */
@@ -155,21 +152,21 @@ export function upToBackLabel(maxCreditCents: number | null | undefined): string
   return `About ${formatUsd(maxCreditCents)} back`;
 }
 
-export const SIGNUP_BODY_LIVE = "Save your points and use them for cash back on real cards.";
+export const SIGNUP_BODY_LIVE = "Save your points and keep your streak on one profile.";
 
 export const ONBOARDING = { title: "Name the player. Earn points.", start: "Start playing", skip: "Skip" };
 
 /** Tour step 2 body, switched on rebateLive like the rest of the deck. */
 export function tourEarnStep(live: boolean): string {
   return live
-    ? "Correct answers earn PackPTS (points) into your wallet. Use them for cash back on real cards."
-    : "Correct answers earn PackPTS (points) into your wallet. Use them for cash back on real cards.";
+    ? "Correct answers earn PackPTS (points) into your wallet. Build a streak and climb the leaderboard."
+    : "Correct answers earn PackPTS (points) into your wallet. Build a streak and climb the leaderboard.";
 }
 
-/** Home hero line. No cashback claim until rebates are live. */
+/** Home hero line. */
 export const HOME_HERO = {
-  live: "Earn PackPTS for cashback on eligible real cards from eBay.",
-  soon: "Earn PackPTS for cashback on eligible real cards from eBay.",
+  live: "Earn PackPTS for every right answer.",
+  soon: "Earn PackPTS for every right answer.",
 };
 
 /** Home hero type. No money amounts, no point values. */
@@ -178,7 +175,7 @@ export const HOME_HERO_TYPE = {
   steps: [
     { key: "Name", rest: "the player on the card." },
     { key: "Earn PackPTS", rest: "for every right answer." },
-    { key: "Use them", rest: "for cashback on eligible real cards from eBay." },
+    { key: "Keep going", rest: "to build a streak and climb the leaderboard." },
   ],
   trust: "Free to play. Try a round without an account.",
 };

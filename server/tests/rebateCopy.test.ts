@@ -186,13 +186,13 @@ describe("rebate split copy", () => {
         expect(text.toLowerCase(), url).not.toContain("seven tenths");
         expect(text.toLowerCase(), url).not.toContain("your rebate equals the commission");
       }
-      expect(surfaces.join("\n").toLowerCase(), url).toContain("earn real cashback");
+      expect(surfaces.join("\n").toLowerCase(), url).not.toMatch(/cash\s?back|rebates?|commission/);
     }
     const llms = buildLlmsTxt([]);
     expect(llms).not.toMatch(COMMISSION_PERCENT_COPY);
     expect(llms).not.toMatch(/[\u2013\u2014]/);
     expect(llms.toLowerCase()).not.toContain("seven tenths");
-    expect(llms.toLowerCase()).toContain("cashback");
+    expect(llms.toLowerCase()).not.toMatch(/cash\s?back|rebates?|commission/);
   });
 
   it("public copy fails on any commission percentage", () => {
@@ -217,20 +217,20 @@ describe("rebate split copy", () => {
     ];
     for (const line of lines) {
       expect(line, line).not.toMatch(COMMISSION_PERCENT_COPY);
-      expect(line.toLowerCase()).toContain("earn real cashback");
     }
+    expect(rebateReceiptSplit().toLowerCase()).toContain("earn real cashback");
     const points = JSON.parse(read("docs/seo/content/core-pages.json")).core.find((p: { path: string }) => p.path === "/points");
     const daily = JSON.parse(read("docs/seo/content/core-pages.json")).core.find((p: { path: string }) => p.path === "/daily");
     const pointsJson = JSON.stringify(points);
     const dailyJson = JSON.stringify(daily);
-    expect(pointsJson.toLowerCase()).toContain("earn real cashback");
-    expect(dailyJson.toLowerCase()).toContain("earn real cashback");
+    expect(pointsJson.toLowerCase()).not.toMatch(/cash\s?back|rebates?|commission/);
+    expect(dailyJson.toLowerCase()).not.toMatch(/cash\s?back|rebates?|commission/);
     expect(pointsJson).not.toContain("seven tenths");
     // No commission percentage is exempt. Any other money token on /points still fails.
     expect(pointsJson).not.toMatch(/[$%]|\bpercent\b|\bdollars?\b/);
     expect(read("client/src/pages/terms-of-service.tsx")).toContain("You earn real cashback on that purchase, up to the value of the points you applied.");
     expect(read("client/src/pages/marketplace.tsx")).toContain("you earn real cashback");
-    expect(read("server/lib/seoPages.ts")).toContain("You earn real cashback on that purchase.");
+    expect(read("server/lib/seoPages.ts")).not.toContain("You earn real cashback on that purchase.");
     expect(read("server/services/emailService.ts")).toContain("rebateReceiptSplit(details.userShareRate)");
   });
 

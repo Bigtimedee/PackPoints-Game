@@ -16,7 +16,7 @@ import { useAuth } from "@/hooks/use-auth";
 import seoCoreKit from "../../../docs/seo/content/core-pages.json";
 
 /** Same H1 as the server-rendered homepage (SEO content kit). */
-const HOME_H1 = ((seoCoreKit as unknown as { core: { path: string; h1: string }[] }).core.find((p) => p.path === "/")?.h1) ?? "Name the player. Earn real cashback.";
+const HOME_H1 = ((seoCoreKit as unknown as { core: { path: string; h1: string }[] }).core.find((p) => p.path === "/")?.h1) ?? "Name the player. Earn PackPTS.";
 import { shouldShowHomePlayVanity } from "@shared/homePlayVanity";
 
 // Public covers serve only approved, deal-eligible, already-baked masks.
@@ -171,7 +171,7 @@ export default function Home() {
           <CardContent className="p-4 text-sm text-muted-foreground">
           <h2 className="font-semibold text-foreground">How to play</h2>
           <p className="mt-3 leading-relaxed">Look at the card with the name hidden. Choose the player from four options. Correct answers earn PackPTS.</p>
-          <p className="mt-2 leading-relaxed">Browse live eBay listings in Marketplace. PackPTS do not change the price eBay charges. PackPTS earns a commission on eBay purchases through our links.</p>
+          <p className="mt-2 leading-relaxed">Browse live eBay listings in Marketplace. PackPTS do not change the price eBay charges.</p>
           </CardContent>
         </Card>
       </section>

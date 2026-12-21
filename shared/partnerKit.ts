@@ -23,9 +23,9 @@ export const KIT_PAGE_LEAD = "A masked card, plus more cards to play free.";
 export const KIT_PAGE_DESCRIPTION = "A masked card, plus more cards to play free at PackPTS.";
 
 export const FEED_CAPTIONS = [
-  "Who is it? Drop your guess below. Thousands more masked cards to play free at PackPTS.",
+  "Who is it? Drop your guess below. More cards to play free at PackPTS.",
   "Masked card, one name. Think you know your vintage? Tell us who it is.",
-  "Pulled this one from the archives. Name the player, then play thousands more free.",
+  "Pulled this one from the archives. Name the player, then play dozens of classic sets free.",
 ] as const;
 
 export const STORY_CAPTION = "Who is it? Tap to play free.";

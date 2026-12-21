@@ -264,7 +264,7 @@ describe("SEO pages", () => {
     expect(html).toContain(`Right now ${SETS.length} integrated sets are open for free play.`);
     expect(html).toContain(`covers ${SETS.length} integrated sets`);
     expect(html).toContain(`There are ${SETS.length} integrated sets`);
-    expect(html).toContain("Points toward eBay cashback");
+    expect(html).toContain("Points for correct answers");
     expect(html).not.toMatch(/eBay Partner commission/i);
     const sixteen = Array.from({ length: 16 }, (_, i) => ({
       ...SETS[i % SETS.length],

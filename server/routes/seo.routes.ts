@@ -60,7 +60,7 @@ export function buildLlmsTxt(sets: HubSet[]): string {
   return [
     "# PackPTS",
     "",
-    "> PackPTS is a free sports card guessing game. Each card is shown with the player's name blacked out, and you guess who it is. Correct guesses earn points, and points can be redeemed as cashback rebates on real card purchases.",
+    "> PackPTS is a free sports card guessing game. Each card is shown with the player's name blacked out, and you guess who it is. Correct guesses earn PackPTS points. Play the Daily 5, solo rounds, and 1v1 matches, build a streak, and climb the leaderboard.",
     "",
     "PackPTS is played in the browser at packpts.com. Daily 5 is a free daily puzzle of five masked cards that is the same for every player. Sets lets you play through classic card sets such as junk wax era baseball.",
     "",
@@ -69,7 +69,7 @@ export function buildLlmsTxt(sets: HubSet[]): string {
     `- [Home](${ORIGIN}/): start playing`,
     `- [Daily 5](${ORIGIN}/daily): a five-card guess-the-player puzzle`,
     `- [How to play](${ORIGIN}/how-to-play): rules and scoring`,
-    `- [Points and rebates](${ORIGIN}/points): how points become cashback`,
+    `- [How points work](${ORIGIN}/points): earn points by playing, then build a streak and climb the leaderboard`,
     `- [Sets](${ORIGIN}/sets): every playable card set`,
     `- [About](${ORIGIN}/about)`,
     `- [Collector guides](${ORIGIN}/guides)`,

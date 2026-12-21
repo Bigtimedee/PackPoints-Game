@@ -73,19 +73,18 @@ describe("points copy", () => {
     const extra = [copy.WALLET.live("$1.00"), copy.storeLine("$1.00", snap.expiry, true), copy.storeLine(null, null, true)];
     for (const s of [...allStrings(true), ...allStrings(false), ...extra]) expect(s).not.toMatch(/[\u2013\u2014]/);
   });
-  it("states real cashback without a commission percentage or unlimited rebates", () => {
+  it("states points mechanics without cashback, a commission percentage, or unlimited rebates", () => {
     const split = copy.pageSteps(true)[2].body;
-    expect(split.toLowerCase()).toContain("earn real cashback");
+    expect(split.toLowerCase()).toContain("leaderboard");
     expect(split).not.toMatch(/\d+\s*%/);
     expect(split).not.toContain("keeps the other");
-    expect(split).toContain("60 days");
-    expect(split).toContain("$10");
+    expect(split.toLowerCase()).not.toMatch(/cash\s?back|rebates?|commission/);
     expect(copy.addingAnswer(true, snap.expiry).toLowerCase()).not.toContain("unlimited");
-    expect(copy.addingAnswer(true, snap.expiry).toLowerCase()).toContain("earn real cashback");
-    expect(copy.WALLET.live("$1.00").toLowerCase()).toContain("earn real cashback");
+    expect(copy.addingAnswer(true, snap.expiry).toLowerCase()).not.toMatch(/cash\s?back|rebates?|commission/);
+    expect(copy.WALLET.live("$1.00").toLowerCase()).toContain("wallet");
     expect(copy.WALLET.live("$1.00")).not.toMatch(/\d+\s*%/);
-    expect(copy.storeLine("$1.25", null, true)).toContain("Points from this purchase can add up to $1.25 toward a rebate");
-    expect(copy.storeLine("$1.25", null, true).toLowerCase()).toContain("earn real cashback");
+    expect(copy.storeLine("$1.25", null, true)).toContain("Bought points land in your wallet");
+    expect(copy.storeLine("$1.25", null, true).toLowerCase()).not.toMatch(/cash\s?back|rebates?|commission/);
     expect(copy.storeLine("$1.25", null, true)).not.toMatch(/\d+\s*%/);
     expect(copy.storeLine("$1.25", null, true).toLowerCase()).not.toContain("coming soon");
     expect(copy.storeLine("$1.25", null, true).toLowerCase()).not.toContain("unlimited");
@@ -109,7 +108,7 @@ describe("points copy", () => {
     expect(copy.expiryAnswer(null)).toContain("don't expire");
   });
   it("value line matches the deck", () => {
-    expect(copy.valueLine(320, null)).toBe("You have 320 points. Use them for cash back on real cards.");
-    expect(copy.valueLine(1000, "$2.00")).toBe("Your 1,000 points are worth up to $2.00 back on eligible eBay cards.");
+    expect(copy.valueLine(320, null)).toBe("You have 320 points. Keep playing to add more.");
+    expect(copy.valueLine(1000, "$2.00")).toBe("You have 1,000 points in your wallet.");
   });
 });

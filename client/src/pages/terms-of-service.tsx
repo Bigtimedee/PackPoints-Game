@@ -51,7 +51,7 @@ export default function TermsOfService() {
               <li>Points are earned by playing, granted as bonuses, or bought in the Store.</li>
               <li>Points have no cash value and cannot be sold, transferred or exchanged, except through the rebate program in section 6. The only way points lead to cash is a rebate confirmed by eBay's affiliate report.</li>
               <li>Newly earned points may expire 365 days after they are earned, and newly granted bonus points may expire after 90 days. Purchased PackPTS do not expire.</li>
-              <li>We may change point values, rebate rates and limits at any time. The live rate is shown on the How points work page.</li>
+              <li>We may change point values, rebate rates and limits at any time.</li>
               <li>Points gained through cheating, bots, bugs or multiple accounts will be removed, and the account may be closed.</li>
             </ul>
           </section>

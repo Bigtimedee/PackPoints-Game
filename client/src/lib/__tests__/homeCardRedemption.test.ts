@@ -17,8 +17,8 @@ describe("home reuses gameplay and explains redemption", () => {
     expect(covers).toContain('res.json({ maskPlan, options })');
     expect(covers).toContain('toPublicMaskPlan(JSON.parse(readFileSync(planFile');
   });
-  it("puts eligible real-card cashback in the hero, before Play Now", () => {
-    expect(HOME_HERO.live).toBe('Earn PackPTS for cashback on eligible real cards from eBay.');
+  it("puts the points line in the hero, before Play Now", () => {
+    expect(HOME_HERO.live).toBe('Earn PackPTS for every right answer.');
     expect(HOME_HERO.soon).toBe(HOME_HERO.live);
     expect(home).toContain('{heroRebateLive ? HOME_HERO.live : HOME_HERO.soon}');
     expect(home.indexOf('HOME_HERO.live : HOME_HERO.soon')).toBeLessThan(home.indexOf('data-testid="button-play-now"'));
@@ -47,7 +47,7 @@ import kit from "../../../../docs/seo/content/core-pages.json";
 describe("home hero type", () => {
   const h1 = (kit as any).core.find((p: any) => p.path === "/").h1 as string;
   it("renders the kit H1 visibly, split so the text matches SSR exactly", () => {
-    expect(heroHeadline(h1)).toEqual(["Name the player.", "Earn real cashback."]);
+    expect(heroHeadline(h1)).toEqual(["Name the player.", "Earn PackPTS."]);
     expect(heroHeadline(h1).join(" ")).toBe(h1);
     expect(home).toContain('data-testid="text-hero-title"');
     expect(home).not.toMatch(/<h1[^>]*sr-only/);
