@@ -8,14 +8,16 @@ import {
   GUIDE_HUB,
   GUIDE_OG,
   GUIDE_PAGES,
-  GUIDE_UPDATED,
   answerWordCount,
   collectorFaqsForSet,
   collectorModuleKey,
   guideByPath,
+  guidePublished,
+  guideUpdated,
   liveHref,
   moduleLinkCount,
   resolveInternalModule,
+  resolveTieInHref,
   updatedLabel,
   type AnswerBlock,
   type CatalogSet,
@@ -82,8 +84,9 @@ function moduleHtml(mod: ResolvedModule): string {
   if (!mod.heading || moduleLinkCount(mod) === 0) return "";
   const sets = mod.sets.map((l) => `<li><a href="${esc(l.href)}" style="${A}">${esc(l.label)}</a></li>`).join("");
   const guides = mod.guides.map((l) => `<li><a href="${esc(l.href)}" style="${A}">${esc(l.label)}</a></li>`).join("");
+  const hubs = mod.hubs.map((l) => `<li><a href="${esc(l.href)}" style="${A}">${esc(l.label)}</a></li>`).join("");
   const daily = mod.daily ? `<p class="internal-links__daily"><a href="${esc(mod.daily.href)}" style="${A}">${esc(mod.daily.label)}</a></p>` : "";
-  return `<nav class="internal-links" aria-labelledby="internal-links-h" style="border:1px solid hsl(220 15% 16%);border-radius:9px;padding:16px"><h2 id="internal-links-h">${esc(mod.heading)}</h2>${sets ? `<ul class="internal-links__sets">${sets}</ul>` : ""}${guides ? `<ul class="internal-links__guides">${guides}</ul>` : ""}${daily}</nav>`;
+  return `<nav class="internal-links" aria-labelledby="internal-links-h" style="border:1px solid hsl(220 15% 16%);border-radius:9px;padding:16px"><h2 id="internal-links-h">${esc(mod.heading)}</h2>${sets ? `<ul class="internal-links__sets">${sets}</ul>` : ""}${guides ? `<ul class="internal-links__guides">${guides}</ul>` : ""}${hubs ? `<ul class="internal-links__hubs">${hubs}</ul>` : ""}${daily}</nav>`;
 }
 
 function crumbHtml(items: [string, string | null][]): string {
@@ -124,8 +127,9 @@ function ogFor(path: string): SeoPage["ogImage"] {
 }
 
 function leadBlock(block: AnswerBlock, tieIn: GuidePageCopy["tieIn"] | undefined, catalog: CatalogSet[], currentPath: string): string {
+  const tieHref = tieIn ? resolveTieInHref(tieIn.link.href, catalog) : "";
   const tie = tieIn
-    ? `<p class="answer-block__tiein">${esc(tieIn.text)} <a href="${esc(tieIn.link.href)}" style="${A}">${esc(tieIn.link.label)}</a></p>`
+    ? `<p class="answer-block__tiein">${esc(tieIn.text)} <a href="${esc(tieHref)}" style="${A}">${esc(tieIn.link.label)}</a></p>`
     : "";
   return `<section class="answer-block" id="${esc(block.id)}" aria-labelledby="${esc(block.id)}-q" style="border:1px solid hsl(220 15% 16%);border-radius:9px;padding:16px;border-left:4px solid #F5C518"><h2 id="${esc(block.id)}-q">${esc(block.question)}</h2><p class="answer-block__answer">${renderAnswerHtml(block.answer, block.answerLinks, catalog, currentPath)}</p>${tie}${relatedHtml(block.related, catalog, currentPath)}</section>`;
 }
@@ -143,13 +147,18 @@ function guideMain(page: GuidePageCopy, catalog: CatalogSet[]): string {
   const toc = page.sections.length >= 3
     ? `<nav aria-label="On this page"><p>On this page</p><ol>${page.sections.map((s) => `<li><a href="#${esc(s.id)}" style="${A}">${esc(s.h2)}</a></li>`).join("")}<li><a href="#questions" style="${A}">Questions</a></li></ol></nav>`
     : "";
-  const sources = `<h2>Sources</h2><ul>${page.sources.map((s) => `<li><a href="${esc(s.href)}" rel="nofollow noopener" style="${A}">${esc(s.label)}</a></li>`).join("")}</ul>`;
+  const sources = `<h2>Sources</h2><ul>${page.sources.map((s) => {
+    const internal = s.href.startsWith("/");
+    const rel = internal ? "" : ` rel="nofollow noopener"`;
+    return `<li><a href="${esc(s.href)}"${rel} style="${A}">${esc(s.label)}</a></li>`;
+  }).join("")}</ul>`;
+  const updated = guideUpdated(page);
   return [
     crumbHtml([["Home", "/"], ["Guides", "/guides"], [page.crumb, null]]),
     `<p class="guide-eyebrow">GUIDE</p>`,
     `<h1>${esc(page.h1)}</h1>`,
     `<p class="guide-dek">${esc(page.dek)}</p>`,
-    `<p class="guide-byline">By PackPTS · Founder: <a href="/about#dave-maloney" style="${A}">Dave Maloney</a> · Updated <time datetime="${esc(GUIDE_UPDATED)}">${esc(updatedLabel())}</time></p>`,
+    `<p class="guide-byline">By PackPTS · Founder: <a href="/about#dave-maloney" style="${A}">Dave Maloney</a> · Updated <time datetime="${esc(updated)}">${esc(updatedLabel(updated))}</time></p>`,
     leadBlock(page.tldr, page.tieIn, catalog, page.path),
     toc,
     ...page.sections.map((s) => sectionHtml(s, catalog, page.path)),
@@ -233,8 +242,8 @@ export function guideSeoPage(path: string, sets: SeoSet[]): SeoPage | null {
           image: og ? `${ORIGIN}${og.file}?v=1` : undefined,
           author: { "@type": "Person", "@id": `${ORIGIN}/about#dave-maloney`, name: "Dave Maloney", url: `${ORIGIN}/about` },
           publisher: { "@id": `${ORIGIN}/#org` },
-          datePublished: GUIDE_UPDATED,
-          dateModified: GUIDE_UPDATED,
+          datePublished: guidePublished(page),
+          dateModified: guideUpdated(page),
           mainEntityOfPage: { "@type": "WebPage", "@id": `${ORIGIN}${page.path}` },
           inLanguage: "en",
         },

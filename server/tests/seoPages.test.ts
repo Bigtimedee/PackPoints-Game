@@ -143,7 +143,7 @@ describe("SEO pages", () => {
     expect(ROBOTS_TXT).toContain("Disallow: /api/play/");
     expect(ROBOTS_TXT).toContain("Sitemap: https://packpts.com/sitemap.xml");
     const xml = buildSitemapXml(SETS, "2026-12-21");
-    for (const u of ["/", "/daily", "/sets", "/how-to-play", "/points", "/guides", "/guides/junk-wax-era", "/guides/identify-a-baseball-card"]) expect(xml).toContain(`<loc>https://packpts.com${u}</loc>`);
+    for (const u of ["/", "/daily", "/sets", "/how-to-play", "/points", "/guides", "/guides/junk-wax-era", "/guides/identify-a-baseball-card", "/guides/1980s-baseball-card-brands", "/guides/baseball-card-condition-guide", "/guides/how-to-guess-the-player-on-a-baseball-card", "/guides/how-to-store-baseball-cards"]) expect(xml).toContain(`<loc>https://packpts.com${u}</loc>`);
     expect((xml.match(/<url>/g) || []).length).toBe(CORE_SITEMAP_PATHS.length + SETS.length);
     expect(buildSitemapPaths(SETS)).toEqual([...CORE_SITEMAP_PATHS, ...SETS.map((s) => `/sets/${s.slug}`)]);
     expect(xml).toContain("<loc>https://packpts.com/</loc><lastmod>2026-12-21</lastmod>");

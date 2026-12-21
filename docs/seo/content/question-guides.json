@@ -1,12 +1,24 @@
 {
   "updated": "2026-12-08",
   "junkWaxGuideSets": [
-    { "setId": "2b77043a-6583-4d79-b59d-d2ab20291a17" },
-    { "setId": "37fd025d-2ae1-4c92-b8ad-133375d0c722" },
-    { "setId": "891b39b8-0058-5e55-9837-6e4830c55d32" },
-    { "setId": "3ff8de8d-d6f3-4e3a-bd46-1eadb0c787e4" },
-    { "setId": "affd57b8-2b1d-4ea3-9f51-1530d8088e5c" },
-    { "setId": "d6997c20-0880-5119-80d2-9ce8c9b4727e" }
+    {
+      "setId": "2b77043a-6583-4d79-b59d-d2ab20291a17"
+    },
+    {
+      "setId": "37fd025d-2ae1-4c92-b8ad-133375d0c722"
+    },
+    {
+      "setId": "891b39b8-0058-5e55-9837-6e4830c55d32"
+    },
+    {
+      "setId": "3ff8de8d-d6f3-4e3a-bd46-1eadb0c787e4"
+    },
+    {
+      "setId": "affd57b8-2b1d-4ea3-9f51-1530d8088e5c"
+    },
+    {
+      "setId": "d6997c20-0880-5119-80d2-9ce8c9b4727e"
+    }
   ],
   "internalLinkModules": {
     "guides-hub": {
@@ -14,17 +26,29 @@
       "heading": "Play the junk wax era sets on PackPTS",
       "setIds": "junkWaxGuideSets",
       "guides": [],
-      "daily": { "label": "Play the Daily 5", "href": "/daily" }
+      "daily": {
+        "label": "Play the Daily 5",
+        "href": "/daily"
+      }
     },
     "guide-junk-wax-era": {
       "page": "/guides/junk-wax-era",
       "heading": "Play the sets from this era",
       "setIds": "junkWaxGuideSets",
       "guides": [
-        { "label": "How to identify a baseball card", "href": "/guides/identify-a-baseball-card" },
-        { "label": "All collector guides", "href": "/guides" }
+        {
+          "label": "How to identify a baseball card",
+          "href": "/guides/identify-a-baseball-card"
+        },
+        {
+          "label": "All collector guides",
+          "href": "/guides"
+        }
       ],
-      "daily": { "label": "Play the Daily 5", "href": "/daily" }
+      "daily": {
+        "label": "Play the Daily 5",
+        "href": "/daily"
+      }
     },
     "guide-identify-a-baseball-card": {
       "page": "/guides/identify-a-baseball-card",
@@ -34,10 +58,19 @@
         "37fd025d-2ae1-4c92-b8ad-133375d0c722"
       ],
       "guides": [
-        { "label": "What is the junk wax era?", "href": "/guides/junk-wax-era" },
-        { "label": "All collector guides", "href": "/guides" }
+        {
+          "label": "What is the junk wax era?",
+          "href": "/guides/junk-wax-era"
+        },
+        {
+          "label": "All collector guides",
+          "href": "/guides"
+        }
       ],
-      "daily": { "label": "Play the Daily 5", "href": "/daily" }
+      "daily": {
+        "label": "Play the Daily 5",
+        "href": "/daily"
+      }
     },
     "set-1986-topps-baseball": {
       "page": "/sets/1986-topps-baseball-2b77043a",
@@ -45,10 +78,19 @@
       "heading": "Collector guides",
       "setIds": [],
       "guides": [
-        { "label": "What is the junk wax era?", "href": "/guides/junk-wax-era" },
-        { "label": "How to identify a baseball card", "href": "/guides/identify-a-baseball-card" }
+        {
+          "label": "What is the junk wax era?",
+          "href": "/guides/junk-wax-era"
+        },
+        {
+          "label": "How to identify a baseball card",
+          "href": "/guides/identify-a-baseball-card"
+        }
       ],
-      "daily": { "label": "Play the Daily 5", "href": "/daily" }
+      "daily": {
+        "label": "Play the Daily 5",
+        "href": "/daily"
+      }
     },
     "set-1987-topps-baseball": {
       "page": "/sets/1987-topps-baseball-37fd025d",
@@ -56,10 +98,153 @@
       "heading": "Collector guides",
       "setIds": [],
       "guides": [
-        { "label": "What is the junk wax era?", "href": "/guides/junk-wax-era" },
-        { "label": "How to identify a baseball card", "href": "/guides/identify-a-baseball-card" }
+        {
+          "label": "What is the junk wax era?",
+          "href": "/guides/junk-wax-era"
+        },
+        {
+          "label": "How to identify a baseball card",
+          "href": "/guides/identify-a-baseball-card"
+        }
       ],
-      "daily": { "label": "Play the Daily 5", "href": "/daily" }
+      "daily": {
+        "label": "Play the Daily 5",
+        "href": "/daily"
+      }
+    },
+    "guide-1980s-baseball-card-brands": {
+      "page": "/guides/1980s-baseball-card-brands",
+      "heading": "Play sets from these brands",
+      "setIds": [
+        "37fd025d-2ae1-4c92-b8ad-133375d0c722",
+        "3ff8de8d-d6f3-4e3a-bd46-1eadb0c787e4",
+        "891b39b8-0058-5e55-9837-6e4830c55d32",
+        "eb88c57e-cbd5-5d4b-a223-37b8fa8f99c2"
+      ],
+      "guides": [
+        {
+          "label": "What is the junk wax era?",
+          "href": "/guides/junk-wax-era"
+        },
+        {
+          "label": "How to identify a baseball card",
+          "href": "/guides/identify-a-baseball-card"
+        },
+        {
+          "label": "All collector guides",
+          "href": "/guides"
+        }
+      ],
+      "hubs": [
+        {
+          "label": "Topps sets",
+          "href": "/sets/brand/topps"
+        },
+        {
+          "label": "Donruss sets",
+          "href": "/sets/brand/donruss"
+        },
+        {
+          "label": "Fleer sets",
+          "href": "/sets/brand/fleer"
+        },
+        {
+          "label": "Upper Deck sets",
+          "href": "/sets/brand/upper-deck"
+        }
+      ],
+      "daily": {
+        "label": "Play the Daily 5",
+        "href": "/daily"
+      }
+    },
+    "guide-baseball-card-condition-guide": {
+      "page": "/guides/baseball-card-condition-guide",
+      "heading": "Keep reading",
+      "setIds": [],
+      "guides": [
+        {
+          "label": "How to store baseball cards",
+          "href": "/guides/how-to-store-baseball-cards"
+        },
+        {
+          "label": "How to identify a baseball card",
+          "href": "/guides/identify-a-baseball-card"
+        },
+        {
+          "label": "What is the junk wax era?",
+          "href": "/guides/junk-wax-era"
+        }
+      ],
+      "hubs": [
+        {
+          "label": "Junk wax era sets",
+          "href": "/sets/era/junk-wax-era"
+        }
+      ],
+      "daily": {
+        "label": "Play the Daily 5",
+        "href": "/daily"
+      }
+    },
+    "guide-how-to-guess-the-player": {
+      "page": "/guides/how-to-guess-the-player-on-a-baseball-card",
+      "heading": "Practice on these sets",
+      "setIds": [
+        "37fd025d-2ae1-4c92-b8ad-133375d0c722",
+        "affd57b8-2b1d-4ea3-9f51-1530d8088e5c",
+        "64130c7a-6b1a-533c-9575-1089f7adfdce",
+        "891b39b8-0058-5e55-9837-6e4830c55d32"
+      ],
+      "guides": [
+        {
+          "label": "How to identify a baseball card",
+          "href": "/guides/identify-a-baseball-card"
+        },
+        {
+          "label": "All collector guides",
+          "href": "/guides"
+        }
+      ],
+      "hubs": [
+        {
+          "label": "Baseball sets",
+          "href": "/sets/sport/baseball"
+        }
+      ],
+      "daily": {
+        "label": "Play the Daily 5",
+        "href": "/daily"
+      }
+    },
+    "guide-how-to-store-baseball-cards": {
+      "page": "/guides/how-to-store-baseball-cards",
+      "heading": "Keep reading",
+      "setIds": [],
+      "guides": [
+        {
+          "label": "Baseball card condition guide",
+          "href": "/guides/baseball-card-condition-guide"
+        },
+        {
+          "label": "How to identify a baseball card",
+          "href": "/guides/identify-a-baseball-card"
+        },
+        {
+          "label": "What is the junk wax era?",
+          "href": "/guides/junk-wax-era"
+        }
+      ],
+      "hubs": [
+        {
+          "label": "Baseball sets",
+          "href": "/sets/sport/baseball"
+        }
+      ],
+      "daily": {
+        "label": "Play the Daily 5",
+        "href": "/daily"
+      }
     }
   },
   "og": {
@@ -74,6 +259,22 @@
     "/guides/identify-a-baseball-card": {
       "file": "/og/guides-identify-a-baseball-card.png",
       "alt": "PackPTS guide: How to identify a baseball card. Three abstract card backs with a gold mask bar."
+    },
+    "/guides/1980s-baseball-card-brands": {
+      "file": "/og/guides-1980s-baseball-card-brands.png",
+      "alt": "PackPTS guide: 1980s baseball card brands. Three abstract card backs with a gold mask bar."
+    },
+    "/guides/baseball-card-condition-guide": {
+      "file": "/og/guides-baseball-card-condition-guide.png",
+      "alt": "PackPTS guide: baseball card condition. Three abstract card backs with a gold mask bar."
+    },
+    "/guides/how-to-guess-the-player-on-a-baseball-card": {
+      "file": "/og/guides-how-to-guess-the-player-on-a-baseball-card.png",
+      "alt": "PackPTS guide: how to guess the player on a baseball card. Three abstract card backs with a gold mask bar."
+    },
+    "/guides/how-to-store-baseball-cards": {
+      "file": "/og/guides-how-to-store-baseball-cards.png",
+      "alt": "PackPTS guide: how to store baseball cards. Three abstract card backs with a gold mask bar."
     }
   },
   "hub": {
@@ -94,6 +295,30 @@
         "eyebrow": "IDENTIFYING CARDS",
         "title": "How to identify a baseball card",
         "description": "How to find the year, brand and card number, and how to read the back of the card."
+      },
+      {
+        "href": "/guides/1980s-baseball-card-brands",
+        "eyebrow": "CARD BRANDS",
+        "title": "1980s card brands",
+        "description": "Five brands defined 1980s baseball cards. Here is when each one started, what set it apart and how to tell which brand made the card in your hands."
+      },
+      {
+        "href": "/guides/baseball-card-condition-guide",
+        "eyebrow": "CARD CONDITION",
+        "title": "Card condition",
+        "description": "Four checks tell you most of what you need to know about a card's condition. Here is what to look for, what PSA's top grade requires and what never to try at home."
+      },
+      {
+        "href": "/guides/how-to-guess-the-player-on-a-baseball-card",
+        "eyebrow": "PLAYING",
+        "title": "Guess the player",
+        "description": "When the name is hidden, the rest of the card still talks. Five clues narrow the field fast, and they work whether you are playing PackPTS or sorting a shoebox."
+      },
+      {
+        "href": "/guides/how-to-store-baseball-cards",
+        "eyebrow": "COLLECTING",
+        "title": "Store baseball cards",
+        "description": "A few inexpensive holders keep scratches, corner wear and edge damage off your cards. Here is what each one is for and when to use it."
       }
     ],
     "module": "guides-hub"
@@ -112,7 +337,12 @@
         "id": "what-years-are-junk-wax-era-cards",
         "question": "What years are junk wax era cards?",
         "answer": "Most collectors place the junk wax era in the late 1980s and early 1990s, most often from about 1987 to 1994, though some start it in 1986 or end it in 1993. What defines the era is overproduction: card makers printed enormous quantities, so most common cards from those years are plentiful and inexpensive.",
-        "related": [{ "label": "How to identify a baseball card", "href": "/guides/identify-a-baseball-card" }]
+        "related": [
+          {
+            "label": "How to identify a baseball card",
+            "href": "/guides/identify-a-baseball-card"
+          }
+        ]
       },
       "sections": [
         {
@@ -139,7 +369,12 @@
           "id": "how-to-tell-if-a-baseball-card-is-valuable",
           "h2": "How to tell if a baseball card is valuable",
           "answer": "Identify the exact card first: year, brand and card number. Then ask whether it is a rookie card or another notable card, and judge its condition by centering, corners, edges and surface. Finally, check recent completed sales for that exact card in similar condition. Most junk wax commons fail this test; a few notable rookies and top-grade copies pass.",
-          "related": [{ "label": "How to identify a baseball card", "href": "/guides/identify-a-baseball-card" }]
+          "related": [
+            {
+              "label": "How to identify a baseball card",
+              "href": "/guides/identify-a-baseball-card"
+            }
+          ]
         }
       ],
       "faqs": [
@@ -153,8 +388,14 @@
           "question": "Is 1986 Topps Baseball part of the junk wax era?",
           "answer": "It depends on where a collector draws the line. Some include 1986, while the most common framing starts the junk wax era in 1987 and runs to about 1994. PackPTS calls 1986 Topps Baseball the mid eighties, just before the junk wax boom, and 1987 Topps Baseball the early junk wax era. Either way, 1986 sits near the start.",
           "answerLinks": [
-            { "label": "1986 Topps Baseball", "href": "/sets/1986-topps-baseball-2b77043a" },
-            { "label": "1987 Topps Baseball", "href": "/sets/1987-topps-baseball-37fd025d" }
+            {
+              "label": "1986 Topps Baseball",
+              "href": "/sets/1986-topps-baseball-2b77043a"
+            },
+            {
+              "label": "1987 Topps Baseball",
+              "href": "/sets/1987-topps-baseball-37fd025d"
+            }
           ]
         },
         {
@@ -175,17 +416,44 @@
       ],
       "tieIn": {
         "text": "Grew up with these cards? On PackPTS you can play the junk wax era sets we host, including 1986 Topps, 1987 Topps and 1988 Topps Baseball. Each card is real, with the player's name masked, and you pick the player from four choices.",
-        "link": { "label": "See the junk wax era sets on PackPTS", "href": "/sets" }
+        "link": {
+          "label": "See the junk wax era sets on PackPTS",
+          "href": "/sets"
+        }
       },
       "sources": [
-        { "label": "Topps Ripped: Junk Wax Era", "href": "https://ripped.topps.com/definition/junk-wax-era/" },
-        { "label": "Set Stacker: What Is the Junk Wax Era?", "href": "https://setstacker.com/guides/junk-wax-era" },
-        { "label": "Chronic Cards: Junk Wax Era Explained", "href": "https://chronicsportscards.com/pages/junk-wax-era" },
-        { "label": "1981 Fleer license history", "href": "https://baseballhall.org/discover/card-corner/1981-lynn-mcglothen-fleer-card" },
-        { "label": "SABR: The Great Topps Baseball Card Monopoly", "href": "https://sabr.org/latest/armour-the-great-topps-baseball-card-monopoly-competition/" },
-        { "label": "Starr Cards: History of Baseball Cards", "href": "https://starrcards.com/history-of-baseball-cards/" },
-        { "label": "PSA CardFacts: 1987 Topps", "href": "https://www.psacard.com/cardfacts/baseball-cards/1987-topps/335" },
-        { "label": "Dan Trades Cards: Are 1987 Topps Worth Anything?", "href": "https://dantradescards.com/blog/are-1987-topps-worth-anything/" }
+        {
+          "label": "Topps Ripped: Junk Wax Era",
+          "href": "https://ripped.topps.com/definition/junk-wax-era/"
+        },
+        {
+          "label": "Set Stacker: What Is the Junk Wax Era?",
+          "href": "https://setstacker.com/guides/junk-wax-era"
+        },
+        {
+          "label": "Chronic Cards: Junk Wax Era Explained",
+          "href": "https://chronicsportscards.com/pages/junk-wax-era"
+        },
+        {
+          "label": "1981 Fleer license history",
+          "href": "https://baseballhall.org/discover/card-corner/1981-lynn-mcglothen-fleer-card"
+        },
+        {
+          "label": "SABR: The Great Topps Baseball Card Monopoly",
+          "href": "https://sabr.org/latest/armour-the-great-topps-baseball-card-monopoly-competition/"
+        },
+        {
+          "label": "Starr Cards: History of Baseball Cards",
+          "href": "https://starrcards.com/history-of-baseball-cards/"
+        },
+        {
+          "label": "PSA CardFacts: 1987 Topps",
+          "href": "https://www.psacard.com/cardfacts/baseball-cards/1987-topps/335"
+        },
+        {
+          "label": "Dan Trades Cards: Are 1987 Topps Worth Anything?",
+          "href": "https://dantradescards.com/blog/are-1987-topps-worth-anything/"
+        }
       ]
     },
     {
@@ -201,13 +469,18 @@
         "id": "how-do-i-identify-a-baseball-card",
         "question": "How do I identify a baseball card?",
         "answer": "Start with the front for the brand logo and design, then turn the card over. The back usually shows the card number, often in a corner, and a small copyright line with a year near the bottom. Put the year, brand and card number together and match them to a set checklist to confirm exactly which card you have.",
-        "related": [{ "label": "What is the junk wax era?", "href": "/guides/junk-wax-era" }]
+        "related": [
+          {
+            "label": "What is the junk wax era?",
+            "href": "/guides/junk-wax-era"
+          }
+        ]
       },
       "sections": [
         {
           "id": "how-do-i-know-what-year-my-baseball-card-is",
           "h2": "How do I know what year my baseball card is?",
-          "answer": "Look for the copyright line, the small print near the bottom of the back that starts with © or \"Copyright\" and gives a year and the maker. Then check the stats table. The last season listed is usually the year before the set came out, so stats ending in 1986 usually mean a 1987 card. Traded sets use the copyright year."
+          "answer": "Look for the copyright line, the small print near the bottom of the back that starts with \u00a9 or \"Copyright\" and gives a year and the maker. Then check the stats table. The last season listed is usually the year before the set came out, so stats ending in 1986 usually mean a 1987 card. Traded sets use the copyright year."
         },
         {
           "id": "where-to-find-the-card-number",
@@ -228,7 +501,12 @@
           "id": "how-to-tell-if-a-baseball-card-is-valuable",
           "h2": "How to tell if a baseball card is valuable",
           "answer": "Once you know exactly which card you have, judge whether it is a rookie card or another notable card, then check condition: centering, corners, edges and surface. Compare recent completed sales for that exact card in similar condition, not asking prices. Many late 1980s and early 1990s cards are common from overproduction, so age alone is not proof of value.",
-          "related": [{ "label": "What is the junk wax era?", "href": "/guides/junk-wax-era" }]
+          "related": [
+            {
+              "label": "What is the junk wax era?",
+              "href": "/guides/junk-wax-era"
+            }
+          ]
         }
       ],
       "faqs": [
@@ -255,14 +533,424 @@
       ],
       "tieIn": {
         "text": "Want to test your eye? On PackPTS the player's name is masked, so you read the clues: the uniform, team colors, photo and set design. Try the Daily 5, five cards that are the same for every player.",
-        "link": { "label": "Play the Daily 5", "href": "/daily" }
+        "link": {
+          "label": "Play the Daily 5",
+          "href": "/daily"
+        }
       },
       "sources": [
-        { "label": "Tallyslab: How to read a card's year, set and number", "href": "https://tallyslab.com/guides/how-to-read-a-cards-year-set-and-number" },
-        { "label": "Cardzen: How to Identify Sports Cards", "href": "https://getcardzen.com/guides/how-to-identify-sports-cards" },
-        { "label": "Home Team Box: How to Identify a Baseball Card in Seconds", "href": "https://www.hometeambox.com/how-to-identify-a-baseball-card/" },
-        { "label": "Topps Ripped: Junk Wax Era", "href": "https://ripped.topps.com/definition/junk-wax-era/" }
+        {
+          "label": "Tallyslab: How to read a card's year, set and number",
+          "href": "https://tallyslab.com/guides/how-to-read-a-cards-year-set-and-number"
+        },
+        {
+          "label": "Cardzen: How to Identify Sports Cards",
+          "href": "https://getcardzen.com/guides/how-to-identify-sports-cards"
+        },
+        {
+          "label": "Home Team Box: How to Identify a Baseball Card in Seconds",
+          "href": "https://www.hometeambox.com/how-to-identify-a-baseball-card/"
+        },
+        {
+          "label": "Topps Ripped: Junk Wax Era",
+          "href": "https://ripped.topps.com/definition/junk-wax-era/"
+        }
       ]
+    },
+    {
+      "path": "/guides/1980s-baseball-card-brands",
+      "published": "2026-12-20",
+      "title": "1980s Baseball Card Brands Explained | PackPTS",
+      "metaDescription": "Topps, Donruss, Fleer, Score and Upper Deck: who made baseball cards in the 1980s, when each brand started, and how to tell them apart.",
+      "crumb": "1980s card brands",
+      "eyebrow": "CARD BRANDS",
+      "h1": "Topps, Donruss, Fleer and Upper Deck: who made 1980s baseball cards",
+      "dek": "Five brands defined 1980s baseball cards. Here is when each one started, what set it apart and how to tell which brand made the card in your hands.",
+      "module": "guide-1980s-baseball-card-brands",
+      "tldr": {
+        "id": "who-made-baseball-cards-in-the-1980s",
+        "question": "Who made baseball cards in the 1980s?",
+        "answer": "Topps, Donruss and Fleer made the main baseball card sets of the 1980s. Donruss and Fleer released their first full sets in 1981, ending years of Topps as the only major maker. Score added its first traditional baseball set in 1988, and Upper Deck followed in 1989.",
+        "related": [
+          {
+            "label": "What is the junk wax era?",
+            "href": "/guides/junk-wax-era"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "id": "topps",
+          "h2": "Topps: the longtime leader",
+          "answer": "Topps was the only major maker of baseball card sets until 1981, when Donruss and Fleer arrived. It continued to issue a new set every year through the 1980s, so its cards are the easiest to line up year by year. Check the copyright line on the back to confirm the maker.",
+          "related": [
+            {
+              "label": "Browse Topps sets on PackPTS",
+              "href": "/sets/brand/topps"
+            }
+          ]
+        },
+        {
+          "id": "donruss-and-fleer",
+          "h2": "Donruss and Fleer: the 1981 challengers",
+          "answer": "Donruss and Fleer both released their first full baseball sets in 1981. A baseballhall.org Card Corner essay traces the change to a lawsuit Fleer filed against Topps and the players' union in 1975. After 1981, collectors could choose from three brands each year.",
+          "related": [
+            {
+              "label": "Browse Donruss sets on PackPTS",
+              "href": "/sets/brand/donruss"
+            },
+            {
+              "label": "Browse Fleer sets on PackPTS",
+              "href": "/sets/brand/fleer"
+            }
+          ]
+        },
+        {
+          "id": "score",
+          "h2": "Score: a 1988 arrival",
+          "answer": "Score released its first traditional baseball card set in 1988. Its maker began as Optigraphics and had earlier released Sportflics in 1986, a product that used a motion effect to display three different images depending on how you held the card, before Score arrived."
+        },
+        {
+          "id": "upper-deck",
+          "h2": "Upper Deck: the 1989 newcomer",
+          "answer": "Upper Deck received its Major League Baseball license on December 23, 1988 and released its first baseball set in 1989. That set stood out with glossy fronts, thicker card stock, a second photo on the back and a small hologram.",
+          "related": [
+            {
+              "label": "Browse Upper Deck sets on PackPTS",
+              "href": "/sets/brand/upper-deck"
+            }
+          ]
+        },
+        {
+          "id": "which-brand-made-my-card",
+          "h2": "How to tell which brand made a card",
+          "answer": "Look at the front for the brand's logo and overall design, then turn the card over. The copyright line near the bottom of the back names the maker and gives a year. Match the maker, year and card number to a checklist to confirm the exact set.",
+          "related": [
+            {
+              "label": "How to identify a baseball card",
+              "href": "/guides/identify-a-baseball-card"
+            }
+          ]
+        }
+      ],
+      "faqs": [
+        {
+          "id": "when-did-donruss-and-fleer-start-making-baseball-cards",
+          "question": "When did Donruss and Fleer start making baseball cards?",
+          "answer": "Both released their first full baseball sets in 1981. Before that, Topps had been the major maker for more than 20 years. A 1980 district court ruling in the lawsuit Fleer brought against Topps and the players' union barred Topps from enforcing its exclusive player contracts."
+        },
+        {
+          "id": "when-did-upper-deck-start-making-baseball-cards",
+          "question": "When did Upper Deck start making baseball cards?",
+          "answer": "Upper Deck was founded in 1988 and received its Major League Baseball license on December 23, 1988. It released its first baseball set in 1989, which stood out with glossy fronts and thicker card stock than other cards of the time, according to Wikipedia's company history."
+        },
+        {
+          "id": "was-score-a-1980s-baseball-card-brand",
+          "question": "Was Score a 1980s baseball card brand?",
+          "answer": "Yes, from 1988. Score released its first traditional baseball card set that year. The company behind it began as Optigraphics and had released Sportflics in 1986, so Score arrived late in the decade compared with Topps, Donruss and Fleer, which all had sets by 1981."
+        },
+        {
+          "id": "brand-vs-set",
+          "question": "What is the difference between a card brand and a card set?",
+          "answer": "A brand is the maker, such as Topps or Fleer. A set is one release from that maker, usually tied to a year. One maker can release several sets in a year, so identify the set, not just the brand, before you look up a card.",
+          "related": [
+            {
+              "label": "How to identify a baseball card",
+              "href": "/guides/identify-a-baseball-card"
+            }
+          ]
+        }
+      ],
+      "tieIn": {
+        "text": "Grew up opening these brands? PackPTS hosts Topps, Donruss, Fleer and Upper Deck baseball sets, each with the player's name masked. You pick the player from four choices.",
+        "link": {
+          "label": "See the junk wax era sets on PackPTS",
+          "href": "/sets/era/junk-wax-era"
+        }
+      },
+      "sources": [
+        {
+          "label": "baseballhall.org Card Corner: 1981 Fleer card and the end of the Topps monopoly",
+          "href": "https://baseballhall.org/discover/card-corner/1981-lynn-mcglothen-fleer-card"
+        },
+        {
+          "label": "SABR Baseball Cards Research Committee: Baseball card litigation, 1965 to 1988",
+          "href": "https://sabrbaseballcards.blog/2022/03/21/death-and-taxes-and-baseball-card-litigation-part-ii-1965-1988/"
+        },
+        {
+          "label": "Baseball-Reference Bullpen: Pinnacle Brands (Score and Sportflics)",
+          "href": "https://www.baseball-reference.com/bullpen/Pinnacle_Brands"
+        },
+        {
+          "label": "Upper Deck: company history",
+          "href": "https://upperdeck.com/about-upper-deck/history/"
+        },
+        {
+          "label": "Wikipedia: Upper Deck Company",
+          "href": "https://en.wikipedia.org/wiki/Upper_Deck"
+        }
+      ],
+      "updated": "2026-12-20"
+    },
+    {
+      "path": "/guides/baseball-card-condition-guide",
+      "published": "2026-12-20",
+      "title": "Baseball Card Condition: Centering, Corners, Edges | PackPTS",
+      "metaDescription": "How to check a baseball card's condition: centering, corners, edges and surface, plus what PSA's top grade requires and what you should never try to fix.",
+      "crumb": "Card condition",
+      "eyebrow": "CARD CONDITION",
+      "h1": "How to check a baseball card's condition: centering, corners, edges and surface",
+      "dek": "Four checks tell you most of what you need to know about a card's condition. Here is what to look for, what PSA's top grade requires and what never to try at home.",
+      "module": "guide-baseball-card-condition-guide",
+      "tldr": {
+        "id": "how-do-i-check-a-baseball-cards-condition",
+        "question": "How do I check a baseball card's condition?",
+        "answer": "Check four things: centering, corners, edges and surface. Centering is how evenly the picture sits inside the card's frame. Corners should be sharp, edges clean, and the surface free of scratches, stains and print defects. Use a bright light and look at both the front and the back.",
+        "related": [
+          {
+            "label": "How to identify a baseball card",
+            "href": "/guides/identify-a-baseball-card"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "id": "what-is-centering",
+          "h2": "What is centering?",
+          "answer": "Centering is how evenly the printed image sits inside the card's frame. Compare the margins left to right and top to bottom. A PSA Gem Mint 10 must be centered within approximately 55/45 percent on the front and 75/25 percent on the back."
+        },
+        {
+          "id": "corners-and-edges",
+          "h2": "What to look for on corners and edges",
+          "answer": "Corners should come to four sharp points, with no fraying, rounding or softness. Edges should be clean, without chipping or rough spots. PSA describes its top grade as a card with four perfectly sharp corners, so a card with soft or rounded corners cannot reach that grade."
+        },
+        {
+          "id": "surface",
+          "h2": "What to look for on the surface",
+          "answer": "Tilt the card under a bright light to check the surface. Look for scratches, creases, stains, print defects and dull or missing gloss. PSA describes a Gem Mint 10 as having sharp focus and full original gloss, and being free of staining of any kind."
+        },
+        {
+          "id": "never-fix-a-card",
+          "h2": "Never try to clean or repair a card",
+          "answer": "Leave wear as it is. PSA will not grade cards with evidence of trimming, re-coloring or restoration, and it treats a card with a foreign substance such as cleaning spray or wax on the surface as altered. An honest worn card is better than a doctored one."
+        },
+        {
+          "id": "does-condition-matter-for-junk-wax",
+          "h2": "Does condition matter for junk wax cards?",
+          "answer": "Condition matters most for notable cards. Most common junk wax cards sell for modest sums even in sharp condition because they were printed in huge numbers. Check recent completed sales for the exact card in similar condition before you pay to have it graded.",
+          "related": [
+            {
+              "label": "What is the junk wax era?",
+              "href": "/guides/junk-wax-era"
+            }
+          ]
+        }
+      ],
+      "faqs": [
+        {
+          "id": "what-does-centering-mean-on-a-baseball-card",
+          "question": "What does centering mean on a baseball card?",
+          "answer": "Centering describes how evenly the picture is positioned within the card's frame. A well-centered card has similar margins on opposite sides. Off-center cards have a thick margin on one side and a thin one on the other, on the front, the back or both."
+        },
+        {
+          "id": "what-is-a-psa-gem-mint-10-baseball-card",
+          "question": "What is a PSA Gem Mint 10 baseball card?",
+          "answer": "PSA calls a Gem Mint 10 a virtually perfect card: four perfectly sharp corners, sharp focus, full original gloss and no staining. Centering must be within approximately 55/45 on the front and 75/25 on the back. A slight printing imperfection can be allowed."
+        },
+        {
+          "id": "can-i-clean-a-baseball-card",
+          "question": "Can I clean a baseball card?",
+          "answer": "No. Do not wipe, spray or polish a card. PSA treats a card with a foreign substance such as cleaning spray or wax on the surface as altered, and it will not grade cards that have restoration. Store the card in a soft sleeve and leave it as found."
+        },
+        {
+          "id": "why-wont-psa-grade-a-trimmed-card",
+          "question": "Why won't PSA grade a trimmed card?",
+          "answer": "PSA does not grade cards with evidence of trimming, re-coloring, restoration or other tampering. It lists signs of trimming such as a hooked look along the edge, edges that are unusually sharp for the issue, or an inconsistent tone in the edge color."
+        }
+      ],
+      "tieIn": {
+        "text": "Want to test your eye on real card designs? On PackPTS each card is real with the player's name masked, and you pick the player from four choices.",
+        "link": {
+          "label": "Browse the sets you can play",
+          "href": "/sets"
+        }
+      },
+      "sources": [
+        {
+          "label": "PSA: Grading Standards",
+          "href": "https://www.psacard.com/gradingstandards"
+        }
+      ],
+      "updated": "2026-12-20"
+    },
+    {
+      "path": "/guides/how-to-guess-the-player-on-a-baseball-card",
+      "published": "2026-12-20",
+      "title": "How to Guess the Player on a Baseball Card | PackPTS",
+      "metaDescription": "No name on the card? Use the team, uniform, position and set year to narrow it down. Five clues that help you name the player on a masked baseball card.",
+      "crumb": "Guess the player",
+      "eyebrow": "PLAYING",
+      "h1": "How to guess the player on a baseball card without the name",
+      "dek": "When the name is hidden, the rest of the card still talks. Five clues narrow the field fast, and they work whether you are playing PackPTS or sorting a shoebox.",
+      "module": "guide-how-to-guess-the-player",
+      "tldr": {
+        "id": "how-do-i-guess-the-player-on-a-card-with-the-name-hidden",
+        "question": "How do I guess the player on a baseball card when the name is hidden?",
+        "answer": "Work from the clues that are left: the team, the uniform and colors, the position and the year of the set. The year tells you who was on a roster. Narrow the field with those clues, then pick the most likely match from the names you are offered.",
+        "related": [
+          {
+            "label": "How to play PackPTS",
+            "href": "/how-to-play"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "id": "start-with-the-team",
+          "h2": "Start with the team",
+          "answer": "The uniform, cap logo and colors point to the team, which is usually the fastest clue to read. Once you know the team and the year of the set, the group of possible players shrinks to one roster, and the four names you are offered become much easier to sort."
+        },
+        {
+          "id": "use-the-set-year",
+          "h2": "Use the set year",
+          "answer": "The year of the set tells you which season's rosters to think about. Combine it with the team and the field narrows quickly. After the team, the year is the most useful single clue, and it is printed right in the set name, so you always have it to work from."
+        },
+        {
+          "id": "check-the-position",
+          "h2": "Check the position",
+          "answer": "Position gives you another filter. A catcher's gear is easy to spot, and a pitcher's windup or a batter's stance narrows the choices just as fast. Equipment and pose often separate players who share a team and a season, so look at what the player is doing, not only the uniform."
+        },
+        {
+          "id": "read-the-design",
+          "h2": "Read the card design",
+          "answer": "The frame, color scheme and layout change from set to set, so the design tells you the brand and the year. Once you recognize a set's design, you know which seasons and rosters to think about and can ignore everything else."
+        },
+        {
+          "id": "when-you-are-unsure",
+          "h2": "When you are unsure, eliminate",
+          "answer": "With four names to choose from, you do not need certainty. Rule out any name that does not fit the team, the year or the position. If two names remain, go with the one you recognize from that season and trust what you know."
+        }
+      ],
+      "faqs": [
+        {
+          "id": "does-packpts-display-the-player-name-during-a-round",
+          "question": "Does PackPTS display the player's name during a round?",
+          "answer": "No. The name is masked on the card. You see a real card, then pick the player from four names and submit your answer. Correct answers earn points. The mask is the whole game, so you work from the photo, the team and the design."
+        },
+        {
+          "id": "does-packpts-publish-a-card-list-to-study",
+          "question": "Does PackPTS publish a card list I can study?",
+          "answer": "No. PackPTS does not publish card lists for sets in play, so the game stays fair. To get better, learn a set's design and era, then play it. For a full numbered checklist of a release, use a dedicated checklist site."
+        },
+        {
+          "id": "how-many-choices-do-i-get",
+          "question": "How many name choices do I get on each card?",
+          "answer": "Four. Each card offers four names. Pick one and submit. The answer choices for a card stay the same however many times you load it, so the clues on the card itself are what help you, not guesswork on the choices."
+        }
+      ],
+      "tieIn": {
+        "text": "Want to try it? Pick a set, and PackPTS deals a real card with the player's name masked. You choose the player from four names. It is free, with nothing to download.",
+        "link": {
+          "label": "Browse the sets you can play",
+          "href": "/sets"
+        }
+      },
+      "sources": [
+        {
+          "label": "PackPTS: How to play",
+          "href": "/how-to-play"
+        },
+        {
+          "label": "PackPTS: Sets you can play",
+          "href": "/sets"
+        }
+      ],
+      "updated": "2026-12-20"
+    },
+    {
+      "path": "/guides/how-to-store-baseball-cards",
+      "published": "2026-12-20",
+      "title": "Store Baseball Cards: Sleeves and Toploaders | PackPTS",
+      "metaDescription": "How to store baseball cards: penny sleeves, toploaders, semi-rigid holders for grading, binder pages and boxes. Standard cards measure 2.5 by 3.5 inches.",
+      "crumb": "Store baseball cards",
+      "eyebrow": "COLLECTING",
+      "h1": "How to store and protect baseball cards",
+      "dek": "A few inexpensive holders keep scratches, corner wear and edge damage off your cards. Here is what each one is for and when to use it.",
+      "module": "guide-how-to-store-baseball-cards",
+      "tldr": {
+        "id": "how-do-i-store-baseball-cards",
+        "question": "How do I store baseball cards?",
+        "answer": "Put each card you want to protect in a soft penny sleeve, add a toploader for more valuable cards, and keep the rest in a storage box. Use 9-pocket binder pages for sets. Standard baseball cards measure 2.5 by 3.5 inches, so buy holders made for that size.",
+        "related": [
+          {
+            "label": "Baseball card condition guide",
+            "href": "/guides/baseball-card-condition-guide"
+          }
+        ]
+      },
+      "sections": [
+        {
+          "id": "penny-sleeves",
+          "h2": "Penny sleeves for everyday protection",
+          "answer": "A soft penny sleeve is the basic layer for everyday protection. Ultra PRO recommends using one before a card goes into a toploader, to help prevent surface scratches and corner wear while you store and handle it. Sleeve the card first, then add any other holder."
+        },
+        {
+          "id": "toploaders",
+          "h2": "Toploaders for more valuable cards",
+          "answer": "A toploader is a rigid transparent holder that protects valuable cards from scratches, edge wear and handling. For standard 2.5 by 3.5 inch cards, choose a regular toploader designed for cards up to 35pt thick. Slide the sleeved card in slowly so the corners do not catch."
+        },
+        {
+          "id": "semi-rigid-holders",
+          "h2": "Semi-rigid holders for grading",
+          "answer": "If you plan to send a card to a grading company, many collectors use a semi-rigid holder, often called a Card Saver. Ultra PRO notes that many collectors prefer them for shipping cards to grading services. Check your grading company's submission rules before you buy holders."
+        },
+        {
+          "id": "binders-and-pages",
+          "h2": "Binder pages for sets",
+          "answer": "A binder with 9-pocket pages made for standard-size sports cards works well for complete sets, team collections, rookies and inserts. Each card sits in its own pocket where you can see it, and you can flip through a whole set without taking a single card out."
+        },
+        {
+          "id": "storage-boxes",
+          "h2": "Storage boxes for the rest",
+          "answer": "Storage boxes keep commons, inserts, parallels and duplicate cards organized while keeping the collection accessible. Sort cards by year, brand and card number before they go in the box, so a specific card is quick to find when you want it, even years later."
+        }
+      ],
+      "faqs": [
+        {
+          "id": "what-size-are-baseball-cards",
+          "question": "What size are baseball cards?",
+          "answer": "Most baseball cards use the standard size of 2.5 by 3.5 inches, and sleeves, toploaders and binder pages are made for that size. If you have an unusual card that looks larger or smaller than the others, measure it before you buy supplies for it."
+        },
+        {
+          "id": "do-i-need-a-penny-sleeve-and-a-toploader",
+          "question": "Do I need both a penny sleeve and a toploader?",
+          "answer": "For cards you want to protect well, yes. Ultra PRO recommends using a soft sleeve before the toploader to help prevent surface scratches and corner wear. The sleeve covers the card, and the toploader adds a rigid shell around it, so the two work as a pair."
+        },
+        {
+          "id": "what-holder-should-i-use-to-send-a-card-for-grading",
+          "question": "What holder should I use to send a card for grading?",
+          "answer": "Many collectors use a semi-rigid holder, such as a Card Saver, for cards they plan to submit for professional grading. Rules differ between grading companies, so read the submission instructions of the company you choose before you pack anything or buy any holders."
+        },
+        {
+          "id": "how-should-i-store-a-complete-set",
+          "question": "How should I store a complete set?",
+          "answer": "A binder with 9-pocket pages made for standard-size sports cards is a common choice for a complete set, because each card is visible and the set stays in order. Keep duplicates and commons you are not displaying in a separate storage box, sorted by number."
+        }
+      ],
+      "tieIn": {
+        "text": "Pulled out an old shoebox of cards? PackPTS hosts classic baseball sets where each real card has the player's name masked, so you can test your memory of the era.",
+        "link": {
+          "label": "See the junk wax era sets on PackPTS",
+          "href": "/sets/era/junk-wax-era"
+        }
+      },
+      "sources": [
+        {
+          "label": "Ultra PRO: Protecting your collection, baseball cards",
+          "href": "https://support.ultrapro.com/en-US/protecting-your-collection---baseball-cards-7956773"
+        }
+      ],
+      "updated": "2026-12-20"
     }
   ],
   "setFaqs": {

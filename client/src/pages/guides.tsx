@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { SETS_POLISH, setShareSlug } from "@/lib/setsPolish";
 import {
   GUIDE_HUB,
-  GUIDE_UPDATED,
   guideByPath,
+  guideUpdated,
   liveHref,
   resolveInternalModule,
+  resolveTieInHref,
   updatedLabel,
   type CatalogSet,
   type GuideLink,
@@ -92,7 +93,10 @@ function AnswerText({ answer, links, catalog, currentPath }: { answer: string; l
 }
 
 function Related({ links, catalog, currentPath }: { links?: GuideLink[]; catalog: CatalogSet[]; currentPath: string }) {
-  const items = (links ?? []).filter((l) => l.href !== currentPath);
+  const items = (links ?? []).flatMap((l) => {
+    const href = liveHref(l.href, catalog);
+    return href && href !== currentPath ? [{ label: l.label, href }] : [];
+  });
   if (!items.length) return null;
   return (
     <p className="mt-4 text-sm text-muted-foreground">
@@ -105,7 +109,7 @@ function Related({ links, catalog, currentPath }: { links?: GuideLink[]; catalog
 }
 
 function LinkModule({ mod }: { mod: ResolvedModule }) {
-  if (!mod.heading || mod.sets.length + mod.guides.length + (mod.daily ? 1 : 0) === 0) return null;
+  if (!mod.heading || mod.sets.length + mod.guides.length + mod.hubs.length + (mod.daily ? 1 : 0) === 0) return null;
   return (
     <nav aria-labelledby="internal-links-h" className="bg-card border border-card-border rounded-lg p-4 sm:p-6">
       <h2 id="internal-links-h" className="text-xl font-semibold">{mod.heading}</h2>
@@ -114,11 +118,16 @@ function LinkModule({ mod }: { mod: ResolvedModule }) {
           {mod.sets.map((l) => <li key={l.href}><TextLink href={l.href}>{l.label}</TextLink></li>)}
         </ul>
       ) : null}
-      {mod.guides.length || mod.daily ? (
+      {mod.guides.length || mod.hubs.length || mod.daily ? (
         <div className="border-t border-border pt-4 mt-4">
           {mod.guides.length ? (
             <ul className="space-y-2">
               {mod.guides.map((l) => <li key={l.href}><TextLink href={l.href}>{l.label}</TextLink></li>)}
+            </ul>
+          ) : null}
+          {mod.hubs.length ? (
+            <ul className="mt-2 space-y-2">
+              {mod.hubs.map((l) => <li key={l.href}><TextLink href={l.href}>{l.label}</TextLink></li>)}
             </ul>
           ) : null}
           {mod.daily ? <p className="mt-2"><TextLink href={mod.daily.href}>{mod.daily.label}</TextLink></p> : null}
@@ -183,6 +192,8 @@ export default function GuidesPage() {
   const page = guideByPath(path);
   if (!page) return null;
   const mod = resolveInternalModule(page.module, catalog, path);
+  const updated = guideUpdated(page);
+  const tieHref = resolveTieInHref(page.tieIn.link.href, catalog);
   return (
     <div className={shell} data-testid="page-guide">
       <Crumbs items={[{ label: "Home", href: "/" }, { label: "Guides", href: "/guides" }, { label: page.crumb }]} />
@@ -192,12 +203,12 @@ export default function GuidesPage() {
       <p className="text-sm text-muted-foreground">
         By PackPTS · Founder: <Link href="/about#dave-maloney" className={linkClass}>Dave Maloney</Link>
         {" · Updated "}
-        <time dateTime={GUIDE_UPDATED}>{updatedLabel()}</time>
+        <time dateTime={updated}>{updatedLabel(updated)}</time>
       </p>
       <section id={page.tldr.id} aria-labelledby={`${page.tldr.id}-q`} className="bg-card border border-card-border rounded-lg p-4 sm:p-6 border-l-4 scroll-mt-20" style={{ borderLeftColor: SETS_POLISH.gold }}>
         <h2 id={`${page.tldr.id}-q`} className="text-xl sm:text-2xl font-semibold leading-snug">{page.tldr.question}</h2>
         <p className="mt-3 sm:mt-4 text-base sm:text-lg leading-relaxed text-foreground">{page.tldr.answer}</p>
-        <p className="mt-4 text-base">{page.tieIn.text} <TextLink href={page.tieIn.link.href}>{page.tieIn.link.label}</TextLink></p>
+        <p className="mt-4 text-base">{page.tieIn.text} <TextLink href={tieHref}>{page.tieIn.link.label}</TextLink></p>
         <Related links={page.tldr.related} catalog={catalog} currentPath={path} />
       </section>
       {page.sections.length >= 3 ? (

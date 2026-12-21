@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { setShareSlug } from "../contentFactory/makerShareSlug";
 import { renderSeoHtml, resolveSeoPage, type SeoSet } from "../lib/seoPages";
 import { buildLlmsTxt, buildSitemapXml } from "../routes/seo.routes";
-import { answerWordCount, guideByPath, GUIDE_PAGES, collectorFaqsForSet } from "@shared/questionGuides";
+import { answerWordCount, guideByPath, GUIDE_PAGES, GUIDE_PATHS, collectorFaqsForSet } from "@shared/questionGuides";
 
 const root = path.resolve(__dirname, "../..");
 const indexHtml = fs.readFileSync(path.join(root, "client/index.html"), "utf8");
@@ -15,7 +15,7 @@ const deps = {
   resolveSet: async (ref: string) => SETS.find((s) => s.slug === ref || s.id === ref || ref.endsWith("-" + s.id.slice(0, 8))) ?? null,
 };
 
-const GUIDE_URLS = ["/guides", "/guides/junk-wax-era", "/guides/identify-a-baseball-card"];
+const GUIDE_URLS = GUIDE_PATHS;
 
 function decode(s: string): string {
   return s.replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
@@ -125,15 +125,36 @@ describe("question guides", () => {
     }
   });
 
-  it("sitemap and llms.txt list the three guide URLs", () => {
+  it("sitemap and llms.txt list every guide URL", () => {
     const xml = buildSitemapXml(SETS);
     const txt = buildLlmsTxt(SETS);
     for (const url of GUIDE_URLS) {
       expect(xml).toContain(`<loc>https://packpts.com${url}</loc>`);
       expect(txt).toContain(`https://packpts.com${url}`);
     }
-    expect(txt).toContain("What is the junk wax era?");
-    expect(txt).toContain("How to identify a baseball card");
+    expect(xml).toContain("<loc>https://packpts.com/guides/1980s-baseball-card-brands</loc><lastmod>2026-12-20</lastmod>");
+    expect(txt).toContain("The junk wax era: what it is and which years it covers");
+    for (const guide of GUIDE_PAGES) {
+      const line = txt.split("\n").find((row) => row.includes(`https://packpts.com${guide.path}`)) ?? "";
+      expect(line).not.toMatch(/cashback|rebate|commission/i);
+    }
+  });
+
+  it("new guides keep hub links off the page until those routes exist", async () => {
+    const html = await pageHtml("/guides/1980s-baseball-card-brands");
+    expect(html).not.toContain("/sets/brand/");
+    expect(html).not.toContain("/sets/era/");
+    expect(html).toContain('href="/sets"');
+    expect(html).toContain("See the junk wax era sets on PackPTS");
+    const guess = await pageHtml("/guides/how-to-guess-the-player-on-a-baseball-card");
+    expect(guess).toContain('href="/how-to-play"');
+    expect(guess).not.toContain('href="/how-to-play" rel="nofollow noopener"');
+    const missing = await resolveSeoPage("/guides/nope", deps);
+    expect(missing.status).toBe(404);
+    expect(missing.noindex).toBe(true);
+    expect(missing.canonical).toBeNull();
+    const hub = await pageHtml("/guides");
+    for (const guide of GUIDE_PAGES) expect(hub).toContain(`href="${guide.path}"`);
   });
 
   it("/about names Dave Maloney and does not invent a social profile", async () => {
@@ -147,7 +168,7 @@ describe("question guides", () => {
   });
 
   it("guide OG files are 1200 by 630", () => {
-    for (const name of ["guides-hub.png", "guides-junk-wax-era.png", "guides-identify-a-baseball-card.png"]) {
+    for (const name of ["guides-hub.png", "guides-junk-wax-era.png", "guides-identify-a-baseball-card.png", "guides-1980s-baseball-card-brands.png", "guides-baseball-card-condition-guide.png", "guides-how-to-guess-the-player-on-a-baseball-card.png", "guides-how-to-store-baseball-cards.png"]) {
       const buf = fs.readFileSync(path.join(root, "client/public/og", name));
       expect(buf.readUInt32BE(16)).toBe(1200);
       expect(buf.readUInt32BE(20)).toBe(630);
