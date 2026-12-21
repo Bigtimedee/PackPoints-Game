@@ -26,6 +26,8 @@ import path from "path";
 import { CURRENT_MASK_VERSION } from "@shared/maskGeometry";
 import { compressPlainSqlBackups, isBackupArchiveName } from "../services/backupArchive";
 import { selectPressureBackupsToPrune } from "../services/dbBackupService";
+import { registerBackgroundTimer } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 
 export const VOLUME_ROOT = "/app/data/masked-cards";
 export const HIGH_WATER_PCT = 80;
@@ -484,7 +486,7 @@ export function startVolumeJanitor(root = VOLUME_ROOT): void {
   if (timer) return;
   void fsp.access(root).then(() => {
     void runJanitor("startup", { root });
-    timer = setInterval(() => { void runJanitor("periodic", { root }); }, PERIOD_MS);
+    timer = registerBackgroundTimer(setInterval(() => { if (!isShuttingDown()) void runJanitor("periodic", { root }); }, PERIOD_MS));
     timer.unref?.();
   }).catch(() => { /* no volume (local/CI) */ });
 }

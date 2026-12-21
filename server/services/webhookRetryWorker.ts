@@ -2,6 +2,8 @@ import { db } from "../db";
 import { purchaseEvents } from "@shared/schema";
 import { and, eq, lt, or, isNull, sql } from "drizzle-orm";
 import { stripePurchaseService } from "./stripePurchaseService";
+import { registerBackgroundTimer } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 
 const MAX_RETRY_COUNT = 5;
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000;
@@ -94,11 +96,12 @@ export function startWebhookRetryWorker(intervalMs: number = DEFAULT_INTERVAL_MS
 
   console.log(`[WebhookRetryWorker] Starting worker (interval: ${intervalMs / 1000}s)`);
 
-  intervalHandle = setInterval(async () => {
+  intervalHandle = registerBackgroundTimer(setInterval(async () => {
+    if (isShuttingDown()) return;
     try {
       await retryFailedWebhookEvents();
     } catch (err) {
       console.error("[WebhookRetryWorker] Worker tick failed:", err instanceof Error ? err.message : err);
     }
-  }, intervalMs);
+  }, intervalMs));
 }

@@ -6,6 +6,7 @@ import { registerVersionRoute } from "./lib/versionRoute";
 import { schemaGateMiddleware } from "./startup/schemaGate";
 import { logBootPhase } from "./startup/bootPhase";
 import { installGracefulShutdown } from "./startup/gracefulShutdown";
+import { isPoolEndedError } from "./startup/shutdownState";
 import { mountSchemaWindowSpa } from "./static";
 
 /**
@@ -42,7 +43,11 @@ installGracefulShutdown({
   server: httpServer,
   closePool: async () => {
     const { pool } = await import("./db");
-    await pool.end();
+    try {
+      await pool.end();
+    } catch (err) {
+      if (!isPoolEndedError(err)) throw err;
+    }
   },
 });
 

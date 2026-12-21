@@ -9,6 +9,8 @@ import { addPackptsDays, getPackptsDayKey } from "@shared/packptsDay";
 import { publicSetShareUrl } from "@shared/setCoverUrl";
 import { contentAssets, gameSets, users } from "@shared/schema";
 import { db } from "../db";
+import { registerBackgroundTimer, runBackgroundTick } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 import { setIdPrefixFromShareSlug } from "../contentFactory/makerShareSlug";
 import { userSetPlayCountSql } from "../routes/userSetCounts";
 import { createdAtToIso, sanitizeCoverCardUrls } from "../routes/userSetPreview";
@@ -140,14 +142,16 @@ export async function listIntegratedPublicSets(opts: { limit: number; offset: nu
 /** Boot and a timer keep the catalog page warm so a visitor never runs the cold build. */
 export function startPublicSetListWarmer(intervalMs = 10_000): void {
   const warm = async () => {
+    if (isShuttingDown()) return;
     const { refreshReadyDonrussCardIds } = await import("../masking/donrussReadiness");
     const { refreshReadyMaskedCardIds } = await import("./setCovers");
     await refreshReadyDonrussCardIds().catch(() => {});
     await refreshReadyMaskedCardIds().catch(() => {});
+    if (isShuttingDown()) return;
     await listIntegratedPublicSets({ limit: PUBLIC_SET_CATALOG_LIMIT, offset: 0 });
   };
-  void warm();
-  setInterval(() => { void warm(); }, intervalMs).unref();
+  runBackgroundTick(warm);
+  registerBackgroundTimer(setInterval(() => { runBackgroundTick(warm); }, intervalMs)).unref();
 }
 
 async function loadIntegratedPublicSets(opts: { limit: number; offset: number }): Promise<PublicSetListRow[]> {

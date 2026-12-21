@@ -20,6 +20,8 @@ import { getMaskedImagePath, warmMaskedFilename } from "./maskingService";
 import { RECROP_APPROVED_1986_IDS, RECROP_BLOCKED_CARDS, RECROP_RELEASED_1988_IDS, releasedRecropAction, recropPermanentlyExcluded } from "./toppsRecropReview";
 import { preparedTopps1988MaskFile, topps1988ReviewedRowMatches } from "./topps1988Readiness";
 import { resolveReadyWarmMaskedFile } from "../startup/warmMaskGate";
+import { registerBackgroundTimer, runBackgroundTick } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 
 const BLOCKED_MARKER = "recrop-review-blocked-v7.ids";
 const APPROVED_MARKER = "recrop-review-approved-v1.ids";
@@ -184,10 +186,11 @@ export function scheduleRecropReviewBake(): void {
   for (const card of RECROP_BLOCKED_CARDS) {
     if (recropPermanentlyExcluded(card.id)) discardExcludedMask(card.id);
   }
-  const timer = setTimeout(() => {
-    void runRecropReviewBake().catch((error) => {
+  const timer = registerBackgroundTimer(setTimeout(() => {
+    if (isShuttingDown()) return;
+    runBackgroundTick(() => runRecropReviewBake().catch((error) => {
       console.error("[RecropReview] bake failed", error instanceof Error ? error.message : error);
-    });
-  }, 15_000);
+    }));
+  }, 15_000));
   timer.unref();
 }

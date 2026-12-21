@@ -22,6 +22,8 @@ import { readWarmMaskPlan } from "./masking/maskPlanStore";
 import { mintMatchRevealUrl } from "./services/playImageAccess";
 import { ensureHeldSets, isHeldSet } from "./config/heldSets";
 import { addShutdownHook } from "./startup/shutdownHooks";
+import { registerBackgroundTimer } from "./startup/backgroundWork";
+import { isShuttingDown } from "./startup/shutdownState";
 import {
   beginWebSocketShutdown,
   isAcceptingWebSocketUpgrades,
@@ -43,7 +45,8 @@ const lobbyDisconnectTimers: Map<string, NodeJS.Timeout> = new Map(); // key: lo
 function startInviteExpirationJob() {
   if (inviteExpirationInterval) return;
   
-  inviteExpirationInterval = setInterval(async () => {
+  inviteExpirationInterval = registerBackgroundTimer(setInterval(async () => {
+    if (isShuttingDown()) return;
     try {
       const expired = await friendMatchInviteService.expireOldInvites();
       if (expired.length > 0) {
@@ -52,7 +55,7 @@ function startInviteExpirationJob() {
     } catch (err) {
       console.error("[FriendMatchInvite] Expiration job error:", err);
     }
-  }, INVITE_EXPIRATION_INTERVAL);
+  }, INVITE_EXPIRATION_INTERVAL));
 }
 
 // Heartbeat configuration

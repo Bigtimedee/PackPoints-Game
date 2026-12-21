@@ -10,6 +10,8 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../db";
 import { cardDetailsCache, cardPriceHistory } from "@shared/schema";
 import { fetchCardDetailsNormalized, isCardHedgeConfigured } from "../cardhedge/client";
+import { registerBackgroundTimer } from "../../startup/backgroundWork";
+import { isShuttingDown } from "../../startup/shutdownState";
 import {
   FALLBACK_CANDIDATES_SQL,
   PLAYED_CANDIDATES_SQL,
@@ -117,8 +119,8 @@ export async function capturePrices(): Promise<void> {
 }
 
 export function startPriceCaptureWorker(): void {
-  void capturePrices();
-  const timer = setInterval(() => void capturePrices(), CAPTURE_INTERVAL_MS);
+  if (!isShuttingDown()) void capturePrices();
+  const timer = registerBackgroundTimer(setInterval(() => { if (!isShuttingDown()) void capturePrices(); }, CAPTURE_INTERVAL_MS));
   timer.unref();
   console.log("[PriceCapture] worker started (daily)");
 }

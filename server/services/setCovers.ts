@@ -18,6 +18,8 @@ import { publicExpansionImage, releasedExpansionCoverIds } from "./baseballExpan
 import sharp from "sharp";
 import { gameSets, playableCards } from "@shared/schema";
 import { db } from "../db";
+import { registerBackgroundTimer, runBackgroundTick } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 import {
   listedPinnedCoverEntries,
   listedPinnedCoverIds,
@@ -764,12 +766,18 @@ export function startSetCoverWarmer(intervalMs = 50_000): void {
 
 function startSetCoverWarmLoop(intervalMs: number): void {
   const run = () => {
-    void warmSetCoverCache()
-      .then(({ sets, files }) => console.log(`[SetCovers] warm cache sets=${sets} files=${files}`))
-      .catch(() => console.error("[SetCovers] warm cache failed"));
+    if (isShuttingDown()) return;
+    runBackgroundTick(async () => {
+      try {
+        const { sets, files } = await warmSetCoverCache();
+        console.log(`[SetCovers] warm cache sets=${sets} files=${files}`);
+      } catch {
+        console.error("[SetCovers] warm cache failed");
+      }
+    });
   };
   run();
-  setInterval(run, intervalMs).unref();
+  registerBackgroundTimer(setInterval(run, intervalMs)).unref();
 }
 
 const PLAQUE_FALLBACK_SECRET = randomBytes(32).toString("hex");

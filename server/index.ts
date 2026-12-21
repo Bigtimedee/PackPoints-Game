@@ -39,6 +39,7 @@ import { invalidateRegisteredHoopsMaskCache } from "./masking/maskingService";
 import { releaseTrustedBandRefusals } from "./masking/trustedBandRelease";
 import { logPinnedCoversAtBoot, startSetCoverWarmer } from "./services/setCovers";
 import { addShutdownHook } from "./startup/shutdownHooks";
+import { registerBackgroundTimer } from "./startup/backgroundWork";
 import { stopAllJobs } from "./jobs/pgJobQueue";
 import { installApiJsonParser } from "./middleware/apiJsonBody";
 
@@ -611,8 +612,8 @@ app.use((req, res, next) => {
   if (process.env.NODE_ENV !== "test") {
     // Keep the inlined /sets payload warm so /sets HTML never waits on the list query.
     void import("./lib/spaIndexHtml").then(({ warmSetsIndexPayload }) => {
-      setTimeout(warmSetsIndexPayload, 5_000).unref();
-      setInterval(warmSetsIndexPayload, 25_000).unref();
+      registerBackgroundTimer(setTimeout(warmSetsIndexPayload, 5_000)).unref();
+      registerBackgroundTimer(setInterval(warmSetsIndexPayload, 25_000)).unref();
     }).catch(() => {});
   }
 

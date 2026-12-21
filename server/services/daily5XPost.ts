@@ -22,6 +22,8 @@ import path from "path";
 import { pool } from "../db";
 import { opsAlert } from "./opsAlert";
 import { ctNow, isDaily5Post } from "./daily5XWatch";
+import { registerBackgroundTimer } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 
 export const D5_X_ACCOUNT = "PlayPackPTS";
 const MAX_ATTEMPTS = 3;
@@ -246,8 +248,8 @@ export function startDaily5XPoster(): void {
     console.log("[D5XPost] disabled (DAILY5_X_POST_ENABLED is not true)");
     return;
   }
-  const tick = () => void runDaily5XPost().catch((err) => console.error(`[D5XPost] tick error: ${String(err?.message || err)}`));
-  setTimeout(tick, 30_000).unref();
-  setInterval(tick, CHECK_EVERY_MS).unref();
+  const tick = () => { if (!isShuttingDown()) void runDaily5XPost().catch((err) => console.error(`[D5XPost] tick error: ${String(err?.message || err)}`)); };
+  registerBackgroundTimer(setTimeout(tick, 30_000)).unref();
+  registerBackgroundTimer(setInterval(tick, CHECK_EVERY_MS)).unref();
   console.log(`[D5XPost] started (posts from ${process.env.DAILY5_X_POST_AT_CT || "08:00"} CT)`);
 }

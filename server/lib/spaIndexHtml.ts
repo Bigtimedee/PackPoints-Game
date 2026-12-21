@@ -7,6 +7,8 @@ import { seoSetsFromCatalog } from "./publicSetCatalog";
 import { GUIDE_PATHS } from "@shared/questionGuides";
 import { isHubPath } from "@shared/setHubs";
 import { renderSeoHtml, resolveSeoPage, type SeoDeps, type SeoSet } from "./seoPages";
+import { runBackgroundTick } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 
 let setsDocumentGeneration = 0;
 
@@ -63,7 +65,8 @@ export function setsIndexPayloadIsCached(): boolean {
 
 /** Warm the /sets payload after boot so the first visitor is not the one who pays for it. */
 export function warmSetsIndexPayload(): void {
-  void setsIndexPayload().catch(() => {});
+  if (isShuttingDown()) return;
+  runBackgroundTick(() => setsIndexPayload());
 }
 
 async function loadSetsIndexPayload(generation = setsDocumentGeneration): Promise<{ sets: any[]; coversDisabled?: boolean }> {

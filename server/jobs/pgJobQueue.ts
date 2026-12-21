@@ -4,11 +4,16 @@
  * Replaces volatile setInterval with retry-safe, crash-resistant job processing.
  */
 import { pool } from '../db';
+import { registerBackgroundTimer, trackBackgroundWork } from '../startup/backgroundWork';
+import { isPoolEndedError, isShuttingDown } from '../startup/shutdownState';
 
 export type JobHandler = (payload: Record<string, unknown>) => Promise<void>;
 
 const handlers = new Map<string, JobHandler>();
 const activeWorkers = new Map<string, ReturnType<typeof setInterval>>();
+const startTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const inFlightTicks = new Set<Promise<unknown>>();
+let jobsStopped = false;
 
 /**
  * Register a job type with its handler function.
@@ -139,20 +144,27 @@ export function scheduleRecurringJob(
 ): void {
   registerJob(jobType, handler);
 
-  const tick = async () => {
-    try {
-      await enqueueJob(jobType);
-      await runNextPendingJob(jobType);
-    } catch (err) {
-      console.error(`[JobQueue] Error in recurring job ${jobType}:`, err);
-    }
+  const tick = () => {
+    if (jobsStopped || isShuttingDown()) return;
+    const run = trackBackgroundWork((async () => {
+      try {
+        await enqueueJob(jobType);
+        await runNextPendingJob(jobType);
+      } catch (err) {
+        if (isShuttingDown() && isPoolEndedError(err)) return;
+        console.error(`[JobQueue] Error in recurring job ${jobType}:`, err);
+      }
+    })());
+    inFlightTicks.add(run);
+    void run.finally(() => inFlightTicks.delete(run));
   };
 
   if (runImmediately) {
-    setTimeout(tick, 1000); // 1s delay to let server start
+    const startTimer = registerBackgroundTimer(setTimeout(tick, 1000)); // 1s delay to let server start
+    startTimers.set(jobType, startTimer);
   }
 
-  const intervalId = setInterval(tick, intervalMs);
+  const intervalId = registerBackgroundTimer(setInterval(tick, intervalMs));
   activeWorkers.set(jobType, intervalId);
   console.log(`[JobQueue] Scheduled recurring job: ${jobType} every ${Math.round(intervalMs / 60000)}m`);
 }
@@ -160,12 +172,37 @@ export function scheduleRecurringJob(
 /**
  * Stop all recurring jobs (for graceful shutdown).
  */
-export function stopAllJobs(): void {
+export async function stopAllJobs(graceMs = 1_500): Promise<void> {
+  jobsStopped = true;
+  for (const [jobType, startTimer] of startTimers) {
+    clearTimeout(startTimer);
+    startTimers.delete(jobType);
+  }
   for (const [jobType, intervalId] of activeWorkers) {
     clearInterval(intervalId);
     console.log(`[JobQueue] Stopped job: ${jobType}`);
   }
   activeWorkers.clear();
+  const pending = [...inFlightTicks];
+  if (pending.length === 0) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.allSettled(pending),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, graceMs);
+        timer.unref?.();
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export function resetJobQueueShutdownForTests(): void {
+  jobsStopped = false;
+  startTimers.clear();
+  inFlightTicks.clear();
 }
 
 /**

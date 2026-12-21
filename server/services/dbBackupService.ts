@@ -12,6 +12,8 @@ import { promises as fs } from "fs";
 import path from "path";
 import { compressPlainSqlBackups, isBackupArchiveName, backupFamily } from "./backupArchive";
 import { bootBackupDir, pgDumpArgs } from "../startup/bootSchema";
+import { registerBackgroundTimer } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 
 export const BACKUP_DIR = "/app/data/masked-cards/.db-backups";
 
@@ -171,7 +173,7 @@ export function startDbBackupService(): void {
     }
   })();
 
-  const timer = setInterval(() => void takeDailyBackup("scheduled daily"), INTERVAL_MS);
+  const timer = registerBackgroundTimer(setInterval(() => { if (!isShuttingDown()) void takeDailyBackup("scheduled daily"); }, INTERVAL_MS));
   timer.unref();
   console.log(`[DbBackup] Daily backup service started (24h interval, keep last ${DAILY_KEEP})`);
 }

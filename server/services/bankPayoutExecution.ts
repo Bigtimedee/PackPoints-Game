@@ -14,6 +14,8 @@ import {
   type StoredBankPayout,
 } from "./bankPayouts";
 import { liveBankPayoutStripe } from "./bankPayoutStripe";
+import { registerBackgroundTimer } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 
 const STUCK_STATUSES = ["held", "ambiguous"] as const;
 const RECONCILE_MAX_AGE_MS = 10 * 60 * 1000;
@@ -287,10 +289,11 @@ let reconcileTimer: ReturnType<typeof setInterval> | null = null;
 
 export function startBankPayoutReconciler(): void {
   if (reconcileTimer) return;
-  reconcileTimer = setInterval(() => {
+  reconcileTimer = registerBackgroundTimer(setInterval(() => {
+    if (isShuttingDown()) return;
     void reconcileStuckBankPayouts().catch((error) => {
       console.error("[BankPayout] reconcile failed", error instanceof Error ? error.message : error);
     });
-  }, 5 * 60 * 1000);
+  }, 5 * 60 * 1000));
   reconcileTimer.unref?.();
 }
