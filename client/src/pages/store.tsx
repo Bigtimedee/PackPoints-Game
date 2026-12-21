@@ -351,7 +351,7 @@ export default function Store() {
             Get points
           </h1>
           <p className="text-muted-foreground max-w-xl mx-auto">
-            Points let you keep playing and work toward rebates on real cards.
+            Points let you keep playing, build a streak, and climb the leaderboard.
           </p>
         </div>
 

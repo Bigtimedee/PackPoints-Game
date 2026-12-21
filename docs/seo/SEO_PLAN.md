@@ -12,7 +12,7 @@ Source: BowTiedBills, "The Most Valuable SEO Article Ever Written" (article.md).
 | One page per service and per location | Becomes one page per set (sets are our "services"). There are no location pages. |
 | Site Google can read, 3-click depth, Core Web Vitals | Applies hard. It is our biggest gap (see audit). |
 | Schema | Applies: WebSite, Organization, VideoGame or WebApplication, FAQPage, BreadcrumbList, ItemList. No LocalBusiness. |
-| E-E-A-T and YMYL | Mostly not YMYL. The one YMYL edge is points and eBay rebates (money). Keep that copy factual, with no promised amounts. |
+| E-E-A-T and YMYL | Mostly not YMYL. Points copy stays factual: earn PackPTS by playing, with no cash amounts promised. |
 | Reviews | Swap for player social proof: shares, X posts, Reddit threads in r/baseballcards and r/sportscards. |
 | Links | Applies: hobby blogs, card podcasts, Reddit, daily-game roundup lists (Wordle-alternative lists). |
 | Direct-answer openings, consistent entity info, Bing Webmaster Tools | Applies fully. |
@@ -63,7 +63,7 @@ Source: BowTiedBills, "The Most Valuable SEO Article Ever Written" (article.md).
 /                    Home: H1 "Name the player on classic sports cards". Daily 5 CTA, set list links.
 /daily               Daily 5: what it is, resets when, streaks. No card content in HTML.
 /how-to-play         Rules, masks, four choices, scoring, FAQ.
-/points              What points are, how eBay rebates work (factual, no amounts promised), hold period, FAQ.
+/points              What points are, how to earn them by playing, streaks, leaderboards, FAQ.
 /sets                All sets: ItemList, sport filters as crawlable links.
 /sets/{slug}         Set landing page (one per set, ~490 words unique)
 /guides/junk-wax-era Question-tier explainer, links to every junk wax set page
@@ -84,16 +84,16 @@ Source: BowTiedBills, "The Most Valuable SEO Article Ever Written" (article.md).
 3. Full numbered checklists: do not publish for any set that is in play. Link out to baseballcardpedia or PSA for full checklists instead.
 Never expose card ids, mask plans, or per-card URLs. Never let the og image for a set page be an unmasked card.
 
-**Points page**: factual explanation that users earn points by playing and earn real cashback, held 60 days. No commission percentage or split, and no dollar figures or percentages in og or social images.
+**Points page**: factual explanation that users earn PackPTS points by playing Daily 5, solo rounds, and 1v1 matches, then build streaks and climb leaderboards. Copy stays on play, and og or social images carry no dollar figures or percentages.
 
 ## 5. AI answers and E-E-A-T
 
 - **Direct-answer openings:** the first sentence of every page answers its query in under 30 words (see the set page example). The article cites Pew: clicks drop from 15% to 8% when an AI summary shows, so we want to be the quoted source.
-- **Consistent entity info:** one canonical description used in meta, JSON-LD, X bio, TikTok bio, app stores: "PackPTS is a free sports card game: name the player on a real card with the name masked. Earn points for eBay rebates." Same logo and name spelling (PackPTS) everywhere. Organization schema with sameAs.
+- **Consistent entity info:** one canonical description used in meta, JSON-LD, X bio, TikTok bio, app stores: "PackPTS is a free sports card game: name the player on a real card with the name masked. Earn points by playing." Same logo and name spelling (PackPTS) everywhere. Organization schema with sameAs.
 - **Bing Webmaster Tools** plus IndexNow (P0), since ChatGPT search and Copilot draw on Bing.
 - **Schema** per section 3.
 - **E-E-A-T:** About page with Dave as founder and collector, contact email, how cards are sourced and masked. Guides carry a byline and cite sources (Topps, PSA population data, baseballcardpedia).
-- **YMYL edge:** points and rebate copy states only what is true today, with no earnings claims.
+- **YMYL edge:** points copy states only what is true today, with no earnings claims.
 
 ## 6. Keyword map
 
@@ -108,7 +108,7 @@ Volumes not pulled (no keyword tool access); verify in Google Keyword Planner or
 | Play intent | {year} {brand} game, e.g. 1988 Topps game, 1986 Topps quiz | /sets/{slug} |
 | Comparison | wordle for baseball cards, sports wordle games, baseball wordle alternative | /how-to-play (section "Like Wordle, but with real cards") |
 | Comparison | games like The Card Back, Who's That Guy alternative, MLB guess the player games | /how-to-play, outreach to roundup lists |
-| Comparison | sports card apps with rewards, cash back on sports cards eBay | /points |
+| Comparison | sports card apps with rewards, daily sports card games | /points |
 | Question | 1987 Topps checklist, 1988 Topps checklist | /sets/{slug} set-facts section (no card list; link out) |
 | Question | what is 1988 Topps worth, are junk wax cards worth anything | /guides/junk-wax-era (prose, cite PSA, no promises) |
 | Question | junk wax era cards, what years are junk wax | /guides/junk-wax-era |

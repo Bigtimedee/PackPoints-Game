@@ -18,7 +18,7 @@ describe("store bundles wiring", () => {
   });
   it("uses the points heading and intro", () => {
     expect(store).toContain("Get points");
-    expect(store).toContain("Points let you keep playing and work toward rebates on real cards.");
+    expect(store).toContain("Points let you keep playing, build a streak, and climb the leaderboard.");
     expect(store).not.toMatch(/for play only|don't count toward rebates|only from points you earn/);
   });
 });

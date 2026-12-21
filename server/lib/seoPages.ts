@@ -147,7 +147,7 @@ function kitPage(k: SeoKitPage, cardCount?: number, livePath?: string, liveSets 
 export const ORIGIN = "https://packpts.com";
 export const HOME_TITLE = "PackPTS: Name the Player Sports Card Game | Earn Points";
 export const HOME_DESCRIPTION =
-  "Name the player on real sports cards with the name masked. Play the free Daily 5, explore classic sets, and earn points for eBay rebates.";
+  "Name the player on real sports cards with the name masked. Play the free Daily 5, explore classic sets, and earn PackPTS points.";
 
 export interface SeoSet { id: string; setName: string; year: number | null; brand: string | null; sport: string | null; cardCount: number; slug: string; createdAt?: string | null; coverUrls?: string[]; coverVersions?: string[] }
 export interface SeoDeps {
@@ -245,7 +245,7 @@ function homePage(sets: SeoSet[]): SeoPage {
     body: [
       p("PackPTS is a free sports card game. We deal a real trading card with the name masked, and you pick the player from four choices. No download, no card collection needed, and it plays in any phone or desktop browser."),
       p(`Start with the ${a("/daily", "Daily 5")}: the same five cards for everyone, new every day at midnight Central Time. Share your score and see if your friends can beat it. Want more? ${a("/sets", "Pick a set")} and play a full game from a single year and brand, like the junk wax era Topps and Donruss sets many collectors grew up opening.`),
-      p(`Every correct answer earns points. Points go into your wallet and can be used for rebates on eligible card purchases on eBay. ${a("/points", "See how points work")}. New here? ${a("/how-to-play", "Read how to play")}; it takes under a minute.`),
+      p(`Every correct answer earns points. Points go into your wallet. Play the Daily 5, solo rounds, and 1v1 matches, then keep a streak and climb the leaderboard. ${a("/points", "See how points work")}. New here? ${a("/how-to-play", "Read how to play")}; it takes under a minute.`),
       p("Card names are always masked during play, so the game tests what you remember: the uniform, the pose, the photo, the era. Sign up free to keep your points, track streaks and invite friends."),
       nav(sets),
     ].join(""),
@@ -292,14 +292,14 @@ function howToPlayPage(sets: SeoSet[]): SeoPage {
 
 function pointsPage(sets: SeoSet[]): SeoPage {
   return {
-    status: 200, title: "PackPTS Points: Earn Points Playing, Use Them for eBay Rebates",
-    description: "How PackPTS points work: earn points by naming the player, then use them for rebates on eligible eBay card purchases. Rebates are held 60 days.",
+    status: 200, title: "How PackPTS Points Work",
+    description: "Earn PackPTS points by playing Daily 5, solo rounds, and 1v1 matches. Build streaks and climb the leaderboard. Free to play.",
     canonical: `${ORIGIN}/points`, noindex: false,
     h1: "How PackPTS points work",
     body: [
       p("You earn PackPTS points by playing. Each correct answer in the Daily 5 or a set game adds points to your wallet. Points are shown when a game ends, not while you play."),
       `<h2>What points are for</h2>`,
-      p("When you buy an eligible card on eBay through PackPTS, you can use points toward a rebate on that purchase. You earn real cashback on that purchase. Rebates are held for 60 days before they can be paid out, and payouts are reviewed before they are sent."),
+      p("Play the Daily 5, solo rounds, and 1v1 matches. Correct answers add points to your wallet. Keep a streak and climb the leaderboard."),
       `<h2>Do points expire?</h2>`,
       p(`Points can expire under the current points policy. Your wallet shows any points that are close to expiring. Full details are on this page after it loads and in the ${a("/terms-of-service", "terms")}.`),
       `<h2>Invite friends</h2>`,

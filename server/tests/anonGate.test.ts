@@ -303,11 +303,11 @@ describe("registeredUsersNonStaff ignores anon", () => {
 describe("gate copy", () => {
   it("uses the locked soft and hard strings", () => {
     expect(ANON_GATE_COPY.softTitle).toBe("Keep your points");
-    expect(ANON_GATE_COPY.softBody).toBe("Save your points and use them for cash back on real cards.");
+    expect(ANON_GATE_COPY.softBody).toBe("Save your points and keep your streak on one profile.");
     expect(ANON_GATE_COPY.softCta).toBe("Create free account");
     expect(ANON_GATE_COPY.softSecondary).toBe("Continue once more");
     expect(ANON_GATE_COPY.hardTitle).toBe("Register to keep playing");
-    expect(ANON_GATE_COPY.hardBody).toBe("Save your points and use them toward rebates on real cards.");
+    expect(ANON_GATE_COPY.hardBody).toBe("Save your points and keep playing from the same wallet.");
     expect(ANON_GATE_COPY.hardCta).toBe("Create free account");
     expect(ANON_GATE_COPY.signInCta).toBe("Sign in");
     expect(ANON_GATE_COPY.escrowLabel).toBe("Points held");

@@ -65,9 +65,9 @@ function stripeCard(): Promise<Buffer> {
 describe("partner kit copy and links", () => {
   it("keeps the captions exact and off the tagged link", () => {
     expect([...FEED_CAPTIONS]).toEqual([
-      "Who is it? Drop your guess below. Thousands more masked cards to play free at PackPTS.",
+      "Who is it? Drop your guess below. More cards to play free at PackPTS.",
       "Masked card, one name. Think you know your vintage? Tell us who it is.",
-      "Pulled this one from the archives. Name the player, then play thousands more free.",
+      "Pulled this one from the archives. Name the player, then play dozens of classic sets free.",
     ]);
     expect(STORY_CAPTION).toBe("Who is it? Tap to play free.");
     expect(RESULTS_CAPTION).toBe("Today's Daily 5 is in. How many did you get?");

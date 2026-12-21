@@ -54,11 +54,11 @@ export type PublicAnonGate = AnonGateDecision & {
 /** Locked Design / Marketing strings. Do not paraphrase. */
 export const ANON_GATE_COPY = {
   softTitle: "Keep your points",
-  softBody: "Save your points and use them for cash back on real cards.",
+  softBody: "Save your points and keep your streak on one profile.",
   softCta: "Create free account",
   softSecondary: "Continue once more",
   hardTitle: "Register to keep playing",
-  hardBody: "Save your points and use them toward rebates on real cards.",
+  hardBody: "Save your points and keep playing from the same wallet.",
   hardCta: "Create free account",
   signInCta: "Sign in",
   escrowLabel: "Points held",

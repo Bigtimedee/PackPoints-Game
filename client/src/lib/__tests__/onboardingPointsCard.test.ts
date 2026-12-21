@@ -21,7 +21,7 @@ describe("first-run points card", () => {
   });
   it("tour step 2 switches on rebateLive", () => {
     expect(tourEarnStep(false)).toBe(tourEarnStep(true));
-    expect(tourEarnStep(true)).toContain("cash back");
+    expect(tourEarnStep(true)).toContain("leaderboard");
     for (const s of [tourEarnStep(true), tourEarnStep(false)]) expect(s).not.toMatch(/[\u2013\u2014]/);
   });
 });

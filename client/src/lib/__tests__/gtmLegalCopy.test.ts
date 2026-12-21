@@ -5,9 +5,10 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const DISCLOSURE = "PackPTS earns a commission on eBay purchases through our links.";
 
 describe("GTM audit legal copy", () => {
-  it("affiliate disclosure sits next to eBay links and on /points", () => {
+  it("affiliate disclosure sits next to eBay links", () => {
     expect(read("../../components/affiliate-disclosure.tsx")).toContain(DISCLOSURE);
-    expect(read("../../pages/points.tsx")).toContain("<AffiliateDisclosure");
+    expect(read("../../pages/points.tsx")).not.toContain("<AffiliateDisclosure");
+    expect(read("../../pages/points.tsx")).not.toMatch(/cash\s?back|commission/i);
     expect(read("../../pages/game.tsx")).toContain("<AffiliateDisclosure");
     expect(read("../../pages/marketplace.tsx").match(/<AffiliateDisclosure/g)?.length).toBeGreaterThanOrEqual(4);
     for (const p of ["../../pages/home.tsx", "../../pages/store.tsx", "../../pages/marketplace.tsx"]) {

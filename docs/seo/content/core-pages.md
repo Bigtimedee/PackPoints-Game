@@ -1,8 +1,8 @@
 # /
 
 - Title: PackPTS: Name the Player Sports Card Game | Earn Points (55 chars)
-- Description: Name the player on real sports cards with the name masked. Play the free Daily 5, explore classic sets, and earn points for eBay rebates. (137 chars)
-- H1: Name the player. Earn real cashback.
+- Description: Name the player on real sports cards with the name masked. Play the free Daily 5, explore classic sets, and earn PackPTS points. (128 chars)
+- H1: Name the player. Earn PackPTS.
 
 **Opening:** PackPTS is a free sports card game where you see a real trading card with the name masked and pick the player from four choices.
 
@@ -12,7 +12,7 @@ Each round deals a real card from a set collectors love, from the wood grain fra
 
 Start with the Daily 5: the same five cards for everyone, new every day, so you can compare scores with your friends and the rest of the hobby. Want more? Open a set and play as much as you like, from 1986 Topps Baseball to 1990 Hoops to 2022 Panini Chronicles Football.
 
-Your points do real work. They are redeemable for eBay rebates now, so the time you spend sharpening your eye can help you add the next card to your own collection.
+Your points stay in your wallet. Earn them in the Daily 5, solo rounds, and 1v1 matches, then keep a streak and climb the leaderboard.
 
 Every card in PackPTS comes from a real, licensed set, scanned and checked by our team. Players never create cards, and every masked card is checked before it goes live so the game stays fair for everyone.
 
@@ -29,7 +29,7 @@ Yes. PackPTS is free to play in any web browser, on your phone or your computer,
 The Daily 5 is five cards, the same for every player, refreshed once a day. It is the quickest way to play and compare scores.
 
 **What can I do with points?**
-Points are redeemable for eBay rebates now. When you buy a card on eBay through PackPTS, you earn real cashback on that purchase.
+Points stay in your wallet. Earn them in the Daily 5, solo rounds, and 1v1 matches, then keep a streak and climb the leaderboard.
 
 **Where do the cards come from?**
 Every card is a real, licensed trading card from a classic or modern set that our team scans, checks and masks by hand. Players never create cards.
@@ -57,7 +57,7 @@ Every day we deal one hand of five real trading cards. The names are masked, and
 
 The cards come from sets collectors grew up with: Topps, Donruss, Fleer, Upper Deck, Hoops and Panini, across baseball, basketball and football. One day might lean on the junk wax era, the next on a modern football set. Reading the clues is half the fun. Look at the uniform, the border, the photo style and the stance, and trust your gut.
 
-Each right answer earns points, and points are redeemable for eBay rebates now. Come back tomorrow and keep your streak alive.
+Each right answer earns points. Come back tomorrow and keep your streak alive.
 
 Finished your hand and want more? Right now {{playableSetCount}} integrated sets are open for free play, as many rounds as you like.
 
@@ -72,7 +72,7 @@ It has the same daily rhythm and shared puzzle, but with real sports cards: you 
 You can start playing right away. Signing in saves your points and streak.
 
 **What can I do with points?**
-Points are redeemable for eBay rebates now. When you buy a card on eBay through PackPTS, you earn real cashback on that purchase.
+Points stay in your wallet. Earn them in the Daily 5, solo rounds, and 1v1 matches, then keep a streak and climb the leaderboard.
 
 **Is PackPTS free?**
 Yes. PackPTS is free to play in any web browser, on your phone or your computer, with nothing to download.
@@ -126,39 +126,40 @@ Yes. PackPTS is free to play in any web browser, on your phone or your computer,
 
 # /points
 
-- Title: How PackPTS Points and eBay Rebates Work (40 chars)
-- Description: Earn points for every player you name on PackPTS. Points are redeemable for eBay rebates now. Here is how earning, holds and rebates work. (138 chars)
-- H1: How Points and eBay Rebates Work
+- Title: How PackPTS Points Work (23 chars)
+- Description: Earn PackPTS points by playing Daily 5, solo rounds, and 1v1 matches. Build streaks and climb the leaderboard. Free to play. (124 chars)
+- H1: How PackPTS points work
 
-**Opening:** You earn PackPTS points by naming players correctly, and points are redeemable for eBay rebates now when you buy cards on eBay through PackPTS.
+**Opening:** You earn PackPTS points by naming the masked player on real trading cards. Play the Daily 5, solo rounds, and 1v1 matches. Correct answers add points to your wallet. Keep a streak going and climb the leaderboard. PackPTS is free in your browser, with nothing to download.
 
-We built PackPTS for people who love cards, so it felt right that playing should help you find your next one.
+PackPTS points come from play. Each correct answer in the Daily 5, a solo set round, or a 1v1 match adds points to your wallet. The game shows your total when the round ends, not while a card is still in play.
 
-Earning points. Every right answer in the Daily 5 or a set game earns points. They collect in your wallet, which visible at the top of the app after a game ends.
+Daily 5 is the shared hand. Everyone gets the same five cards that day, so a streak is easy to compare with friends. Solo rounds let you open any live set and keep going. A 1v1 match puts the same kind of masked cards in front of two players.
 
-Using points. Points are redeemable for eBay rebates now. Browse real card listings in PackPTS, and when you buy through PackPTS, you earn real cashback on that purchase. We only credit a rebate after eBay confirms the sale, so every rebate is backed by a real purchase.
+Sign in to keep your points, your streak, and your place on the leaderboard across devices. A guest can still play. A free account is what saves the wallet.
 
-The hold. Rebates are held for 60 days, which covers eBay's return window. If eBay marks a sale final sooner, the rebate can release earlier. If an item is returned, the held rebate is removed.
+Points can expire under the current points policy. Your wallet shows any points that are close to expiring. Invite a friend with your link. When that friend signs up and finishes a first game, you both get points.
 
-Limits. Daily and weekly limits per player keep the program fair for everyone.
-
-Listings display an estimate of what you could get back. The final rebate is always the same: you earn real cashback on that purchase. We never promise a set amount, and we will always tell you exactly what was credited.
+New here? Read how to play, then deal the Daily 5. The rules take under a minute, and the cards are real.
 
 ## FAQ
-**What can I do with points?**
-Points are redeemable for eBay rebates now. When you buy a card on eBay through PackPTS, you earn real cashback on that purchase.
-
 **How do I earn points?**
-Name the masked player correctly in the Daily 5 or any set game. Each right answer adds points to your wallet.
+Name the masked player correctly in the Daily 5, a solo round, or a 1v1 match. Each right answer adds points to your wallet.
 
-**Why is there a hold on rebates?**
-eBay purchases can be returned, so rebates are held for 60 days, or released sooner when eBay marks a sale final.
-
-**What happens if I return an item?**
-The rebate held for that sale is removed.
+**What can I do with points?**
+Points stay in your wallet. Earn them by playing, keep a streak, and climb the leaderboard.
 
 **Do points expire?**
-Check your wallet for current details. We will always tell you before anything about your points changes.
+Check your wallet for current details. The wallet shows any points that are close to expiring.
+
+**How do streaks work?**
+Finish the Daily 5 on consecutive days to build a streak. Sign in to keep that streak with your points.
+
+**How do leaderboards work?**
+Leaderboards rank players by the points they earn. Play the Daily 5 and other rounds to climb.
+
+**Is PackPTS free?**
+Yes. PackPTS is free to play in any web browser, on your phone or your computer, with nothing to download.
 
 ## Links
 - [Play the Daily 5](/daily)
@@ -185,7 +186,7 @@ It takes ten seconds to learn and a lifetime of flipping through binders to mast
 
 4. See the reveal. After you answer, the card is revealed so you learn something every round.
 
-Tips from the hobby. Start with the team. Uniforms and logos narrow it fast. Then think about the era: the set design tells you the year, and the year tells you who was on the roster. Position helps too. A catcher's gear or a quarterback's stance is a giveaway.
+Tips from the hobby. Start with the team. Uniforms and logos narrow it fast. Then think about the era: the set design tells you the year, and the year tells you who was on the roster. Position helps too. A catcher's gear or a quarterback's stance tells you the player.
 
 Fair play. Every mask is checked by hand, and the answer choices for a card stay the same however many times you load it. Players never create cards; every card comes from a real set reviewed by our team.
 
@@ -224,11 +225,11 @@ Every card is a real, licensed trading card from a classic or modern set that ou
 - Description: PackPTS is a free sports card guessing game built by collectors. Learn who we are, how we pick and mask cards, and how to reach us. (131 chars)
 - H1: About PackPTS
 
-**Opening:** PackPTS is a free, web based sports card game built by collectors, where you name the player on real trading cards and earn points for eBay rebates.
+**Opening:** PackPTS is a free, web based sports card game built by collectors, where you name the player on real trading cards and earn points by playing.
 
 PackPTS started at a kitchen table covered in cards. Founder Dave Maloney grew up opening wax packs and sorting commons into shoeboxes, and he wanted a way to bring that feeling back: the instant recognition of a face, a uniform, a set design you have not seen in years.
 
-So we built a game around it. We deal real cards from sets collectors love, mask the name, and let you prove what you know. Every right answer earns points, and points are redeemable for eBay rebates now, so the game feeds the hobby instead of pulling you away from it.
+So we built a game around it. We deal real cards from sets collectors love, mask the name, and let you prove what you know. Every right answer earns points, so the game feeds the hobby instead of pulling you away from it.
 
 How we handle cards. Every set is scanned and reviewed by our team before it goes live. Every name mask is checked by hand, and we hold back any card that does not meet the bar, whether it is a stamped promo, a framed scan or a mismatched photo. Players never create cards.
 

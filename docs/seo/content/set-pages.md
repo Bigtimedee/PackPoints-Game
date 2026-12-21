@@ -10,7 +10,7 @@ Pull up a chair, collector. 1986 Topps Baseball is dealt and waiting.
 
 Bold dark top band carrying the team name over clean pale frames, one of the most recognizable designs of the decade. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
 
-Every round deals one real card from our pool of 407 1986 Topps Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
+Every round deals one real card from our pool of 407 1986 Topps Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points.
 
 Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
@@ -58,7 +58,7 @@ Pull up a chair, collector. 1995 Upper Deck Basketball is dealt and waiting.
 
 Glossy full bleed photography edge to edge, the look that made Upper Deck the premium name of the nineties. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
 
-Every round deals one real card from our pool of 70 1995 Upper Deck Basketball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
+Every round deals one real card from our pool of 70 1995 Upper Deck Basketball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points.
 
 Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
@@ -106,7 +106,7 @@ Pull up a chair, collector. 1988 Topps Baseball is dealt and waiting.
 
 Crisp bright frames with a bright team banner, a simple design that defined a huge print run. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
 
-Every round deals one real card from our pool of 490 1988 Topps Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
+Every round deals one real card from our pool of 490 1988 Topps Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points.
 
 Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
@@ -152,9 +152,9 @@ We keep the game fair by not publishing a card by card checklist for sets in pla
 
 Pull up a chair, collector. 1987 Donruss Baseball is dealt and waiting.
 
-Striking dark ebony frames that reveal every bit of wear, which makes a sharp copy a real prize. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
+Striking dark ebony frames that reveal every bit of wear, which makes a sharp copy a collector favorite. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
 
-Every round deals one real card from our pool of 261 1987 Donruss Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
+Every round deals one real card from our pool of 261 1987 Donruss Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points.
 
 Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
@@ -164,7 +164,7 @@ Every card is scanned and checked by our team, and every masked card is checked 
 - sport: baseball
 - playableCards: 261
 - era: The early junk wax era
-- designNotes: Striking dark ebony frames that reveal every bit of wear, which makes a sharp copy a real prize.
+- designNotes: Striking dark ebony frames that reveal every bit of wear, which makes a sharp copy a collector favorite.
 
 ## FAQ
 **What is the 1987 Donruss Baseball game?**
@@ -202,7 +202,7 @@ Pull up a chair, collector. 1990 Hoops Basketball is dealt and waiting.
 
 The second year of NBA Hoops, with bright frames and action photos from the league's golden era. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
 
-Every round deals one real card from our pool of 113 1990 Hoops Basketball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
+Every round deals one real card from our pool of 113 1990 Hoops Basketball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points.
 
 Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
@@ -250,7 +250,7 @@ Pull up a chair, collector. 2022 Panini Chronicles Football is dealt and waiting
 
 A multi brand release that gathers many classic Panini designs into one set, so every pack feels like a sampler. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
 
-Every round deals one real card from our pool of 397 2022 Panini Chronicles Football cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
+Every round deals one real card from our pool of 397 2022 Panini Chronicles Football cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points.
 
 Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
@@ -298,7 +298,7 @@ Pull up a chair, collector. 1987 Topps Football is dealt and waiting.
 
 Clean bright frames with team colors, from the classic Topps football run of the eighties. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
 
-Every round deals one real card from our pool of 39 1987 Topps Football cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
+Every round deals one real card from our pool of 39 1987 Topps Football cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points.
 
 Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
@@ -346,7 +346,7 @@ Pull up a chair, collector. 1989 Fleer Basketball is dealt and waiting.
 
 Bright frames with colorful striping, a favorite of late eighties hoops collectors. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
 
-Every round deals one real card from our pool of 58 1989 Fleer Basketball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
+Every round deals one real card from our pool of 58 1989 Fleer Basketball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points.
 
 Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
@@ -394,7 +394,7 @@ Pull up a chair, collector. 1994 Topps Football is dealt and waiting.
 
 Glossy nineties photography with a modern feel, from the era when football cards went premium. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
 
-Every round deals one real card from our pool of 306 1994 Topps Football cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
+Every round deals one real card from our pool of 306 1994 Topps Football cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points.
 
 Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
@@ -442,7 +442,7 @@ Pull up a chair, collector. 2024-25 Topps Chrome Basketball is dealt and waiting
 
 Topps Chrome's signature chromium finish with a bright, glossy shine and sharp modern photography. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
 
-Every round deals one real card from our pool of 690 2024-25 Topps Chrome Basketball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
+Every round deals one real card from our pool of 690 2024-25 Topps Chrome Basketball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points.
 
 Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
@@ -490,7 +490,7 @@ Pull up a chair, collector. 1989 Topps Baseball is dealt and waiting.
 
 Bright frames with a curved color ribbon along the bottom, one of the most familiar baseball designs ever printed. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
 
-Every round deals one real card from our pool of 297 1989 Topps Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
+Every round deals one real card from our pool of 297 1989 Topps Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points.
 
 Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
@@ -538,7 +538,7 @@ Pull up a chair, collector. 1987 Topps Baseball is dealt and waiting.
 
 The famous wood grain frames, a nod to the classic 1962 design and an all time collector favorite. If you opened packs back then, you will know this design in a heartbeat. If you are new to it, this is a fun way to meet a set the hobby still talks about.
 
-Every round deals one real card from our pool of 502 1987 Topps Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points, and points are redeemable for eBay rebates now.
+Every round deals one real card from our pool of 502 1987 Topps Baseball cards. The name is masked, and you choose the player from four options. Read the uniform, the photo and the team colors, and trust what you know. Right answers earn points.
 
 Every card is scanned and checked by our team, and every masked card is checked before it goes live. Players never create cards.
 
