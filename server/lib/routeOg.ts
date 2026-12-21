@@ -66,7 +66,7 @@ export function kitSpaMeta(url: string): SpaRouteMeta | null {
   if (path !== "/kit" && !/^\/kit\/[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(path)) return null;
   return {
     title: "Partner kit | PackPTS",
-    description: "A masked card, plus thousands more to play free at PackPTS.",
+    description: "A masked card, plus more cards to play free at PackPTS.",
     url: `https://packpts.com${path}`,
     type: "website",
     siteName: "PackPTS",

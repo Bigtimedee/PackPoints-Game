@@ -19,8 +19,8 @@ export const KIT_COLORS = {
 } as const;
 
 export const KIT_PAGE_TITLE = "Partner kit";
-export const KIT_PAGE_LEAD = "A masked card, plus thousands more to play free.";
-export const KIT_PAGE_DESCRIPTION = "A masked card, plus thousands more to play free at PackPTS.";
+export const KIT_PAGE_LEAD = "A masked card, plus more cards to play free.";
+export const KIT_PAGE_DESCRIPTION = "A masked card, plus more cards to play free at PackPTS.";
 
 export const FEED_CAPTIONS = [
   "Who is it? Drop your guess below. Thousands more masked cards to play free at PackPTS.",

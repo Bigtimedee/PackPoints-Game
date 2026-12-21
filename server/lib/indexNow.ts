@@ -76,12 +76,12 @@ export async function submitIndexNow(
 export function startIndexNowOnce(): void {
   void (async () => {
     try {
-      const [{ defaultSeoDeps }, { CORE_SITEMAP_PATHS }] = await Promise.all([
+      const [{ defaultSeoDeps }, { buildSitemapPaths }] = await Promise.all([
         import("./spaIndexHtml"),
         import("../routes/seo.routes"),
       ]);
       const sets = await defaultSeoDeps.listSets();
-      await submitIndexNow(indexNowUrlList(sets.map((s) => s.slug), CORE_SITEMAP_PATHS));
+      await submitIndexNow(buildSitemapPaths(sets).map((p) => `${ORIGIN}${p === "/" ? "/" : p}`));
     } catch (err) {
       console.error("[IndexNow] submit skipped:", (err as Error)?.message);
     }

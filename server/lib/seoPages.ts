@@ -102,6 +102,8 @@ export function firstRowCoverPreloads(sets: SeoSet[]): string[] {
 }
 import { SPA_ROUTE_META } from "./routeOg";
 import { renderSeoKitMain, replaceJsonLd, applyLiveCardCount, type SeoKitPage } from "./playSetsHtml";
+import { buildSetPageJsonLd, setPageFaqHtml, setPageFaqs, withSetsIndexSchema } from "./setPageSchema";
+import { isJunkWaxYear } from "@shared/setHubs";
 import coreKit from "../../docs/seo/content/core-pages.json";
 import setKit from "../../docs/seo/content/set-pages.json";
 
@@ -130,9 +132,10 @@ export function applyPlayableSetCount(k: SeoKitPage, liveSets: number): SeoKitPa
   return JSON.parse(filled) as SeoKitPage;
 }
 
-function kitPage(k: SeoKitPage, cardCount?: number, livePath?: string, liveSets = 0): SeoPage {
+function kitPage(k: SeoKitPage, cardCount?: number, livePath?: string, liveSets = 0, faq?: [string, string][]): SeoPage {
   const counted = applyPlayableSetCount(k, liveSets);
-  const page = typeof cardCount === "number" ? applyLiveCardCount(counted, cardCount) : counted;
+  const countedPage = typeof cardCount === "number" ? applyLiveCardCount(counted, cardCount) : counted;
+  const page = faq ? { ...countedPage, faq } : countedPage;
   // Set pages canonicalize to the live slug (the one in sitemap.xml), even if the set was renamed after the kit snapshot.
   const canonPath = livePath ?? page.path;
   return {
@@ -146,7 +149,7 @@ export const HOME_TITLE = "PackPTS: Name the Player Sports Card Game | Earn Poin
 export const HOME_DESCRIPTION =
   "Name the player on real sports cards with the name masked. Play the free Daily 5, explore classic sets, and earn points for eBay rebates.";
 
-export interface SeoSet { id: string; setName: string; year: number | null; brand: string | null; sport: string | null; cardCount: number; slug: string; coverUrls?: string[]; coverVersions?: string[] }
+export interface SeoSet { id: string; setName: string; year: number | null; brand: string | null; sport: string | null; cardCount: number; slug: string; createdAt?: string | null; coverUrls?: string[]; coverVersions?: string[] }
 export interface SeoDeps {
   listSets: () => Promise<SeoSet[]>;
   /** null when the id or slug is not a live public set. "custom" for a live user-made set (never rendered: its name is user text). */
@@ -293,7 +296,7 @@ function pointsPage(sets: SeoSet[]): SeoPage {
 
 function setsIndexPage(sets: SeoSet[]): SeoPage {
   const sports = [...new Set(sets.map((s) => SPORT_WORD[String(s.sport || "").toLowerCase()]).filter(Boolean))];
-  return {
+  const page: SeoPage = {
     status: 200, title: "Sports Card Sets to Play: Name the Player Games | PackPTS",
     description: "Pick a classic sports card set and name the player on every card. Late 1980s baseball and more. Free to play on PackPTS.",
     canonical: `${ORIGIN}/sets`, noindex: false,
@@ -305,16 +308,32 @@ function setsIndexPage(sets: SeoSet[]): SeoPage {
       nav(sets),
     ].join(""),
   };
+  page.jsonld = withSetsIndexSchema({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: `${ORIGIN}/` },
+          { "@type": "ListItem", position: 2, name: "Sets", item: `${ORIGIN}/sets` },
+        ],
+      },
+    ],
+  }, sets, page.h1 || page.title);
+  return page;
 }
 
 function setPage(set: SeoSet, sets: SeoSet[]): SeoPage {
   const sport = SPORT_WORD[String(set.sport || "").toLowerCase()] || "sports";
-  const era = set.year && set.year >= 1986 && set.year <= 1993 ? " It is part of the junk wax era, when cards were printed in huge numbers." : "";
+  const era = isJunkWaxYear(set.year) ? " It is part of the junk wax era, when cards were printed in huge numbers." : "";
   const siblings = sets.filter((s) => s.id !== set.id && (s.year === set.year || s.brand === set.brand)).slice(0, 6);
+  const faqs = setPageFaqs(set);
+  const title = `${set.setName} Card Game: Guess the Player | PackPTS`;
+  const canonical = `${ORIGIN}/sets/${set.slug}`;
   return {
-    status: 200, title: `${set.setName} Card Game: Guess the Player | PackPTS`,
+    status: 200, title,
     description: `Play ${set.setName} on PackPTS: a real card with the name masked, pick the player from four choices. Free, no download.`,
-    canonical: `${ORIGIN}/sets/${set.slug}`, noindex: false,
+    canonical, noindex: false,
     h1: `${set.setName}: Name the Player Game`,
     body: [
       p(`Play ${esc(set.setName)} on PackPTS: we deal a real ${esc(set.setName)} card with the name masked and you pick the player from four choices. Free, no download.`),
@@ -324,8 +343,10 @@ function setPage(set: SeoSet, sets: SeoSet[]): SeoPage {
       `<h2>How the game works</h2>`,
       p(`Each card shows four names. Pick one and submit; correct answers earn points. ${a("/how-to-play", "Full rules")} · ${a("/points", "How points work")} · ${a("/daily", "Play the Daily 5")}`),
       siblings.length ? `<h2>Related sets</h2><ul>${siblings.map((s) => `<li>${a(`/sets/${s.slug}`, s.setName)}</li>`).join("")}</ul>` : "",
+      setPageFaqHtml(faqs),
       nav(sets),
     ].join(""),
+    jsonld: buildSetPageJsonLd(set, title, canonical),
   };
 }
 
@@ -362,6 +383,7 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
         page.main = page.main.replace(/(<\/h1>)/, `$1${strip}`);
         page.hideLoader = true;
       }
+      page.jsonld = withSetsIndexSchema(page.jsonld, sets, page.h1 || page.title);
     }
     return page;
   }
@@ -395,7 +417,9 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
     const registrySlug = target?.role === "missing" ? target.slug : null;
     if (!isId && ref !== set.slug && ref !== registrySlug) return redirect(`/sets/${set.slug}`);
     const kit = KIT_SET_BY_ID.get(String(set.id));
-    const built = kit ? kitPage(kit, set.cardCount, `/sets/${set.slug}`) : setPage(set, sets);
+    const faqs = setPageFaqs(set);
+    const built = kit ? kitPage(kit, set.cardCount, `/sets/${set.slug}`, 0, faqs) : setPage(set, sets);
+    if (kit && built.canonical) built.jsonld = buildSetPageJsonLd(set, built.title, built.canonical);
     const { withCollectorGuides } = await import("./guidePages");
     const page = withCollectorGuides(built, set, sets);
     const coverSet = sets.find((row) => row.id === set.id) ?? set;
@@ -411,14 +435,14 @@ export async function resolveSeoPage(url: string, deps: SeoDeps): Promise<SeoPag
     return {
       status: 200,
       title: "Partner kit | PackPTS",
-      description: "A masked card, plus thousands more to play free at PackPTS.",
+      description: "A masked card, plus more cards to play free at PackPTS.",
       canonical: `${ORIGIN}${path}`,
       noindex: true,
       jsonld: {
         "@context": "https://schema.org",
         "@type": "WebPage",
         name: "Partner kit | PackPTS",
-        description: "A masked card, plus thousands more to play free at PackPTS.",
+        description: "A masked card, plus more cards to play free at PackPTS.",
         url: `${ORIGIN}${path}`,
       },
     };

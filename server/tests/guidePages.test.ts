@@ -116,14 +116,17 @@ describe("question guides", () => {
       expect(faq?.mainEntity.length).toBe(7);
     }
     const junk = await pageHtml("/guides/junk-wax-era");
-    expect(junk).not.toContain("1986-fleer-baseball");
-    expect(junk).not.toContain("1989-donruss-baseball");
     expect(junk).toContain("1986-topps-baseball-2b77043a");
     expect(junk).toContain("1987-topps-baseball-37fd025d");
+    for (const id of ["891b39b8-0058-5e55-9837-6e4830c55d32", "d6997c20-0880-5119-80d2-9ce8c9b4727e"]) {
+      const live = SETS.find((s) => s.id === id);
+      if (live) expect(junk).toContain(live.slug);
+      else expect(junk).not.toContain(id.slice(0, 8));
+    }
   });
 
   it("sitemap and llms.txt list the three guide URLs", () => {
-    const xml = buildSitemapXml(SETS.map((s) => s.slug));
+    const xml = buildSitemapXml(SETS);
     const txt = buildLlmsTxt(SETS);
     for (const url of GUIDE_URLS) {
       expect(xml).toContain(`<loc>https://packpts.com${url}</loc>`);
