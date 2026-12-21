@@ -151,6 +151,11 @@ export function startPublicSetListWarmer(intervalMs = 10_000): void {
 }
 
 async function loadIntegratedPublicSets(opts: { limit: number; offset: number }): Promise<PublicSetListRow[]> {
+  // The first catalog read after boot must wait for the Donruss ready list.
+  // readyDonrussCardIds() returns [] until that scan finishes, which drops
+  // 1987 Donruss from the public shelf and the SEO cache then holds the short list.
+  const { refreshReadyDonrussCardIds } = await import("../masking/donrussReadiness");
+  await refreshReadyDonrussCardIds().catch(() => {});
   await ensureHeldSets();
   const heldIds = currentHeldSetIds();
   const rows = await db

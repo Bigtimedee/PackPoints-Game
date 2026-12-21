@@ -144,8 +144,9 @@ describe("SEO pages", () => {
     expect(ROBOTS_TXT).toContain("Sitemap: https://packpts.com/sitemap.xml");
     const xml = buildSitemapXml(SETS, "2026-12-21");
     for (const u of ["/", "/daily", "/sets", "/how-to-play", "/points", "/guides", "/guides/junk-wax-era", "/guides/identify-a-baseball-card", "/guides/1980s-baseball-card-brands", "/guides/baseball-card-condition-guide", "/guides/how-to-guess-the-player-on-a-baseball-card", "/guides/how-to-store-baseball-cards"]) expect(xml).toContain(`<loc>https://packpts.com${u}</loc>`);
-    expect((xml.match(/<url>/g) || []).length).toBe(CORE_SITEMAP_PATHS.length + SETS.length);
-    expect(buildSitemapPaths(SETS)).toEqual([...CORE_SITEMAP_PATHS, ...SETS.map((s) => `/sets/${s.slug}`)]);
+    expect((xml.match(/<url>/g) || []).length).toBe(53);
+    expect(buildSitemapPaths(SETS)).toHaveLength(53);
+    expect(buildSitemapPaths(SETS)).toContain("/sets/sport/baseball");
     expect(xml).toContain("<loc>https://packpts.com/</loc><lastmod>2026-12-21</lastmod>");
     expect(xml).toContain("<loc>https://packpts.com/guides/junk-wax-era</loc><lastmod>2026-12-08</lastmod>");
     const dated = SETS.find((s) => s.createdAt);
@@ -309,8 +310,9 @@ describe("SEO pages", () => {
       const types = doc["@graph"].map((n) => n["@type"]);
       expect(types).toEqual(["BreadcrumbList", "WebPage", "VideoGame", "FAQPage"]);
       const crumbs = (doc["@graph"][0] as { itemListElement: { name: string; item: string }[] }).itemListElement;
-      expect(crumbs.map((c) => c.name)).toEqual(["Home", "Sets", set.setName]);
-      expect(JSON.stringify(doc)).not.toMatch(/\/sets\/sport\//);
+      const sport = String(set.sport || "").toLowerCase();
+      expect(crumbs.map((c) => c.name)).toEqual(["Home", "Sets", `${sport.charAt(0).toUpperCase()}${sport.slice(1)} sets`, set.setName]);
+      expect(crumbs[2].item).toBe(`https://packpts.com/sets/sport/${sport}`);
       expect(JSON.stringify(doc)).not.toMatch(/aggregateRating|"Review"|"Product"|"Dataset"/);
       const page = doc["@graph"][1] as { datePublished?: string; about?: { dateCreated?: string; publisher?: { name?: string } } };
       if (set.createdAt) expect(page.datePublished).toBe(set.createdAt);
@@ -345,6 +347,8 @@ describe("SEO pages", () => {
     expect(list.numberOfItems).toBe(SETS.length);
     expect(list.itemListElement).toHaveLength(SETS.length);
     expect(list.itemListElement.map((i) => i.name)).toEqual(SETS.map((s) => s.setName));
-    expect(html).not.toContain("Browse by sport, year, brand and era");
+    expect(html).toContain("Browse by sport, year, brand and era");
+    expect(html).toContain('href="/sets/sport/baseball"');
+    expect(html).toContain('href="/sets/era/junk-wax-era"');
   });
 });

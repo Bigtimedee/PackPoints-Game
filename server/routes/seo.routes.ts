@@ -3,6 +3,7 @@ import type { Express, Request, Response } from "express";
 import { GUIDE_PAGES, GUIDE_PATHS, GUIDE_UPDATED, guideUpdated } from "@shared/questionGuides";
 import { defaultSeoDeps } from "../lib/spaIndexHtml";
 import { registerIndexNowRoute } from "../lib/indexNow";
+import { hubPaths, qualifyHubs, type HubSet } from "@shared/setHubs";
 import { ORIGIN, type SeoSet } from "../lib/seoPages";
 
 export const ROBOTS_TXT = [
@@ -20,12 +21,9 @@ export const CORE_PAGE_PATHS = ["/", "/daily", "/sets", "/how-to-play", "/points
 /** Core pages plus the guides hub and every live guide. Kept for IndexNow callers. */
 export const CORE_SITEMAP_PATHS = [...CORE_PAGE_PATHS, ...GUIDE_PATHS];
 
-export type SitemapSet = Pick<SeoSet, "slug" | "createdAt">;
+export type SitemapSet = HubSet;
 
-/** Hub paths join here in PR-C. PR-A has no hub routes, so this stays empty. */
-export function hubPaths(_sets: SitemapSet[]): string[] {
-  return [];
-}
+export { hubPaths };
 
 export function buildSitemapPaths(sets: SitemapSet[]): string[] {
   return [...CORE_PAGE_PATHS, ...GUIDE_PATHS, ...hubPaths(sets), ...sets.map((s) => `/sets/${s.slug}`)];
@@ -38,6 +36,8 @@ function datePart(value: string | null | undefined): string | null {
 }
 
 function lastmodFor(path: string, sets: SitemapSet[], today: string): string {
+  const hub = qualifyHubs(sets).find((h) => h.path === path);
+  if (hub) return hub.stats.lastmod ?? today;
   if (path.startsWith("/sets/") && path !== "/sets") {
     const slug = path.slice("/sets/".length);
     return datePart(sets.find((s) => s.slug === slug)?.createdAt) ?? today;
@@ -55,7 +55,7 @@ export function buildSitemapXml(sets: SitemapSet[], today = new Date().toISOStri
 }
 
 /** /llms.txt (llmstxt.org format): plain facts about PackPTS for AI answer engines. */
-export function buildLlmsTxt(sets: Pick<SeoSet, "slug" | "setName">[]): string {
+export function buildLlmsTxt(sets: HubSet[]): string {
   const setLines = sets.map((s) => `- [${(s.setName || s.slug).replace(/[\[\]]/g, "")}](${ORIGIN}/sets/${s.slug})`);
   return [
     "# PackPTS",
@@ -75,6 +75,7 @@ export function buildLlmsTxt(sets: Pick<SeoSet, "slug" | "setName">[]): string {
     `- [Collector guides](${ORIGIN}/guides)`,
     ...GUIDE_PAGES.map((g) => `- [${g.h1.replace(/[\[\]]/g, "")}](${ORIGIN}${g.path})`),
     "",
+    ...(qualifyHubs(sets as HubSet[]).length ? ["## Browse", "", ...qualifyHubs(sets as HubSet[]).map((h) => `- [${h.label}](${ORIGIN}${h.path})`), ""] : []),
     ...(setLines.length ? ["## Card sets", "", ...setLines, ""] : []),
     "## Optional",
     "",

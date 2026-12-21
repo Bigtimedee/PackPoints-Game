@@ -22,6 +22,7 @@ const NotFound = lazy(() => import("@/pages/not-found"));
 const HowToPlayPage = lazy(() => import("@/pages/how-to-play"));
 const AboutPage = lazy(() => import("@/pages/about"));
 const GuidesPage = lazy(() => import("@/pages/guides"));
+const SetHubPage = lazy(() => import("@/pages/set-hub"));
 const AuthError = lazy(() => import("@/pages/auth-error"));
 const AuthSuccess = lazy(() => import("@/pages/auth-success"));
 const LinkRequired = lazy(() => import("@/pages/link-required"));
@@ -398,6 +399,10 @@ function Router() {
       <Route path="/guides" component={GuidesPage} />
       <Route path="/make" component={MakeRoute} />
       <Route path="/sets" component={BrowseSets} />
+      <Route path="/sets/sport/:sport" component={SetHubPage} />
+      <Route path="/sets/year/:year" component={SetHubPage} />
+      <Route path="/sets/brand/:brand" component={SetHubPage} />
+      <Route path="/sets/era/:era" component={SetHubPage} />
       <Route path="/sets/:id" component={SetPage} />
       <Route path="/collab/:id" component={Collab} />
       <Route path="/review/tiktok-sandbox" component={TiktokSandbox} />

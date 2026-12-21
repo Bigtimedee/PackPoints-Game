@@ -5,19 +5,16 @@ import { injectPlaySetsOgHtml, isPlaySetsHtmlPath } from "./playSetsOg";
 import { injectSpaRouteMeta } from "./routeOg";
 import { seoSetsFromCatalog } from "./publicSetCatalog";
 import { GUIDE_PATHS } from "@shared/questionGuides";
+import { isHubPath } from "@shared/setHubs";
 import { renderSeoHtml, resolveSeoPage, type SeoDeps, type SeoSet } from "./seoPages";
 
-let setsCache: { at: number; sets: SeoSet[] } | null = null;
-const SETS_TTL_MS = 5 * 60 * 1000;
 let setsDocumentGeneration = 0;
 
 async function listSeoSets(): Promise<SeoSet[]> {
-  if (setsCache && Date.now() - setsCache.at < SETS_TTL_MS) return setsCache.sets;
-  const generation = setsDocumentGeneration;
+  // Read the public catalog cache. A separate 5-minute SEO cache kept a short
+  // boot list on /sitemap.xml and /llms.txt after the catalog had recovered.
   const { listPublicSetCatalog } = await import("../services/publicSets");
-  const sets = seoSetsFromCatalog(await listPublicSetCatalog());
-  if (generation === setsDocumentGeneration) setsCache = { at: Date.now(), sets };
-  return sets;
+  return seoSetsFromCatalog(await listPublicSetCatalog());
 }
 
 /**
@@ -55,7 +52,6 @@ async function setsIndexPayload(): Promise<{ sets: any[]; coversDisabled?: boole
  */
 export function invalidateSetsIndexDocument(): void {
   setsDocumentGeneration += 1;
-  setsCache = null;
   setsPayloadCache = null;
   setsPayloadInflight = null;
 }
@@ -150,15 +146,16 @@ async function decorateSpaIndexPageRaw(html: string, url: string): Promise<{ htm
     const rendered = renderSeoHtml(withRoute, page);
     let guideInline = "";
     const guidePath = (url || "/").split("?")[0].split("#")[0].replace(/\/+$/, "") || "/";
-    if (GUIDE_PATHS.includes(guidePath)) {
+    if (GUIDE_PATHS.includes(guidePath) || isHubPath(guidePath)) {
       try {
         const listed = await deps.listSets();
-        const slim = listed.map((s) => ({ id: s.id, setName: s.setName, slug: s.slug, year: s.year, sport: s.sport, brand: s.brand }));
+        const slim = listed.map((s) => ({ id: s.id, setName: s.setName, slug: s.slug, year: s.year, sport: s.sport, brand: s.brand, cardCount: s.cardCount, createdAt: s.createdAt ?? null }));
         guideInline = `<script type="application/json" id="pp-guide-sets">${JSON.stringify(slim).replace(/</g, "\\u003c")}</script>`;
       } catch { guideInline = ""; }
     }
     const tail = `${inline}${guideInline}`;
-    return { html: tail ? rendered.replace(/<\/body>/i, `${tail}\n</body>`) : rendered, status: page.status, ...(page.location ? { location: page.location } : {}) };
+    const location = page.location || page.redirectTo;
+    return { html: tail ? rendered.replace(/<\/body>/i, `${tail}\n</body>`) : rendered, status: page.status, ...(location ? { location } : {}) };
   } catch (err) {
     console.error("[SEO] page render skipped:", (err as Error)?.message);
     return { html: withRoute, status: 200 };

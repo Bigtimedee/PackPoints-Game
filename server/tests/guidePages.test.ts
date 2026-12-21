@@ -140,11 +140,11 @@ describe("question guides", () => {
     }
   });
 
-  it("new guides keep hub links off the page until those routes exist", async () => {
+  it("new guides link qualifying hubs and omit hubs that do not exist", async () => {
     const html = await pageHtml("/guides/1980s-baseball-card-brands");
-    expect(html).not.toContain("/sets/brand/");
-    expect(html).not.toContain("/sets/era/");
-    expect(html).toContain('href="/sets"');
+    expect(html).toContain('href="/sets/brand/topps"');
+    expect(html).toContain('href="/sets/era/junk-wax-era"');
+    expect(html).not.toContain('href="/sets/brand/hoops"');
     expect(html).toContain("See the junk wax era sets on PackPTS");
     const guess = await pageHtml("/guides/how-to-guess-the-player-on-a-baseball-card");
     expect(guess).toContain('href="/how-to-play"');

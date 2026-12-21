@@ -19,6 +19,7 @@ const ROUTE_SRC: Array<{ test: (pathname: string) => boolean; src: string }> = [
   { test: (p) => p === "/", src: "src/pages/home.tsx" },
   { test: (p) => p === "/daily" || p === "/daily5", src: "src/pages/daily5.tsx" },
   { test: (p) => p === "/sets", src: "src/pages/browse-sets.tsx" },
+  { test: (p) => /^\/sets\/(sport|year|brand|era)\//.test(p), src: "src/pages/set-hub.tsx" },
   { test: (p) => p.startsWith("/sets/"), src: "src/pages/set-page.tsx" },
   { test: (p) => p === "/points", src: "src/pages/points.tsx" },
   { test: (p) => p === "/how-to-play", src: "src/pages/how-to-play.tsx" },
