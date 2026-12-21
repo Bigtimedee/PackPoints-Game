@@ -7,7 +7,7 @@
 import fs from "fs";
 import path from "path";
 import { resolveSeoPage, renderSeoHtml, type SeoSet } from "../server/lib/seoPages";
-import { CORE_SITEMAP_PATHS } from "../server/routes/seo.routes";
+import { buildSitemapPaths } from "../server/routes/seo.routes";
 import { setShareSlug } from "../server/contentFactory/makerShareSlug";
 import { applySetDisplayTitle } from "../shared/setDisplayOverride";
 
@@ -23,12 +23,12 @@ async function main() {
   if (!rows.length) rows = JSON.parse(fs.readFileSync(path.join(process.cwd(), "server/tests/fixtures/seoSets.json"), "utf8"));
   const sets: SeoSet[] = rows.map((r) => {
     const setName = applySetDisplayTitle(r.id, r.setName);
-    return { id: r.id, setName, year: r.year ?? null, brand: r.brand ?? null, sport: r.sport ?? null, cardCount: Number(r.cardCount) || 0, slug: setShareSlug(setName, r.id) };
+    return { id: r.id, setName, year: r.year ?? null, brand: r.brand ?? null, sport: r.sport ?? null, cardCount: Number(r.cardCount) || 0, slug: setShareSlug(setName, r.id), createdAt: r.createdAt ?? null };
   });
   const deps = { listSets: async () => sets, resolveSet: async (ref: string) => sets.find((s) => s.slug === ref || s.id === ref || ref.endsWith(s.id.replace(/-/g, "").slice(0, 8))) ?? null };
   const shell = fs.readFileSync(path.join(process.cwd(), "client/index.html"), "utf8");
   fs.mkdirSync(out, { recursive: true });
-  const urls = [...CORE_SITEMAP_PATHS, ...sets.map((s) => `/sets/${s.slug}`), "/nope-xyz"];
+  const urls = [...buildSitemapPaths(sets), "/nope-xyz"];
   for (const u of urls) {
     const page = await resolveSeoPage(u, deps);
     const file = path.join(out, `${u === "/" ? "home" : u.replace(/^\//, "").replace(/[^a-z0-9]+/gi, "_")}.html`);

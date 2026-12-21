@@ -18,6 +18,7 @@ export interface PublicCatalogRow {
   brand?: string | null;
   year?: number | null;
   cardCount?: number | null;
+  createdAt?: string | null;
   coverCardUrls?: string[];
   coverVersions?: string[];
 }
@@ -34,6 +35,7 @@ export function seoSetsFromCatalog(rows: PublicCatalogRow[]): SeoSet[] {
       sport: r.sport ?? null,
       cardCount: Number(r.cardCount) || 0,
       slug: setShareSlug(setName, r.id),
+      createdAt: r.createdAt ?? null,
       coverUrls: r.coverCardUrls ?? [],
       coverVersions: r.coverVersions,
     };

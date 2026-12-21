@@ -1,5 +1,6 @@
 /** robots.txt and sitemap.xml (SEO_PLAN.md P0). */
 import type { Express, Request, Response } from "express";
+import { GUIDE_PAGES, GUIDE_PATHS, GUIDE_UPDATED } from "@shared/questionGuides";
 import { defaultSeoDeps } from "../lib/spaIndexHtml";
 import { registerIndexNowRoute } from "../lib/indexNow";
 import { ORIGIN, type SeoSet } from "../lib/seoPages";
@@ -15,11 +16,41 @@ export const ROBOTS_TXT = [
   "",
 ].join("\n");
 
-export const CORE_SITEMAP_PATHS = ["/", "/daily", "/sets", "/how-to-play", "/points", "/about", "/guides", "/guides/junk-wax-era", "/guides/identify-a-baseball-card"];
+export const CORE_PAGE_PATHS = ["/", "/daily", "/sets", "/how-to-play", "/points", "/about"] as const;
+/** Core pages plus the guides hub and every live guide. Kept for IndexNow callers. */
+export const CORE_SITEMAP_PATHS = [...CORE_PAGE_PATHS, ...GUIDE_PATHS];
 
-export function buildSitemapXml(setSlugs: string[], lastmod = new Date().toISOString().slice(0, 10)): string {
-  const urls = [...CORE_SITEMAP_PATHS, ...setSlugs.map((s) => `/sets/${s}`)];
-  const body = urls.map((u) => `  <url><loc>${ORIGIN}${u === "/" ? "/" : u}</loc><lastmod>${lastmod}</lastmod></url>`).join("\n");
+export type SitemapSet = Pick<SeoSet, "slug" | "createdAt">;
+
+/** Hub paths join here in PR-C. PR-A has no hub routes, so this stays empty. */
+export function hubPaths(_sets: SitemapSet[]): string[] {
+  return [];
+}
+
+export function buildSitemapPaths(sets: SitemapSet[]): string[] {
+  return [...CORE_PAGE_PATHS, ...GUIDE_PATHS, ...hubPaths(sets), ...sets.map((s) => `/sets/${s.slug}`)];
+}
+
+function datePart(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const day = value.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+}
+
+function lastmodFor(path: string, sets: SitemapSet[], today: string): string {
+  if (path.startsWith("/sets/") && path !== "/sets") {
+    const slug = path.slice("/sets/".length);
+    return datePart(sets.find((s) => s.slug === slug)?.createdAt) ?? today;
+  }
+  if (path === "/guides") return GUIDE_UPDATED;
+  const guide = GUIDE_PAGES.find((g) => g.path === path) as { updated?: string; published?: string } | undefined;
+  if (guide) return guide.updated || guide.published || GUIDE_UPDATED;
+  return today;
+}
+
+export function buildSitemapXml(sets: SitemapSet[], today = new Date().toISOString().slice(0, 10)): string {
+  const urls = buildSitemapPaths(sets);
+  const body = urls.map((u) => `  <url><loc>${ORIGIN}${u === "/" ? "/" : u}</loc><lastmod>${lastmodFor(u, sets, today)}</lastmod></url>`).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
 }
 
@@ -68,9 +99,9 @@ export function registerSeoRoutes(app: Express): void {
     res.type("text/plain; charset=utf-8").send(buildLlmsTxt(sets));
   });
   app.get("/sitemap.xml", async (_req: Request, res: Response) => {
-    let slugs: string[] = [];
-    try { slugs = (await defaultSeoDeps.listSets()).map((s) => s.slug); } catch { /* core pages only */ }
+    let sets: SeoSet[] = [];
+    try { sets = await defaultSeoDeps.listSets(); } catch { /* core pages only */ }
     res.setHeader("Cache-Control", "public, max-age=3600");
-    res.type("application/xml; charset=utf-8").send(buildSitemapXml(slugs));
+    res.type("application/xml; charset=utf-8").send(buildSitemapXml(sets));
   });
 }

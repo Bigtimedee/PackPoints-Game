@@ -31,7 +31,7 @@ describe("public set catalog", () => {
     expect(sets.map((s) => s.setName)).toEqual(apiSets.map((s) => applySetDisplayTitle(s.id, s.setName)));
     expect(sets.map((s) => s.id)).toEqual(apiSets.map((s) => s.id));
 
-    const xml = buildSitemapXml(sets.map((s) => s.slug));
+    const xml = buildSitemapXml(sets);
     const txt = buildLlmsTxt(sets);
     const paths = sets.map((s) => `/sets/${s.slug}`);
     expect(sitemapSetPaths(xml)).toEqual(paths);

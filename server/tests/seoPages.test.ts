@@ -4,7 +4,9 @@ import path from "path";
 import { describe, expect, it } from "vitest";
 import { renderSeoHtml, resolveSeoPage, HOME_TITLE, KIT_SETS, type SeoSet } from "../lib/seoPages";
 import { SPA_ROUTE_PATTERNS, isKnownSpaRoute } from "@shared/spaRoutes";
-import { ROBOTS_TXT, CORE_SITEMAP_PATHS, buildSitemapXml, buildLlmsTxt } from "../routes/seo.routes";
+import { ROBOTS_TXT, CORE_SITEMAP_PATHS, buildSitemapPaths, buildSitemapXml, buildLlmsTxt } from "../routes/seo.routes";
+import { isJunkWaxYear } from "@shared/setHubs";
+import { setPageFaqs } from "../lib/setPageSchema";
 import { stripHtmlComments } from "../lib/stripHtmlComments";
 import { CARD_BLOCKLIST } from "../lib/cardBlocklist";
 import { setShareSlug } from "../contentFactory/makerShareSlug";
@@ -140,10 +142,33 @@ describe("SEO pages", () => {
     expect(ROBOTS_TXT).toContain("Disallow: /api/qa/");
     expect(ROBOTS_TXT).toContain("Disallow: /api/play/");
     expect(ROBOTS_TXT).toContain("Sitemap: https://packpts.com/sitemap.xml");
-    const xml = buildSitemapXml(SETS.map((s) => s.slug));
+    const xml = buildSitemapXml(SETS, "2026-12-21");
     for (const u of ["/", "/daily", "/sets", "/how-to-play", "/points", "/guides", "/guides/junk-wax-era", "/guides/identify-a-baseball-card"]) expect(xml).toContain(`<loc>https://packpts.com${u}</loc>`);
     expect((xml.match(/<url>/g) || []).length).toBe(CORE_SITEMAP_PATHS.length + SETS.length);
+    expect(buildSitemapPaths(SETS)).toEqual([...CORE_SITEMAP_PATHS, ...SETS.map((s) => `/sets/${s.slug}`)]);
+    expect(xml).toContain("<loc>https://packpts.com/</loc><lastmod>2026-12-21</lastmod>");
+    expect(xml).toContain("<loc>https://packpts.com/guides/junk-wax-era</loc><lastmod>2026-12-08</lastmod>");
+    const dated = SETS.find((s) => s.createdAt);
+    expect(dated?.createdAt).toBeTruthy();
+    expect(xml).toContain(`<loc>https://packpts.com/sets/${dated!.slug}</loc><lastmod>${dated!.createdAt!.slice(0, 10)}</lastmod>`);
     expect(surnameHits(xml)).toEqual([]);
+  });
+
+  it("a new live set joins the sitemap with no code change", () => {
+    const extra: SeoSet = {
+      id: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      setName: "Catalog Extra Baseball",
+      year: 1992,
+      brand: "Topps",
+      sport: "baseball",
+      cardCount: 12,
+      slug: "catalog-extra-baseball-aaaaaaaa",
+      createdAt: "2026-12-01T00:00:00.000Z",
+    };
+    const paths = buildSitemapPaths([...SETS, extra]);
+    expect(paths).toContain(`/sets/${extra.slug}`);
+    expect(paths).toHaveLength(buildSitemapPaths(SETS).length + 1);
+    expect(buildSitemapXml([...SETS, extra], "2026-12-21")).toContain(`<loc>https://packpts.com/sets/${extra.slug}</loc><lastmod>2026-12-01</lastmod>`);
   });
 
   it("llms.txt lists core pages and live sets", () => {
@@ -272,5 +297,54 @@ describe("SEO pages", () => {
   it("2024-25 Topps Chrome has no unverified size section", () => {
     const k = KIT_SETS.find((x) => String(x.setId).startsWith("229f0379"));
     expect(k?.reference).toBeUndefined();
+  });
+
+  it("every set page emits the same 4-part graph and matching FAQ text", async () => {
+    expect(SETS.length).toBe(26);
+    for (const set of SETS) {
+      const html = renderSeoHtml(indexHtml, await resolveSeoPage(`/sets/${set.slug}`, deps));
+      const raw = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)?.[1];
+      expect(raw, set.slug).toBeTruthy();
+      const doc = JSON.parse(raw!) as { "@graph": Record<string, unknown>[] };
+      const types = doc["@graph"].map((n) => n["@type"]);
+      expect(types).toEqual(["BreadcrumbList", "WebPage", "VideoGame", "FAQPage"]);
+      const crumbs = (doc["@graph"][0] as { itemListElement: { name: string; item: string }[] }).itemListElement;
+      expect(crumbs.map((c) => c.name)).toEqual(["Home", "Sets", set.setName]);
+      expect(JSON.stringify(doc)).not.toMatch(/\/sets\/sport\//);
+      expect(JSON.stringify(doc)).not.toMatch(/aggregateRating|"Review"|"Product"|"Dataset"/);
+      const page = doc["@graph"][1] as { datePublished?: string; about?: { dateCreated?: string; publisher?: { name?: string } } };
+      if (set.createdAt) expect(page.datePublished).toBe(set.createdAt);
+      expect(page.about?.dateCreated).toBe(String(set.year));
+      expect(page.about?.publisher?.name).toBe(set.brand);
+      const game = doc["@graph"][2] as { name: string; offers: { price: string } };
+      expect(game.name).toBe(`${set.setName} on PackPTS`);
+      expect(game.offers.price).toBe("0");
+      const faq = doc["@graph"][3] as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
+      const expected = setPageFaqs(set);
+      expect(faq.mainEntity.slice(0, expected.length).map((q) => [q.name, q.acceptedAnswer.text])).toEqual(expected);
+      for (const [q, a] of expected) {
+        expect(html).toContain(q.replace(/&/g, "&amp;"));
+        expect(html).toContain(a.replace(/&/g, "&amp;"));
+      }
+      const yearAnswer = expected.find(([q]) => q.startsWith("What year is "))?.[1] ?? "";
+      if (isJunkWaxYear(set.year)) expect(yearAnswer).toContain("inside the junk wax era window");
+      else expect(yearAnswer).not.toContain("junk wax");
+    }
+  });
+
+  it("/sets keeps FAQ schema and lists every live set in CollectionPage", async () => {
+    const html = renderSeoHtml(indexHtml, await resolveSeoPage("/sets", deps));
+    const raw = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)?.[1];
+    const doc = JSON.parse(raw!) as { "@graph": Record<string, unknown>[] };
+    const types = doc["@graph"].map((n) => n["@type"]);
+    expect(types).toContain("BreadcrumbList");
+    expect(types).toContain("FAQPage");
+    expect(types).toContain("CollectionPage");
+    expect(types).toContain("ItemList");
+    const list = doc["@graph"].find((n) => n["@type"] === "ItemList") as { numberOfItems: number; itemListElement: { position: number; name: string; url: string }[] };
+    expect(list.numberOfItems).toBe(SETS.length);
+    expect(list.itemListElement).toHaveLength(SETS.length);
+    expect(list.itemListElement.map((i) => i.name)).toEqual(SETS.map((s) => s.setName));
+    expect(html).not.toContain("Browse by sport, year, brand and era");
   });
 });

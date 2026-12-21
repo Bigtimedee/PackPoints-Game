@@ -1,11 +1,138 @@
 [
  {
+  "id": "72dc22b4-38e0-5f7a-8295-a7f5488a5e81",
+  "setName": "1990 Upper Deck Baseball",
+  "year": 1990,
+  "brand": "Upper Deck",
+  "sport": "baseball",
+  "cardCount": 383,
+  "createdAt": "2026-11-08T22:00:01.692Z"
+ },
+ {
+  "id": "eb88c57e-cbd5-5d4b-a223-37b8fa8f99c2",
+  "setName": "1989 Upper Deck Baseball",
+  "year": 1989,
+  "brand": "Upper Deck",
+  "sport": "baseball",
+  "cardCount": 94,
+  "createdAt": "2026-11-08T22:00:00.943Z"
+ },
+ {
+  "id": "e4f4a86e-3908-5e93-af8f-fd8462c25d97",
+  "setName": "1991 Donruss Baseball",
+  "year": 1991,
+  "brand": "Donruss",
+  "sport": "baseball",
+  "cardCount": 206,
+  "createdAt": "2026-11-08T22:00:00.164Z"
+ },
+ {
+  "id": "64130c7a-6b1a-533c-9575-1089f7adfdce",
+  "setName": "1990 Donruss Baseball",
+  "year": 1990,
+  "brand": "Donruss",
+  "sport": "baseball",
+  "cardCount": 470,
+  "createdAt": "2026-11-08T21:59:59.476Z"
+ },
+ {
+  "id": "d6997c20-0880-5119-80d2-9ce8c9b4727e",
+  "setName": "1989 Donruss Baseball",
+  "year": 1989,
+  "brand": "Donruss",
+  "sport": "baseball",
+  "cardCount": 41,
+  "createdAt": "2026-11-08T21:59:58.784Z"
+ },
+ {
+  "id": "f690058c-3bde-51d4-a4e5-057b5d45478a",
+  "setName": "1988 Donruss Baseball",
+  "year": 1988,
+  "brand": "Donruss",
+  "sport": "baseball",
+  "cardCount": 275,
+  "createdAt": "2026-11-08T21:59:58.104Z"
+ },
+ {
+  "id": "c54ed617-573d-5d95-9355-2feea73a7435",
+  "setName": "1986 Donruss Baseball",
+  "year": 1986,
+  "brand": "Donruss",
+  "sport": "baseball",
+  "cardCount": 51,
+  "createdAt": "2026-11-08T21:59:57.434Z"
+ },
+ {
+  "id": "49e656e0-3762-5113-82b5-1480f1c77541",
+  "setName": "1991 Fleer Baseball",
+  "year": 1991,
+  "brand": "Fleer",
+  "sport": "baseball",
+  "cardCount": 36,
+  "createdAt": "2026-11-08T21:59:56.756Z"
+ },
+ {
+  "id": "7bb0e667-46ce-5cfe-a76c-a51044756725",
+  "setName": "1990 Fleer Baseball",
+  "year": 1990,
+  "brand": "Fleer",
+  "sport": "baseball",
+  "cardCount": 243,
+  "createdAt": "2026-11-08T21:59:56.085Z"
+ },
+ {
+  "id": "855e8125-4169-5d0b-b04c-3513feae9637",
+  "setName": "1989 Fleer Baseball",
+  "year": 1989,
+  "brand": "Fleer",
+  "sport": "baseball",
+  "cardCount": 50,
+  "createdAt": "2026-11-08T21:59:55.399Z"
+ },
+ {
+  "id": "cc78d8df-0502-5876-aab4-5d6a49f72899",
+  "setName": "1988 Fleer Baseball",
+  "year": 1988,
+  "brand": "Fleer",
+  "sport": "baseball",
+  "cardCount": 104,
+  "createdAt": "2026-11-08T21:59:54.712Z"
+ },
+ {
+  "id": "891b39b8-0058-5e55-9837-6e4830c55d32",
+  "setName": "1986 Fleer Baseball",
+  "year": 1986,
+  "brand": "Fleer",
+  "sport": "baseball",
+  "cardCount": 259,
+  "createdAt": "2026-11-08T21:59:53.344Z"
+ },
+ {
+  "id": "14f17bb7-a697-5080-9ec5-381c6d7e15ce",
+  "setName": "1991 Topps Baseball",
+  "year": 1991,
+  "brand": "Topps",
+  "sport": "baseball",
+  "cardCount": 700,
+  "createdAt": "2026-11-08T21:59:52.594Z"
+ },
+ {
+  "id": "97456b32-7b68-56fe-971a-1c821e2b09c4",
+  "setName": "1990 Topps Baseball",
+  "year": 1990,
+  "brand": "Topps",
+  "sport": "baseball",
+  "cardCount": 38,
+  "createdAt": "2026-11-08T21:57:15.778Z"
+ },
+ {
   "id": "2b77043a-6583-4d79-b59d-d2ab20291a17",
   "setName": "1986 Topps Baseball",
   "year": 1986,
   "brand": "Topps",
   "sport": "baseball",
-  "cardCount": 407
+  "cardCount": 555,
+  "createdAt": "2026-10-10T18:22:38.605Z"
  },
  {
   "id": "3235b4fd-858a-424b-b9df-6f0f2d070d1b",
@@ -13,7 +140,8 @@
   "year": 1995,
   "brand": "Upper Deck",
   "sport": "basketball",
-  "cardCount": 70
+  "cardCount": 70,
+  "createdAt": "2026-10-10T16:53:23.597Z"
  },
  {
   "id": "affd57b8-2b1d-4ea3-9f51-1530d8088e5c",
@@ -21,7 +149,8 @@
   "year": 1988,
   "brand": "Topps",
   "sport": "baseball",
-  "cardCount": 490
+  "cardCount": 324,
+  "createdAt": "2026-10-06T16:48:25.720Z"
  },
  {
   "id": "3ff8de8d-d6f3-4e3a-bd46-1eadb0c787e4",
@@ -29,7 +158,8 @@
   "year": 1987,
   "brand": "Donruss",
   "sport": "baseball",
-  "cardCount": 261
+  "cardCount": 260,
+  "createdAt": "2026-10-03T17:22:09.144Z"
  },
  {
   "id": "d226801a-da94-47f6-a09a-3735def60b2d",
@@ -37,7 +167,8 @@
   "year": 1990,
   "brand": "Hoops",
   "sport": "basketball",
-  "cardCount": 113
+  "cardCount": 113,
+  "createdAt": "2026-10-02T18:25:20.332Z"
  },
  {
   "id": "74885a41-2043-4b7c-ab58-f9e16c05e2e3",
@@ -45,7 +176,8 @@
   "year": 2022,
   "brand": "Panini",
   "sport": "football",
-  "cardCount": 397
+  "cardCount": 302,
+  "createdAt": "2026-09-22T16:20:26.984Z"
  },
  {
   "id": "91cfdf3f-a620-4e73-adc8-22b8df221716",
@@ -53,7 +185,8 @@
   "year": 1987,
   "brand": "Topps",
   "sport": "football",
-  "cardCount": 39
+  "cardCount": 39,
+  "createdAt": "2026-09-21T22:25:28.310Z"
  },
  {
   "id": "aea515e2-24bc-42bd-a602-1514b89e8cd1",
@@ -61,7 +194,8 @@
   "year": 1989,
   "brand": "Fleer",
   "sport": "basketball",
-  "cardCount": 58
+  "cardCount": 58,
+  "createdAt": "2026-09-15T17:28:39.098Z"
  },
  {
   "id": "a09b2fe7-728e-431b-9df8-bbf2652aa3b2",
@@ -69,15 +203,17 @@
   "year": 1994,
   "brand": "Topps",
   "sport": "football",
-  "cardCount": 306
+  "cardCount": 306,
+  "createdAt": "2026-09-15T17:26:22.461Z"
  },
  {
   "id": "229f0379-aa56-40a8-abe3-1af217a397e8",
   "setName": "2024-25 Topps Chrome Basketball",
-  "year": 2025,
+  "year": 2024,
   "brand": "Topps",
   "sport": "basketball",
-  "cardCount": 690
+  "cardCount": 592,
+  "createdAt": "2026-07-21T12:06:20.232Z"
  },
  {
   "id": "352b33d1-c110-4e09-b641-8e3c02a94442",
@@ -85,7 +221,8 @@
   "year": 1989,
   "brand": "Topps",
   "sport": "baseball",
-  "cardCount": 297
+  "cardCount": 297,
+  "createdAt": "2026-07-19T23:35:17.149Z"
  },
  {
   "id": "37fd025d-2ae1-4c92-b8ad-133375d0c722",
@@ -93,6 +230,7 @@
   "year": 1987,
   "brand": "Topps",
   "sport": "baseball",
-  "cardCount": 502
+  "cardCount": 505,
+  "createdAt": "2026-07-18T21:44:03.265Z"
  }
 ]
