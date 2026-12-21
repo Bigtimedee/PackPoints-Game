@@ -1,4 +1,6 @@
+import { drainBackgroundWork, stopBackgroundTimers } from "./backgroundWork";
 import { runShutdownHooks } from "./shutdownHooks";
+import { beginShutdown, isPoolEndedError } from "./shutdownState";
 
 /**
  * Railway starts the next container only after this process exits while the
@@ -9,6 +11,9 @@ export const DRAIN_TIMEOUT_MS = 5_000;
 
 /** Inside DRAIN_TIMEOUT_MS. After closeAllConnections, wait this long for close() before exiting. */
 export const CLOSE_GRACE_MS = 2_000;
+
+/** Wait this long for an in-flight background DB tick before closing the pool. */
+export const BACKGROUND_DRAIN_MS = 1_500;
 
 export interface GracefulShutdownServer {
   close: (callback: (err?: Error) => void) => void;
@@ -24,32 +29,61 @@ export function installGracefulShutdown(opts: {
   exit?: (code: number) => void;
   drainMs?: number;
   closeGraceMs?: number;
+  backgroundDrainMs?: number;
   /** Test hook. Production uses SIGTERM and SIGINT. */
   signals?: NodeJS.Signals[];
 }): () => void {
   const exit = opts.exit ?? ((code: number) => process.exit(code));
   const drainMs = opts.drainMs ?? DRAIN_TIMEOUT_MS;
   const closeGraceMs = Math.min(opts.closeGraceMs ?? CLOSE_GRACE_MS, drainMs);
+  const backgroundDrainMs = opts.backgroundDrainMs ?? BACKGROUND_DRAIN_MS;
   const signals = opts.signals ?? ["SIGTERM", "SIGINT"];
   let started = false;
   let finished = false;
+  let poolClosed = false;
+  let hooksDone: Promise<void> = Promise.resolve();
+
+  const closePoolOnce = async () => {
+    if (poolClosed) return;
+    poolClosed = true;
+    try {
+      await opts.closePool();
+    } catch (err) {
+      if (isPoolEndedError(err)) return;
+      console.error("[Shutdown] pool close failed:", err instanceof Error ? err.message : err);
+    }
+  };
 
   const finish = async (code: number) => {
     if (finished) return;
     finished = true;
+    let hookTimer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await opts.closePool();
+      await Promise.race([
+        hooksDone,
+        new Promise<void>((resolve) => {
+          hookTimer = setTimeout(resolve, backgroundDrainMs);
+          hookTimer.unref?.();
+        }),
+      ]);
     } catch (err) {
-      console.error("[Shutdown] pool close failed:", err instanceof Error ? err.message : err);
+      console.error("[Shutdown] hooks failed:", err instanceof Error ? err.message : err);
+    } finally {
+      if (hookTimer) clearTimeout(hookTimer);
     }
+    stopBackgroundTimers();
+    await drainBackgroundWork(backgroundDrainMs);
+    await closePoolOnce();
     exit(code);
   };
 
   const handler = (signal: string) => {
     if (started) return;
     started = true;
+    beginShutdown();
     console.log(`[Shutdown] ${signal} — stopping new connections`);
-    void runShutdownHooks();
+    stopBackgroundTimers();
+    hooksDone = runShutdownHooks();
 
     const dropAt = drainMs - closeGraceMs;
     let dropTimer: ReturnType<typeof setTimeout> | undefined;

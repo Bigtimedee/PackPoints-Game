@@ -10,6 +10,8 @@
 import { db } from "../db";
 import { sql } from "drizzle-orm";
 import { riskEngine } from "./riskEngine";
+import { registerBackgroundTimer } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 import { opsAlert } from "./opsAlert";
 
 const SCAN_INTERVAL_MS = 60 * 60 * 1000; // hourly
@@ -56,7 +58,8 @@ export async function scanActiveUsers(): Promise<void> {
 }
 
 export function startRiskScanWorker(): void {
-  const timer = setInterval(() => {
+  const timer = registerBackgroundTimer(setInterval(() => {
+    if (isShuttingDown()) return;
     void scanActiveUsers().then(async () => {
       // Referral rewards still inside the 60-day hold are reversed when either
       // side has since been frozen, banned or marked as a test account.
@@ -64,7 +67,7 @@ export function startRiskScanWorker(): void {
       const n = await sweepReferralClawbacks();
       if (n > 0) console.warn(`[RiskScan] referral clawbacks: ${n}`);
     }).catch(() => {});
-  }, SCAN_INTERVAL_MS);
+  }, SCAN_INTERVAL_MS));
   timer.unref();
   console.log("[RiskScan] worker started (hourly)");
 }

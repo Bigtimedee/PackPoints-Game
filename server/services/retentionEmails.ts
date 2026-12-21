@@ -2,6 +2,8 @@ import { db } from "../db";
 import { users, streakState, streakClaimLog } from "@shared/schema";
 import { eq, and, gte, lte, isNotNull, sql } from "drizzle-orm";
 import { sendStreakReminderEmail, sendReEngagementEmail } from "./emailService";
+import { registerBackgroundTimer } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 
 // Activity family matches admin retention cohorts (event_log / last-played),
 // not signup date. These loops do not compute D1/D7/D30 — see
@@ -127,7 +129,8 @@ export async function sendReEngagementBatch(): Promise<void> {
 }
 
 export function startRetentionEmailLoops(): void {
-  setInterval(async () => {
+  registerBackgroundTimer(setInterval(async () => {
+    if (isShuttingDown()) return;
     const today = new Date().toISOString().slice(0, 10);
     const utcHour = new Date().getUTCHours();
 
@@ -146,7 +149,7 @@ export function startRetentionEmailLoops(): void {
         console.error("[RetentionEmails] Re-engagement batch error:", err),
       );
     }
-  }, 60 * 60 * 1000); // check every hour
+  }, 60 * 60 * 1000)); // check every hour
 
   console.log("[RetentionEmails] Retention email loops started");
 }

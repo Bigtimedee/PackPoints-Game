@@ -22,6 +22,8 @@ import path from "path";
 import { pathToFileURL } from "url";
 import type { Pool, PoolClient } from "pg";
 import { ctNow } from "./daily5XWatch";
+import { registerBackgroundTimer } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 
 export const IG_GRAPH_VERSION = "v21.0";
 const IG_GRAPH_HOST_DEFAULT = "graph.instagram.com";
@@ -2173,6 +2175,7 @@ export function startIgPublisher(): void {
   void enqueueApprovedSlots().catch((err) => logIg("error", `seed failed: ${safeError(err)}`));
   let igRunning = false;
   const tick = () => {
+    if (isShuttingDown()) return;
     if (!igRunning) {
       igRunning = true;
       void runIgDaily().catch((err) => logIg("error", safeError(err))).finally(() => { igRunning = false; });
@@ -2180,8 +2183,8 @@ export function startIgPublisher(): void {
     void runInsightSync().catch((err) => logIg("error", safeError(err)));
     void import("./fbPublish").then((mod) => mod.runFbDaily()).catch((err) => logIg("error", safeError(err)));
   };
-  setTimeout(tick, 30_000).unref();
-  setInterval(tick, CHECK_EVERY_MS).unref();
+  registerBackgroundTimer(setTimeout(tick, 30_000)).unref();
+  registerBackgroundTimer(setInterval(tick, CHECK_EVERY_MS)).unref();
   if (!igPublishEnabled()) {
     console.log("[IgPublish] disabled (IG_PUBLISH_ENABLED is not true)");
     return;

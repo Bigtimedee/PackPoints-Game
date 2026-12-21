@@ -8,6 +8,8 @@
  */
 import { sql } from "drizzle-orm";
 import { db } from "../../db";
+import { registerBackgroundTimer } from "../../startup/backgroundWork";
+import { isShuttingDown } from "../../startup/shutdownState";
 
 const ROLLUP_INTERVAL_MS = 60 * 60 * 1000; // hourly (finalizes today; yesterday settles overnight)
 
@@ -83,8 +85,8 @@ export function startRollupWorker(): void {
       console.error("[Rollup] run failed:", (err as any)?.message);
     }
   };
-  void runToday();
-  const timer = setInterval(() => void runToday(), ROLLUP_INTERVAL_MS);
+  if (!isShuttingDown()) void runToday();
+  const timer = registerBackgroundTimer(setInterval(() => { if (!isShuttingDown()) void runToday(); }, ROLLUP_INTERVAL_MS));
   timer.unref();
   console.log("[Rollup] worker started (hourly)");
 }

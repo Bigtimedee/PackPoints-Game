@@ -7,6 +7,8 @@
  * twitter-api-v2 read stays off otherwise. checkDaily5Posted() can still be called directly.
  */
 import { opsAlert } from "./opsAlert";
+import { registerBackgroundTimer } from "../startup/backgroundWork";
+import { isShuttingDown } from "../startup/shutdownState";
 
 const CHECK_EVERY_MS = 15 * 60 * 1000;
 const DEADLINE_MINUTES_CT = 9 * 60 + 15;
@@ -68,7 +70,7 @@ export function startDaily5XWatch(): void {
     console.log("[D5XWatch] disabled (DAILY5_X_WATCH_ENABLED is not true)");
     return;
   }
-  const timer = setInterval(() => void checkDaily5Posted(), CHECK_EVERY_MS);
+  const timer = registerBackgroundTimer(setInterval(() => { if (!isShuttingDown()) void checkDaily5Posted(); }, CHECK_EVERY_MS));
   timer.unref();
   console.log("[D5XWatch] started (checks after 9:15 AM CT)");
 }
