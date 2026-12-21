@@ -394,8 +394,7 @@ function Router() {
       <Route path="/points" component={PointsPage} />
       <Route path="/how-to-play" component={HowToPlayPage} />
       <Route path="/about" component={AboutPage} />
-      <Route path="/guides/junk-wax-era" component={GuidesPage} />
-      <Route path="/guides/identify-a-baseball-card" component={GuidesPage} />
+      <Route path="/guides/:slug" component={GuidesPage} />
       <Route path="/guides" component={GuidesPage} />
       <Route path="/make" component={MakeRoute} />
       <Route path="/sets" component={BrowseSets} />

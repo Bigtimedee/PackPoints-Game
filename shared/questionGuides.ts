@@ -4,6 +4,7 @@
  * that list are dropped. Guide labels are the supplied copy.
  */
 import guideCopy from "../docs/seo/content/question-guides.json";
+import { isHubPath, liveHubPaths } from "./setHubs";
 
 export interface GuideLink { label: string; href: string }
 export interface CatalogSet {
@@ -39,6 +40,8 @@ export interface GuidePageCopy {
   h1: string;
   dek: string;
   module: string;
+  published?: string;
+  updated?: string;
   tldr: AnswerBlock;
   sections: GuideSection[];
   faqs: AnswerBlock[];
@@ -52,6 +55,7 @@ interface ModuleCopy {
   setIds: string[] | "junkWaxGuideSets";
   setId?: string;
   guides: GuideLink[];
+  hubs?: GuideLink[];
   daily?: GuideLink | null;
 }
 
@@ -106,31 +110,50 @@ function idPrefix(id: string): string {
   return id.replace(/-/g, "").slice(0, 8).toLowerCase();
 }
 
-/** Live href for a copy link. Set hrefs follow the catalog slug. Missing sets are dropped. */
+export function guidePublished(page: Pick<GuidePageCopy, "published">): string {
+  return page.published || GUIDE_UPDATED;
+}
+
+export function guideUpdated(page: Pick<GuidePageCopy, "published" | "updated">): string {
+  return page.updated || page.published || GUIDE_UPDATED;
+}
+
+/** Live href for a copy link. Set hrefs follow the catalog slug. Missing sets and hubs that are not live are dropped. */
 export function liveHref(href: string, catalog: CatalogSet[]): string | null {
-  const setMatch = /^\/sets\/.+-([a-f0-9]{8})$/i.exec(href.split("?")[0]);
+  const path = href.split("?")[0];
+  const setMatch = /^\/sets\/.+-([a-f0-9]{8})$/i.exec(path);
   if (setMatch) {
     const set = catalog.find((s) => idPrefix(s.id) === setMatch[1].toLowerCase());
     return set ? `/sets/${set.slug}` : null;
   }
-  if (href.startsWith("/")) return href.split("?")[0];
+  if (isHubPath(path)) return liveHubPaths(catalog).includes(path) ? path : null;
+  if (href.startsWith("/")) return path;
   return href;
+}
+
+/** Hub tie-ins fall back to /sets until that hub route is live. */
+export function resolveTieInHref(href: string, catalog: CatalogSet[]): string {
+  const live = liveHref(href, catalog);
+  if (live) return live;
+  return isHubPath(href) ? "/sets" : href.split("?")[0];
 }
 
 export interface ResolvedModule {
   heading: string;
   sets: GuideLink[];
   guides: GuideLink[];
+  hubs: GuideLink[];
   daily: GuideLink | null;
 }
 
 const SET_CAP = 6;
 const GUIDE_CAP = 3;
+const HUB_CAP = 4;
 const TOTAL_CAP = 10;
 
 export function resolveInternalModule(moduleKey: string, catalog: CatalogSet[], currentPath: string): ResolvedModule {
   const mod = data.internalLinkModules[moduleKey];
-  if (!mod) return { heading: "", sets: [], guides: [], daily: null };
+  if (!mod) return { heading: "", sets: [], guides: [], hubs: [], daily: null };
   const ids = mod.setIds === "junkWaxGuideSets" ? data.junkWaxGuideSets.map((s) => s.setId) : mod.setIds;
   const sets: GuideLink[] = [];
   for (const id of ids) {
@@ -155,12 +178,19 @@ export function resolveInternalModule(moduleKey: string, catalog: CatalogSet[], 
       daily = { label: mod.daily.label, href };
     }
   }
+  const hubs: GuideLink[] = [];
+  for (const link of mod.hubs ?? []) {
+    const href = liveHref(link.href, catalog);
+    if (!href || href === currentPath || hubs.some((h) => h.href === href)) continue;
+    hubs.push({ label: link.label, href });
+    if (hubs.length >= HUB_CAP) break;
+  }
   const room = TOTAL_CAP - (daily ? 1 : 0);
   const setCount = Math.min(sets.length, room);
   const guideCount = Math.min(guides.length, Math.max(0, room - setCount));
-  return { heading: mod.heading, sets: sets.slice(0, setCount), guides: guides.slice(0, guideCount), daily };
+  return { heading: mod.heading, sets: sets.slice(0, setCount), guides: guides.slice(0, guideCount), hubs, daily };
 }
 
 export function moduleLinkCount(mod: ResolvedModule): number {
-  return mod.sets.length + mod.guides.length + (mod.daily ? 1 : 0);
+  return mod.sets.length + mod.guides.length + mod.hubs.length + (mod.daily ? 1 : 0);
 }

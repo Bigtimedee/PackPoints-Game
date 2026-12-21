@@ -1,6 +1,6 @@
 /** robots.txt and sitemap.xml (SEO_PLAN.md P0). */
 import type { Express, Request, Response } from "express";
-import { GUIDE_PAGES, GUIDE_PATHS, GUIDE_UPDATED } from "@shared/questionGuides";
+import { GUIDE_PAGES, GUIDE_PATHS, GUIDE_UPDATED, guideUpdated } from "@shared/questionGuides";
 import { defaultSeoDeps } from "../lib/spaIndexHtml";
 import { registerIndexNowRoute } from "../lib/indexNow";
 import { ORIGIN, type SeoSet } from "../lib/seoPages";
@@ -43,8 +43,8 @@ function lastmodFor(path: string, sets: SitemapSet[], today: string): string {
     return datePart(sets.find((s) => s.slug === slug)?.createdAt) ?? today;
   }
   if (path === "/guides") return GUIDE_UPDATED;
-  const guide = GUIDE_PAGES.find((g) => g.path === path) as { updated?: string; published?: string } | undefined;
-  if (guide) return guide.updated || guide.published || GUIDE_UPDATED;
+  const guide = GUIDE_PAGES.find((g) => g.path === path);
+  if (guide) return guideUpdated(guide);
   return today;
 }
 
@@ -73,8 +73,7 @@ export function buildLlmsTxt(sets: Pick<SeoSet, "slug" | "setName">[]): string {
     `- [Sets](${ORIGIN}/sets): every playable card set`,
     `- [About](${ORIGIN}/about)`,
     `- [Collector guides](${ORIGIN}/guides)`,
-    `- [What is the junk wax era?](${ORIGIN}/guides/junk-wax-era)`,
-    `- [How to identify a baseball card](${ORIGIN}/guides/identify-a-baseball-card)`,
+    ...GUIDE_PAGES.map((g) => `- [${g.h1.replace(/[\[\]]/g, "")}](${ORIGIN}${g.path})`),
     "",
     ...(setLines.length ? ["## Card sets", "", ...setLines, ""] : []),
     "## Optional",

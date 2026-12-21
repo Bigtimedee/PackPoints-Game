@@ -108,7 +108,7 @@ describe("dealt card identity leak", () => {
       const page = await resolveSeoPage(`/sets/${set.slug}`, deps);
       surfaces.push([`/sets/${set.slug}`, renderSeoHtml(setOg(indexHtml, set), page)]);
     }
-    for (const path of ["/guides", "/guides/junk-wax-era", "/guides/identify-a-baseball-card"]) {
+    for (const path of ["/guides", ...["/guides/junk-wax-era", "/guides/identify-a-baseball-card", "/guides/1980s-baseball-card-brands", "/guides/baseball-card-condition-guide", "/guides/how-to-guess-the-player-on-a-baseball-card", "/guides/how-to-store-baseball-cards"]]) {
       surfaces.push([path, renderSeoHtml(indexHtml, await resolveSeoPage(path, deps))]);
     }
     surfaces.push(["sitemap", buildSitemapXml(SETS)]);
